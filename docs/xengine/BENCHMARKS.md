@@ -1262,4 +1262,3 @@ Claude, 2026-10-10).
   costs vLLM (≈8%).
 - *Still a reading:* that a large fixed per-step cost is why our relative
   scaling looks good.
-

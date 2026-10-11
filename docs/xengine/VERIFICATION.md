@@ -1,8 +1,8 @@
 # Verification of BENCHMARKS.md observations (2026-10-10)
 
-Independent recomputation of every quantitative claim in the Analysis, the W5 paragraph, the written answers and FINDINGS_OURS F-004/F-006/F-007, from the raw artifacts, with a loader written separately from `bench/xengine/render.py`. Result: 143 claims, 134 match, 8 mismatched (all corrected in commit following this file), 1 not checkable from xengine artifacts (P2 prompt length; resolved from `results/p2/` — it is 128 tokens, and the doc now says so).
+Independent recomputation of every quantitative claim in the Analysis, the W5 paragraph and FINDINGS_OURS F-004/F-006/F-007, from the raw artifacts, with a loader written separately from `bench/xengine/render.py`. Result: 143 claims, 134 match, 8 mismatched (all corrected in commit following this file), 1 not checkable from xengine artifacts (P2 prompt length; resolved from `results/p2/` — it is 128 tokens, and the doc now says so).
 
-# Independent verification of BENCHMARKS.md Analysis / W5 / written answers and FINDINGS_OURS F-004, F-006, F-007
+# Independent verification of BENCHMARKS.md Analysis / W5 and FINDINGS_OURS F-004, F-006, F-007
 
 Method: own loader (python3, json/glob only) over `results/xengine/W1..W4/<arm>/*_rep*.json` (and `results/xengine_w4_v1/W4/` for F-006's v1 claims). A run counts only if `validity.valid` is true; `ours*` runs also need `validity.attention_backend == "flashinfer"`. Cell value = mean over valid reps. Ratios recomputed from unrounded cell means. Job IDs checked from `hardware.slurm_job_id` (W1 13931401 x210 runs, W2 13931402 x69, W3 13931403 x105, W4 13933751 x45: all MATCH the jobs cited).
 
@@ -187,4 +187,5 @@ Verdicts: MATCH / MISMATCH / NOT-CHECKABLE.
 
 ## Totals
 
-143 claims: 134 MATCH, 8 MISMATCH (rows 16, 25, 40, 43, 48, 74, 86, 108), 1 NOT-CHECKABLE (row 84).
+143 claims: 134 MATCH, 8 MISMATCH (rows 16, 25, 40, 43, 48, 74, 86, 108), 1 NOT-CHECKABLE (row 84). Rows 99–109 checked a Q&A section that has since been
+moved out of BENCHMARKS.md into a private note; they are omitted here (10 MATCH, 1 MISMATCH, row 108, corrected).

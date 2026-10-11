@@ -1,6 +1,6 @@
 # Cross-engine study — running notes
 
-Living log of what was done, what was measured, and what is publishable.
+Living log of what was done and what was measured.
 Rules: every number here links to an artifact under `results/xengine/` (or is
 marked TODO); entries are dated; nothing is estimated. The point of this file
 is that a result recorded here never has to be re-run just to remember it.
