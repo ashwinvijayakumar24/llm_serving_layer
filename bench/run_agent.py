@@ -233,10 +233,22 @@ async def main_async(args):
     sb, sa = before.get("scheduler", {}), after.get("scheduler", {})
 
     def delta(key):
+        # Counters are cumulative over the server's life, and one server runs
+        # several cells, so each cell reports after - before. A RATIO is not a
+        # counter: subtracting two ratios is meaningless (job 17099755 printed
+        # a negative hit rate), so ratios are dropped here and recomputed below
+        # from counter deltas. Dicts of counters are differenced per key.
         a, b = sa.get(key), sb.get(key)
+        if "rate" in key:
+            return None
+        if isinstance(a, dict):
+            b = b if isinstance(b, dict) else {}
+            return {k: (v - b.get(k, 0)) if isinstance(v, (int, float)) else v
+                    for k, v in a.items()}
         return (a - b) if isinstance(a, (int, float)) and isinstance(b, (int, float)) else a
 
-    retention_keys = sorted(k for k in sa if k.startswith("retention_"))
+    retention_keys = sorted(k for k in sa if k.startswith("retention_")
+                            and "rate" not in k)
     res = {
         "label": args.label, "regime": args.regime, "agents": args.agents,
         "duration_s": args.duration, "warmup_s": warm,
@@ -268,6 +280,10 @@ async def main_async(args):
     }
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    ret = res["server"]["retention"]
+    hist, cached = ret.get("resume_history_blocks"), ret.get("resume_cached_blocks")
+    if isinstance(hist, (int, float)) and hist:
+        ret["resume_block_hit_rate"] = cached / hist
     path = out / f"agent_{args.label}_{args.regime}_n{args.agents}.json"
     path.write_text(json.dumps(res, indent=1, default=str))
     short = {k: res[k] for k in ("label", "regime", "agents", "turns_sent", "turns_failed",

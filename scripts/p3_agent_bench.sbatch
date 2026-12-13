@@ -48,7 +48,8 @@ for ARM in $ARMS; do
     for R in $REGIMES; do
         DUR=150; [ "$R" = slow ] && DUR=240
         for N in $AGENTS; do
-            python3 -m bench.run_agent --url "http://127.0.0.1:$PORT" --label "$ARM" \
+            python3 -m bench.run_agent --url "http://127.0.0.1:$PORT" --label "$ARM${SEED:+_s$SEED}" \
+                --seed "${SEED:-20261213}" \
                 --regime "$R" --agents "$N" --duration "$DUR" --warmup 20 --out "$OUT" \
                 || echo "!!! $ARM $R $N failed"
         done

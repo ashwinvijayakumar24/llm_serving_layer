@@ -69,8 +69,43 @@ pressure, nothing gets evicted, so retention has nothing to save. All the
    (the load where latency starts climbing steeply), and retention cannot fix
    a compute shortage.
 
-**Missing.** The job was preempted during the OFFLOAD arm. OFFLOAD with slow
-waits and the whole ADAPTIVE arm were resubmitted as jobs 17099756 and 17099755.
+## ADAPTIVE (job 17099755) and OFFLOAD slow (job 17099756)
+
+ADAPTIVE picks DROP, PIN or OFFLOAD per session from the cost model: the
+expected tool wait (median of recent waits for that tool), the session's KV
+size, and current pool pressure.
+
+| Regime | Agents | Sessions | Meet SLO | Resume p50 | Resume p99 | Tokens recomputed | Choices this run |
+|---|---|---|---|---|---|---|---|
+| fast | 8 | 103 | 103 | 250 ms | 607 ms | — | 611 pin, 7 drop |
+| fast | 24 | 97 | 1 | 1,198 ms | 5,168 ms | 333,984 | 557 offload, 54 pin, 18 drop |
+| medium | 8 | 32 | 32 | 150 ms | 320 ms | — | 233 offload |
+| medium | 24 | 62 | 62 | **183 ms** | **498 ms** | **2,688** | 460 offload |
+| slow | 8 | 6 | 6 | 127 ms | 272 ms | — | 71 offload |
+| slow | 24 | 25 | 25 | 147 ms | 346 ms | 464 | 247 offload |
+
+OFFLOAD with slow waits at 8 agents: resume p50 126 ms, p99 193 ms, every
+session met the SLO (the 24-agent slow cell is still running).
+
+**What ADAPTIVE does.** It behaves as the cost model intends. With short
+waits and free memory it pins (fast, 8 agents). Under pressure, or with
+waits of 2 s or more, it offloads every session. It drops only sessions that
+are too small to be worth keeping.
+
+**What this does NOT show yet.** At medium waits and 24 agents, ADAPTIVE
+offloaded every session, which is exactly what the OFFLOAD arm does. Yet its
+tail is far better (p99 498 vs 1,756 ms; 2,688 vs 21,712 tokens recomputed;
+62 of 62 sessions meeting the SLO vs 57 of 65). Since the per-session choices
+are the same, the policy does not explain this gap. Each arm ran once, and
+tail latency varies between runs. Repeats with 3 seeds for both arms at this
+point are submitted; until they agree, the comparison that holds is OFFLOAD
+(and ADAPTIVE, which reduces to it here) against DROP and PIN.
+
+**Reporting fix.** `bench/run_agent.py` subtracted before/after values of
+ratio counters, so `resume_block_hit_rate` in these JSONs (e.g. −0.07) is
+meaningless; `by_choice` was cumulative over the server's life (the table
+above differences it). Both are fixed for later runs: ratios are recomputed
+from counter deltas, and dicts are differenced per key.
 
 ## Session-aware routing over 2 replicas (H200×2, job 17083032, `session_routing/`)
 
