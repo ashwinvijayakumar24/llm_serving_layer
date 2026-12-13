@@ -112,26 +112,28 @@ Each job runs OFFLOAD first, then ADAPTIVE, each on a fresh server.
 | offload, seed 3 | 56 | 56 | 210 ms | 1,523 ms | 2,368 |
 | adaptive, seed 1 | 57 | 57 | 208 ms | 563 ms | 4,736 |
 | adaptive, seed 2 | 57 | 57 | 190 ms | 495 ms | 2,192 |
+| adaptive, seed 3 | 56 | 56 | 210 ms | 1,934 ms | 5,312 |
 
-The difference in the tail is consistent: ADAPTIVE's p99 is 495–563 ms in all
-three of its runs, OFFLOAD's is 587–1,756 ms in four. But every ADAPTIVE run
-chose OFFLOAD for every session, and the policy name is read nowhere else in
-the code (`retention.py` lines 211–263 are the only branches). The offload
-counters (blocks out, blocks in, full hits) agree within a few percent.
+**Result: no difference between the two.** Across 4 OFFLOAD runs and 4
+ADAPTIVE runs at this point, both medians sit at 180–230 ms, and both 99th
+percentiles range widely (OFFLOAD 587–1,756 ms, ADAPTIVE 495–1,934 ms). That
+is expected, because ADAPTIVE chose OFFLOAD for every session in every run,
+and the two then execute identical code (`retention.py` lines 211–263). An
+earlier draft of this section called ADAPTIVE's tail "consistently" better
+after 3 of its runs; the 4th run (seed 3) refuted that.
 
-OFFLOAD's slow turns come in **bursts**: 8 turns stalled 1.3–2.2 s within
-the same two seconds (original run, t = 99–101 s); 8 turns stalled 0.8–3.3 s
-at t = 28–33 s (seed 3). ADAPTIVE never shows a burst like that. A burst is a
-single event that blocks the whole server.
+**What the tail is.** Slow turns come in server-wide bursts: 8 turns stalled
+1.3–3.3 s within the same couple of seconds, in both arms. One event blocks
+the whole server. The leading candidates are growth of the pinned host-memory
+pool used by offload (page-locking fresh pages is slow and can serialize with
+GPU work) and a large synchronous restore landing on the critical path.
+Reversed-order runs (ADAPTIVE first; jobs 17103421–17103423) are queued and
+add samples either way. The fix to try is pre-allocating the swap space at
+startup and moving restores off the critical path.
 
-**Hypothesis: arm order, not policy.** In every seed job OFFLOAD runs first on
-the node. Candidate first-run costs: growing the pinned host-memory pool
-(page-locking fresh pages is slow and can serialize with GPU work), and
-one-time kernel compilation for shapes the 20 s warm-up did not hit.
-**Test submitted:** the same 3 seeds with the order reversed (ADAPTIVE
-first). If the bursts follow the first arm, the tail difference is a
-warm-up artifact, and the fix is to pre-allocate the swap space at startup.
-Until then, no claim that ADAPTIVE beats OFFLOAD is made.
+**What does hold.** At this point OFFLOAD (and ADAPTIVE, which reduces to
+it) recomputes 45× fewer tokens than DROP, and its median resume TTFT is about
+half of DROP's. That claim rests on medians and token counts, not the tail.
 
 **Reporting fix.** `bench/run_agent.py` subtracted before/after values of
 ratio counters, so `resume_block_hit_rate` in these JSONs (e.g. −0.07) is
