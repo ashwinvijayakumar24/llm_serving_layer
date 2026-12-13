@@ -25,8 +25,26 @@ Medians, FlashInfer backend, milliseconds per decode step:
 
 PagedTorch (the reference backend) is GPU-bound everywhere: its attention is plain PyTorch and scales with batch. It is a correctness reference, not a performance arm.
 
+## Run 2 — H200: 8B is launch-bound too
+
+**Job:** 17081725, PACE `gpu-h200`, QOS `embers`, 1× H200 (141 GB, HBM3e 4.8 TB/s), code `44bfac0`.
+This run still used the event-based metric (see the correction below). The launch-bound signal is visible directly, because launch time ≈ event time.
+
+| Model | Batch | Step (ms) | Launch (ms) | GPU event (ms) | Batch assembly (ms) | Tokens/s |
+|---|---|---|---|---|---|---|
+| 1B | 1 | 8.4 | 7.8 | 7.9 | 0.36 | 119 |
+| 1B | 64 | 12.1 | 8.1 | 8.1 | 3.55 | 5,281 |
+| 8B | 1 | 16.1 | 15.4 | 15.6 | 0.38 | 62 |
+| 8B | 64 | 19.8 | 15.5 | 15.8 | 3.56 | 3,226 |
+
+The prediction from run 1 holds. On H200, an 8B decode step costs the same ~15.5 ms at batch 1 and at batch 64: that is the time Python needs to launch the step's kernels. The memory floor is 16 GB ÷ 4.8 TB/s ≈ 3.3 ms, so about 80% of a batch-1 step is the GPU waiting for the host.
+
+The H200 is barely faster than the L40S at batch 1 (62 vs 40 tokens/s), even though it has 5.5× the memory bandwidth. The hardware advantage is hidden behind launch overhead.
+
+**Decision for 0.5:** build CUDA-graph decode. It is the largest single lever left on the fast GPUs, and the H200 numbers above are its baseline. Vectorising batch assembly (3.6 ms at batch 64, 18% of the H200 step) is the second lever, and it is cheaper.
+
 ## Measurement correction
 
 The first version of the profiler reported `host_fraction = 1 − gpu_event_ms / step_ms`. CUDA events that bracket the forward pass also count the gaps where the GPU sits idle waiting for the next kernel launch. When a step is launch-bound, that makes the GPU look busy, which hides exactly the overhead the profile is for. In this run it reported 5% for 1B at batch 1, when the real figure is closer to 65%.
 
-The profiler now sums actual kernel durations with `torch.profiler` (`kernel_ms`) and reports `host_fraction = 1 − kernel_ms / step_ms`. It also flags `launch_bound` when launch time is at least 90% of event time. Run 2 uses the corrected profiler.
+The profiler now sums actual kernel durations with `torch.profiler` (`kernel_ms`) and reports `host_fraction = 1 − kernel_ms / step_ms`. It also flags `launch_bound` when launch time is at least 90% of event time. The corrected profiler is in commit `5c0d3e0`'s successor (the fix was meant for `44bfac0` but was not in it; see that commit's follow-up). Runs 3+ use it.
