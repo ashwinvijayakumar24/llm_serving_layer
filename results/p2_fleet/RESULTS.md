@@ -23,9 +23,111 @@
 
 The fleet held 4 replicas for about 135 s rather than 40 s. The offered load was higher than 4 mock replicas can serve (each request takes about 2.3 s), so the backlog took that long to clear. The autoscaler correctly waited for it.
 
-## Pending (GPU, PACE)
+## Routing crossover sweep (H200, job 17082799, `routing/NVIDIA_H200_x4_slots0000/`)
 
-- The routing crossover sweep over working-set ratio, with real replicas.
-- The autoscaling comparison (static-min, static-max, rate, queue and kv signals) on one trace.
-- Real cold start: process start to first token for 1B and 8B.
-- The mock-fidelity gap: the same trace against real and mock replicas.
+**Setup.** 4 Llama 3.2 1B replicas share ONE H200 (slots 0,0,0,0), each with a
+1,024-block (16,384-token) KV pool. The workload is shared-prefix traffic: 1,024
+generator tokens of prefix (3.0 model tokens per generator token, measured with
+the tokenizer), Zipf popularity s = 0.6, 32 output tokens. The working-set ratio
+is the total size of the distinct prefixes divided by one replica's KV pool.
+Ratio 1 means the hot set fits in exactly one replica, so a router must
+partition it to keep it cached. Every (ratio, policy) arm runs on fresh
+replicas. Open loop at 6/12/24 req/s, 60 s windows; SLO is 1,000 ms TTFT and
+100 ms ITL.
+
+**SLO attainment** (TTFT p99 in ms in brackets; `*` = the driver flagged the
+window as not steady state, so read its percentiles as a ramp):
+
+| Ratio | Load | least_outstanding | prefix_aware | consistent_hash | bounded_load_hash | load_scored |
+|---|---|---|---|---|---|---|
+| 0.25 | 12 | 99.9% (207) | 100% (159) | 100% (140*) | 100% (207) | 100% (658*) |
+| 0.25 | 24 | 82.6% (373*) | 79.9% (280*) | 99.3% (411) | 84.2% (263) | **100% (213)** |
+| 1 | 12 | 97.7% (386*) | 100% (351) | 100% (182*) | 99.6% (318*) | 100% (212*) |
+| 1 | 24 | 17.0% (1169) | 6.2% (835) | **99.5% (309)** | 88.8% (410) | 81.4% (302) |
+| 4 | 12 | 67.6% (734*) | 96.7% (952*) | 96.3% (1301) | 95.8% (838*) | **98.7% (393*)** |
+| 4 | 24 | 0% | 0% | 10.1% | 7.8% | **20.4% (1884)** |
+| 8 | 12 | 66.6% (964*) | 66.0% (1633) | **88.8% (900*)** | 83.1% (909*) | 85.3% (1731*) |
+| 8 | 24 | 0% | 0% | 5.9% | 1.2% | 0.6% |
+
+At 6 req/s every policy attains 100% at every ratio (in the JSONs).
+
+**Findings.**
+
+1. **Cache-blind balancing collapses first.** least_outstanding (B5) falls to 17%
+   at ratio 1 / 24 req/s and to 67% at ratio 4 / 12 req/s. A load-blind,
+   cache-blind router makes every replica cache a random slice of the prefixes,
+   so all four miss.
+2. **Pure greedy affinity is not the fix.** prefix_aware does worse than B5 at
+   ratio 1 / 24 req/s (6.2% vs 17%): it hot-spots the popular prefixes on one
+   replica. This is the "affinity vs load balance" conflict the plan predicted
+   above the knee.
+3. **Partitioning wins when the working set is about one pool.** consistent_hash
+   holds 99.5% at ratio 1 / 24 req/s, where every other policy drops. With
+   s = 0.6 the popularity is flat enough that a hash partition is nearly
+   balanced, and each prefix is cached on exactly one replica.
+4. **Load-aware scoring wins when the working set exceeds the fleet's cache.**
+   load_scored is best at ratio 0.25 / 24, ratio 4 / 12 and ratio 4 / 24. When
+   the cache cannot hold everything, avoiding queues matters more than hits.
+5. **The bounded-load hash sits between the two.** It never wins outright, but
+   it is never the worst cache-aware policy. ε = 0.25 spills before the pure
+   hash would overload.
+
+**Caveats.** The 4 replicas share one GPU. Their compute is not independent:
+one replica's prefill slows the others. A one-GPU-per-replica rerun
+(`SLOTS=0,1,2,3` on 4×L40S) is the stronger version of this table. The QOS was
+`embers` (preemptible), so the driver marks every cell non-publishable; the
+job itself completed all 60 cells before it was preempted.
+
+## Autoscaling comparison (H200, job 17082859, `autoscale/NVIDIA_H200_slots0000/`)
+
+**Setup.** A fleet router (load_scored) whose ProcessOrchestrator starts REAL
+Llama 3.2 1B replica processes, up to 4 slots on one H200. The load profile is
+a compressed day over 510 s: 1 req/s quiet, a ramp to 12, a 120 s plateau at
+12, quiet at 2, a 60 s step spike to 20, and quiet at 1. There are 3,446
+requests per arm (identical arrival times), ~1.3k-token prompts on 4 shared
+system prompts, and 128 output tokens. A request meets the SLO if it succeeds
+with TTFT ≤ 1,000 ms; a rejected request is a miss. "Replica-seconds" is the
+integral of live replicas, including STARTING and draining ones. $/M is at a
+notional $2/replica-hour.
+
+| Arm | SLO attainment | Rejected | TTFT p99 (served) | Replica-s | $/M output tok | Peak replicas |
+|---|---|---|---|---|---|---|
+| static_min (1) | 74.9% | 866 | 219 ms | 540 | 1.05 | 1 |
+| static_max (4) | 83.8% | 115 (503) | 2,537 ms | 2,160 | 3.26 | 4 |
+| rate (target 5 rps/replica) | **96.1%** | 31 | 1,427 ms | 1,388 | 2.05 | 4 (+1 draining) |
+| queue (target 2 waiting) | 80.5% | 652 | 923 ms | 615 | 1.11 | 3 |
+| kv (target 0.5 utilization) | 80.8% | 371 | 3,041 ms | 1,902 | 3.12 | 4 |
+
+**Findings.**
+
+1. **The arrival-rate signal wins on both axes.** It reaches 96.1% attainment
+   using 64% of static_max's replica-seconds; static_max reaches only 83.8%.
+   With 4 processes on one GPU, extra replicas contend for compute. Holding
+   all 4 the whole time hurts latency (p99 2.5 s) as well as cost.
+2. **The queue signal is blinded by load shedding.** Every failure in the
+   queue arm is a 429. Each replica caps its waiting queue and rejects the
+   overflow, so the queue depth the autoscaler sees never rises far above the
+   cap. It scaled up only once (peak 3) while 652 requests were turned away.
+   A queue-depth autoscaler needs the rejection rate as part of its signal;
+   that is the fix, not a different target.
+3. **The KV-utilization signal reacts late and cold starts are slow under
+   load.** Its three scale-ups took 129–143 s from process start to healthy,
+   against 11–12 s for the rate arm's. They started while the GPU was
+   saturated by the running replica, so weight loading and warm-up competed
+   with serving.
+4. **Every rejection happened in the ramp and plateau (t = 100–390 s), none in
+   the spike** (spike attainment 100% in every arm). The 60 s spike follows a
+   quiet period, so queues start empty and never reach the shedding cap. The
+   spike in this profile is too short to separate the arms; the plateau is
+   what separates them.
+
+**Caveats.** All replicas share one GPU, so replica-seconds are not GPU-seconds.
+Scaling here adds processes, not GPUs. The rate target (5 rps per replica) was
+set from the eager 1B capacity, not tuned per arm. A queue arm with
+rejection-aware scaling is the obvious next arm.
+
+## Pending
+
+- The routing sweep with one GPU per replica (4×L40S).
+- A queue-signal arm that counts 429s as demand.
+- Mock-replica fidelity: fit the mock's prefill coefficient to these runs.

@@ -1,0 +1,170 @@
+{
+  "allocation_id": "17082799@atl1-1-03-018-14-0",
+  "b5_knee": {
+    "ws_4": {
+      "found": false,
+      "knee_load_rps": null,
+      "reason": "no valid (load, goodput) points"
+    }
+  },
+  "blockers": [
+    "QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).",
+    "Working tree is dirty \u2014 the measured code is not any commit."
+  ],
+  "cells": [
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_H200_x4_slots0000/20261213T074601_atl1-1-03-018-14-0_p5_ws_4_load_scored_load6.json",
+      "goodput_rps": 5.933333333333334,
+      "n_ttft_samples": 356,
+      "offered_load_rps": 6.0,
+      "policy": "load_scored",
+      "reasons": [],
+      "router_policy_stats": {
+        "config": {
+          "hint_capacity": 100000,
+          "hint_ttl_s": 60.0,
+          "queue_scale": 8.0,
+          "w_kv": 0.5,
+          "w_prefix": 2.0,
+          "w_queue": 1.0
+        },
+        "decisions_on_reported_load": 1908,
+        "decisions_on_router_load": 0,
+        "hints": {
+          "entries": 21,
+          "entries_expired_total": 0,
+          "entries_purged_total": 0,
+          "fanout": 1,
+          "hint_hit_rate": 0.9559748427672956,
+          "hint_hits": 456,
+          "hint_misses": 21,
+          "note": "A hint hit is NOT a cache hit. It means the router believed a replica held this prefix; only the replica's own block-granularity hit rate says whether it did (BENCHMARK_METHODOLOGY \u00a77).",
+          "ttl_s": 60.0
+        },
+        "policy": "load_scored"
+      },
+      "scenario": "ws_4",
+      "slo_attainment": 1.0,
+      "ttft_p50": 95.00701350788887,
+      "ttft_p99": 279.52711219985207,
+      "valid": true
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_H200_x4_slots0000/20261213T074722_atl1-1-03-018-14-0_p5_ws_4_load_scored_load12.json",
+      "goodput_rps": 11.416666666666666,
+      "n_ttft_samples": 694,
+      "offered_load_rps": 12.0,
+      "policy": "load_scored",
+      "reasons": [
+        "Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."
+      ],
+      "router_policy_stats": {
+        "config": {
+          "hint_capacity": 100000,
+          "hint_ttl_s": 60.0,
+          "queue_scale": 8.0,
+          "w_kv": 0.5,
+          "w_prefix": 2.0,
+          "w_queue": 1.0
+        },
+        "decisions_on_reported_load": 5716,
+        "decisions_on_router_load": 0,
+        "hints": {
+          "entries": 21,
+          "entries_expired_total": 0,
+          "entries_purged_total": 0,
+          "fanout": 1,
+          "hint_hit_rate": 0.9853044086773968,
+          "hint_hits": 1408,
+          "hint_misses": 21,
+          "note": "A hint hit is NOT a cache hit. It means the router believed a replica held this prefix; only the replica's own block-granularity hit rate says whether it did (BENCHMARK_METHODOLOGY \u00a77).",
+          "ttl_s": 60.0
+        },
+        "policy": "load_scored"
+      },
+      "scenario": "ws_4",
+      "slo_attainment": 0.9870317002881844,
+      "ttft_p50": 144.33530632274127,
+      "ttft_p99": 392.6928971613748,
+      "valid": false
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_H200_x4_slots0000/20261213T074843_atl1-1-03-018-14-0_p5_ws_4_load_scored_load24.json",
+      "goodput_rps": 4.7,
+      "n_ttft_samples": 1380,
+      "offered_load_rps": 24.0,
+      "policy": "load_scored",
+      "reasons": [],
+      "router_policy_stats": {
+        "config": {
+          "hint_capacity": 100000,
+          "hint_ttl_s": 60.0,
+          "queue_scale": 8.0,
+          "w_kv": 0.5,
+          "w_prefix": 2.0,
+          "w_queue": 1.0
+        },
+        "decisions_on_reported_load": 13120,
+        "decisions_on_router_load": 0,
+        "hints": {
+          "entries": 21,
+          "entries_expired_total": 0,
+          "entries_purged_total": 0,
+          "fanout": 1,
+          "hint_hit_rate": 0.9935975609756098,
+          "hint_hits": 3259,
+          "hint_misses": 21,
+          "note": "A hint hit is NOT a cache hit. It means the router believed a replica held this prefix; only the replica's own block-granularity hit rate says whether it did (BENCHMARK_METHODOLOGY \u00a77).",
+          "ttl_s": 60.0
+        },
+        "policy": "load_scored"
+      },
+      "scenario": "ws_4",
+      "slo_attainment": 0.20434782608695654,
+      "ttft_p50": 256.77801275971035,
+      "ttft_p99": 1882.3770714109558,
+      "valid": true
+    }
+  ],
+  "crossovers": {
+    "ws_4": {
+      "crossed": false,
+      "crossover_x": null,
+      "reason": "only 0 usable point(s); a crossover needs at least 2"
+    }
+  },
+  "dropped_losing_cases": [
+    "zero_sharing",
+    "uniform_prefix",
+    "hot_prefix_skew",
+    "ws_0.25"
+  ],
+  "loads": [
+    6.0,
+    12.0,
+    24.0
+  ],
+  "n_replicas": 4,
+  "publishable": false,
+  "replicas": [
+    "http://127.0.0.1:8400",
+    "http://127.0.0.1:8401",
+    "http://127.0.0.1:8402",
+    "http://127.0.0.1:8403"
+  ],
+  "routers": {
+    "load_scored": "http://127.0.0.1:8499/v1/chat/completions"
+  },
+  "scenarios": {
+    "ws_4": {
+      "losing_case": false,
+      "methodology_ref": "Phase 2 \u00a75.3, working-set ratio 4 (21 prefixes)",
+      "predicted": "affinity with a load bound should beat B5: load-blind placement makes every replica cache a random subset and miss; affinity partitions the prefixes. Pure affinity may still lose at high load.",
+      "sharing_rate": 1.0,
+      "structure": "system"
+    }
+  },
+  "verdicts": [
+    "ws_4: NOT MEASURED \u2014 no offered load produced a valid prefix_aware cell and a valid least_outstanding cell. The prediction (Phase 2 \u00a75.3, working-set ratio 4 (21 prefixes)) is untested, which is not the same as confirmed."
+  ]
+}

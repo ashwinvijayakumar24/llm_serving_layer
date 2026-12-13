@@ -26,3 +26,61 @@ The general lesson: **tensor parallelism buys memory capacity and compute per to
 
 - Capture the TP decode step in a CUDA graph. NCCL collectives can be captured, which would remove most of the 5 ms. This is the expected fix, and it needs a re-measurement.
 - The served throughput comparison (TP 1, 2 and 4 on NVLink, and on L40S over PCIe) is jobs 17081615 and 17081960, both queued.
+
+## CUDA graphs under TP (H200×2, job 17082991, `NVIDIA_H200/graphs/`)
+
+`gate_model.py --mode tp [--graphs]`: greedy tokens on 8 prompts are compared
+with the tp=1 eager reference, and decode step latency is measured over 64 steps.
+
+| Model | Config | Batch 1 | Batch 16 | Batch 64 | Tokens vs tp=1 eager |
+|---|---|---|---|---|---|
+| 8B | tp=1 eager | 15.48 ms | 15.86 ms | 16.87 ms | reference |
+| 8B | tp=1 graphs | **7.37 ms** | 8.20 ms | 8.86 ms | 8/8 identical |
+| 8B | tp=2 eager | 20.52 ms | 20.77 ms | 21.20 ms | 8/8 identical |
+| 8B | tp=2 graphs | HANG | — | — | — |
+| 3B | tp=1 eager | 13.49 ms | 13.48 ms | 13.59 ms | reference |
+| 3B | tp=1 graphs | **4.92 ms** | 5.54 ms | 5.88 ms | 8/8 identical |
+| 3B | tp=2 graphs | HANG | — | — | — |
+
+**Findings.**
+
+1. tp=1 graphs reproduce the Phase 0.5 result through this path: 2.1× (8B)
+   and 2.7× (3B) at batch 1, with identical tokens.
+2. tp=2 eager is still slower than tp=1 eager (20.5 vs 15.5 ms). At this size,
+   decode on H200 is launch-bound, and TP adds 2 all-reduces per layer
+   without removing any launches.
+3. **tp=2 with graphs hangs.** Both ranks stopped making progress, and the
+   NCCL watchdog aborted them after 480 s. The hang is in capturing or
+   replaying graphs that contain `dist.all_reduce`. It is being diagnosed with
+   a minimal reproduction (capture of a lone all-reduce, in both capture error
+   modes). The serving path's TP graphs (`SERVING_CUDA_GRAPHS=1` with
+   `SERVING_TP>1`) must not be used until that passes.
+
+## TP serving curves on L40S (job 17081960, `serving/NVIDIA_L40S/`)
+
+8B, 4×L40S, `bench.run_p2` open loop, 2,048-token prompts, 128 output tokens,
+SLO 2,000 ms TTFT / 150 ms ITL.
+
+| Rate (req/s) | tp=1 TTFT p50 / ITL p50 | tp=2 TTFT p50 / ITL p50 | tp=4 TTFT p50 / ITL p50 |
+|---|---|---|---|
+| 1 | 397 ms / 134 ms | 315 ms / 117 ms | 335 ms / 122 ms |
+| 4 | 310 ms / 172 ms | 231 ms / 126 ms | 250 ms / 133 ms |
+| 8 | 26.4 s / 296 ms | 853 ms / 223 ms | 1.18 s / 237 ms |
+| 12 | 55.8 s / 303 ms | 35.8 s / 231 ms | 790 ms / 164 ms |
+| 16 | 82.4 s / 308 ms | 57.4 s / 234 ms | 7.6 s / 166 ms |
+
+**Findings.**
+
+1. **TP buys capacity on L40S, not per-token speed.** The knee moves from
+   about 4 req/s (tp=1) to about 8 (tp=2) to about 12 (tp=4). This is the
+   memory argument for TP: more aggregate HBM bandwidth and more KV pool.
+   Unlike H200, the L40S is bandwidth-bound for 8B (Phase 0.4: 7% idle at
+   batch 1), so splitting the weights helps.
+2. **ITL is far above the kernel time everywhere** (117–134 ms at 1 req/s
+   against a ~25 ms eager L40S decode step for 8B). Most of the per-token time is
+   serving overhead and prefill interference, not decode. The same gap
+   appears on H200 (below); it is now the largest performance item.
+3. Attainment against 150 ms ITL is low in every arm for the same reason, so
+   goodput is not a useful comparison here. TTFT p50 and ITL p50 are.
+   The driver exits non-zero because it flagged cells as not steady state,
+   which is why the log says "sweep failed" for tp=4. The data is complete.

@@ -1,0 +1,145 @@
+{
+  "allocation_id": "17081960@atl1-1-01-002-6-0",
+  "blockers": [
+    "QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).",
+    "Working tree is dirty \u2014 the measured code is not any commit."
+  ],
+  "calibration": {
+    "itl_bursty": true,
+    "itl_ms_mean": 24.889308304360828,
+    "itl_ms_p50": 0.0878556165844202,
+    "itl_note": "client-observed ITL is bursty/bimodal; the SLO is anchored on TPOT. See the comment in bench/run_p2.py:calibrate.",
+    "loop": "closed (deliberate: unloaded service time needs exactly one in flight)",
+    "n_itl_samples": 1196,
+    "n_requests": 10,
+    "n_tpot_samples": 10,
+    "tpot_ms_mean": 24.901233533734683,
+    "tpot_ms_p50": 24.876987053116487,
+    "ttft_ms_mean": 284.29817482829094,
+    "ttft_ms_p50": 196.50809979066253
+  },
+  "publishable": false,
+  "rows": [
+    {
+      "rate": 1.0,
+      "scalars": {
+        "completed_rps": 1.075,
+        "drift_p99": 1.7158667009535806,
+        "goodput_rps": 0.4,
+        "n_ttft": 43,
+        "offered_load_rps": 1.0,
+        "output_tok_s": 75.525,
+        "slo_attainment": 0.37209302325581395,
+        "ttft_p50": 335.1376117149414,
+        "ttft_p99": 942.6580368930499
+      },
+      "valid": true
+    },
+    {
+      "rate": 2.0,
+      "scalars": {
+        "completed_rps": 2.125,
+        "drift_p99": 1.9573509047603466,
+        "goodput_rps": 0.625,
+        "n_ttft": 85,
+        "offered_load_rps": 2.0,
+        "output_tok_s": 151.45,
+        "slo_attainment": 0.29411764705882354,
+        "ttft_p50": 244.87048194922068,
+        "ttft_p99": 874.2870950989698
+      },
+      "valid": false
+    },
+    {
+      "rate": 4.0,
+      "scalars": {
+        "completed_rps": 3.975,
+        "drift_p99": 1.9746451127392104,
+        "goodput_rps": 0.0,
+        "n_ttft": 159,
+        "offered_load_rps": 4.0,
+        "output_tok_s": 271.3,
+        "slo_attainment": 0.0,
+        "ttft_p50": 250.0003937363111,
+        "ttft_p99": 2778.3126578692563
+      },
+      "valid": true
+    },
+    {
+      "rate": 8.0,
+      "scalars": {
+        "completed_rps": 8.45,
+        "drift_p99": 2.071081189004644,
+        "goodput_rps": 0.0,
+        "n_ttft": 338,
+        "offered_load_rps": 8.0,
+        "output_tok_s": 611.725,
+        "slo_attainment": 0.0,
+        "ttft_p50": 1164.430361523751,
+        "ttft_p99": 9515.280952170813
+      },
+      "valid": false
+    },
+    {
+      "rate": 12.0,
+      "scalars": {
+        "completed_rps": 12.5,
+        "drift_p99": 8.05266591951591,
+        "goodput_rps": 0.0,
+        "n_ttft": 500,
+        "offered_load_rps": 12.0,
+        "output_tok_s": 921.625,
+        "slo_attainment": 0.0,
+        "ttft_p50": 788.8487357750157,
+        "ttft_p99": 12981.337258452015
+      },
+      "valid": false
+    },
+    {
+      "rate": 16.0,
+      "scalars": {
+        "completed_rps": 16.4,
+        "drift_p99": 6.808979113665854,
+        "goodput_rps": 0.0,
+        "n_ttft": 656,
+        "offered_load_rps": 16.0,
+        "output_tok_s": 1219.85,
+        "slo_attainment": 0.0,
+        "ttft_p50": 7561.925772498137,
+        "ttft_p99": 20882.356980498706
+      },
+      "valid": false
+    },
+    {
+      "rate": 24.0,
+      "scalars": {
+        "completed_rps": 16.3,
+        "drift_p99": 5.720312758220793,
+        "goodput_rps": 0.0,
+        "n_ttft": 652,
+        "offered_load_rps": 24.0,
+        "output_tok_s": 1215.25,
+        "slo_attainment": 0.0,
+        "ttft_p50": 89965.38951356814,
+        "ttft_p99": 141028.88194460192
+      },
+      "valid": false
+    }
+  ],
+  "slo": {
+    "anchored_to": {
+      "unloaded_itl_p50_ms_bursty": 0.0878556165844202,
+      "unloaded_tpot_p50_ms": 24.876987053116487,
+      "unloaded_ttft_p50_ms": 196.50809979066253
+    },
+    "calibrated": {
+      "itl_p95_ms": 74.631,
+      "ttft_ms": 1965.081
+    },
+    "declared": "fixed on the command line for a cross-configuration comparison",
+    "itl_multiplier": 3.0,
+    "itl_p95_ms": 100.0,
+    "ttft_ms": 1000.0,
+    "ttft_multiplier": 10.0
+  }
+}

@@ -59,3 +59,26 @@ This is the prediction from the profile, written down before the run, coming tru
 - The graph step at batch 1 (23.26 ms) equals the measured kernel time (23.23 ms). Graphs removed all the launch overhead, and what remains is the GPU's own floor.
 
 The same code gives 2.07× on H200 for 8B and 1.08× on L40S. That difference has nothing to do with the code. The H200 is faster, so it outruns the Python host and waits on it; the L40S is the bottleneck itself.
+
+## Serving benchmark, eager vs graphs (H200, job 17082709, `serving/NVIDIA_H200/`)
+
+8B, 512-token prompts, 256 output tokens, SLO 1,000 ms TTFT / 50 ms ITL.
+
+**Only the eager arm ran.** The graphs server ran out of memory during capture
+(43 MiB free on a 140 GiB H200). The KV pool is sized automatically from total
+VRAM minus weights minus a fixed 2 GiB activation headroom (62,917 blocks), and
+that left nothing for the graph memory pool or the per-size FlashInfer
+workspaces. Fixed: with `SERVING_CUDA_GRAPHS=1` the sizing now reserves an extra
+`SERVING_GRAPH_HEADROOM_GB` (default 4 GiB). The benchmark is resubmitted.
+
+**Eager baseline.** TTFT p50 is 161–254 ms up to 8 req/s, and the knee is
+between 8 and 16 req/s. ITL p50 is 83 ms at 2 req/s and 110 ms at 8 req/s,
+against a 15.5 ms eager decode step for this model on this GPU. So about
+70 ms of each inter-token gap is not decode kernel time. Candidates, to
+measure next with the step profiler on the live server:
+- chunked-prefill steps interleaved between decode steps;
+- per-step host work in the scheduler and the asyncio streaming loop;
+- detokenization or SSE flush batching more than one token per event.
+
+Until this is found, CUDA graphs cannot move end-to-end ITL much. They cut a
+15 ms part of a ~85 ms gap.

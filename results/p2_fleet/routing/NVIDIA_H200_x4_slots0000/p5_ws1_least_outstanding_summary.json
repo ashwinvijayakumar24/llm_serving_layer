@@ -1,0 +1,109 @@
+{
+  "allocation_id": "17082799@atl1-1-03-018-14-0",
+  "b5_knee": {
+    "ws_1": {
+      "attainment_min": 0.95,
+      "found": true,
+      "knee_load_rps": 6.0,
+      "reason": "goodput tracks offered load up to 6 req/s and stops tracking above it",
+      "tracking_tolerance": 0.9
+    }
+  },
+  "blockers": [
+    "QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).",
+    "Working tree is dirty \u2014 the measured code is not any commit."
+  ],
+  "cells": [
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_H200_x4_slots0000/20261213T070209_atl1-1-03-018-14-0_p5_ws_1_least_outstanding_load6.json",
+      "goodput_rps": 5.933333333333334,
+      "n_ttft_samples": 356,
+      "offered_load_rps": 6.0,
+      "policy": "least_outstanding",
+      "reasons": [],
+      "router_policy_stats": {
+        "policy": "least_outstanding"
+      },
+      "scenario": "ws_1",
+      "slo_attainment": 1.0,
+      "ttft_p50": 111.63180429379781,
+      "ttft_p99": 345.49996717775525,
+      "valid": true
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_H200_x4_slots0000/20261213T070330_atl1-1-03-018-14-0_p5_ws_1_least_outstanding_load12.json",
+      "goodput_rps": 11.3,
+      "n_ttft_samples": 694,
+      "offered_load_rps": 12.0,
+      "policy": "least_outstanding",
+      "reasons": [
+        "Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."
+      ],
+      "router_policy_stats": {
+        "policy": "least_outstanding"
+      },
+      "scenario": "ws_1",
+      "slo_attainment": 0.9769452449567724,
+      "ttft_p50": 158.819177325217,
+      "ttft_p99": 384.85191131998926,
+      "valid": false
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_H200_x4_slots0000/20261213T070451_atl1-1-03-018-14-0_p5_ws_1_least_outstanding_load24.json",
+      "goodput_rps": 3.9,
+      "n_ttft_samples": 1380,
+      "offered_load_rps": 24.0,
+      "policy": "least_outstanding",
+      "reasons": [],
+      "router_policy_stats": {
+        "policy": "least_outstanding"
+      },
+      "scenario": "ws_1",
+      "slo_attainment": 0.16956521739130434,
+      "ttft_p50": 219.99336733798813,
+      "ttft_p99": 1166.181323691716,
+      "valid": true
+    }
+  ],
+  "crossovers": {
+    "ws_1": {
+      "crossed": false,
+      "crossover_x": null,
+      "reason": "only 0 usable point(s); a crossover needs at least 2"
+    }
+  },
+  "dropped_losing_cases": [
+    "zero_sharing",
+    "uniform_prefix",
+    "hot_prefix_skew",
+    "ws_0.25"
+  ],
+  "loads": [
+    6.0,
+    12.0,
+    24.0
+  ],
+  "n_replicas": 4,
+  "publishable": false,
+  "replicas": [
+    "http://127.0.0.1:8400",
+    "http://127.0.0.1:8401",
+    "http://127.0.0.1:8402",
+    "http://127.0.0.1:8403"
+  ],
+  "routers": {
+    "least_outstanding": "http://127.0.0.1:8499/v1/chat/completions"
+  },
+  "scenarios": {
+    "ws_1": {
+      "losing_case": false,
+      "methodology_ref": "Phase 2 \u00a75.3, working-set ratio 1 (5 prefixes)",
+      "predicted": "affinity with a load bound should beat B5: load-blind placement makes every replica cache a random subset and miss; affinity partitions the prefixes. Pure affinity may still lose at high load.",
+      "sharing_rate": 1.0,
+      "structure": "system"
+    }
+  },
+  "verdicts": [
+    "ws_1: NOT MEASURED \u2014 no offered load produced a valid prefix_aware cell and a valid least_outstanding cell. The prediction (Phase 2 \u00a75.3, working-set ratio 1 (5 prefixes)) is untested, which is not the same as confirmed."
+  ]
+}
