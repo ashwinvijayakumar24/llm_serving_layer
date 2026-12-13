@@ -202,6 +202,16 @@ server log has no compile messages, so one-time kernel compilation is not
 confirmed. The trace now also records Python GC pause time and CUDA allocator
 growth per step, to separate those two candidates.
 
+Seeds 6 and 7 (jobs 17105026–17105027): seed 6 had p99 2,119 ms, and its
+worst step was an OFFLOAD copy of 314 blocks that took **2,227 ms**, about 7×
+a normal copy of that size, with no prefill in the step. Seed 7 (p99 559 ms)
+had no burst. So there are two kinds of large stall:
+- an occasional offload copy several times slower than usual (fresh
+  pinned-memory allocation is the leading suspect, and it is exactly what
+  the slab removes);
+- a single 512-token prefill step that takes 600–1,360 ms (in all 4 traced
+  runs), and once 5.3 s.
+
 **What does hold.** At this point OFFLOAD (and ADAPTIVE, which reduces to
 it) recomputes 45× fewer tokens than DROP, and its median resume TTFT is about
 half of DROP's. That claim rests on medians and token counts, not the tail.
