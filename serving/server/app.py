@@ -1231,6 +1231,11 @@ def create_app(
                 ),
                 "attention_backend": type(getattr(scheduler, "backend", None)).__name__,
                 "tensor_parallel": getattr(getattr(scheduler, "executor", None), "tp", 1),
+                "cuda_graphs": (
+                    list(scheduler.executor.graph_runner.sizes)
+                    if getattr(getattr(scheduler, "executor", None), "graph_runner", None)
+                    else False
+                ),
                 "attention_backend_fallback": getattr(
                     getattr(scheduler, "backend", None), "fallback_reason", None
                 ),
@@ -1577,6 +1582,30 @@ def build_default_app(
         sched_cfg.preemption_policy = PreemptionPolicy(_preempt_env.lower())
     scheduler = Scheduler(model, backend, allocator, sched_cfg, prefix_cache=prefix_cache,
                           executor=executor)
+    # CUDA-graph decode (Phase 0.5, results/p05_cuda_graph). Opt-in, tp=1, and
+    # FlashInfer only: the reference backend's attention is a Python loop.
+    graph_sizes: list[int] | None = None
+    if os.environ.get("SERVING_CUDA_GRAPHS") == "1" and executor is None:
+        from serving.backends.flashinfer_backend import FlashInferBackend as _FIB
+        from serving.executor.cuda_graph import DEFAULT_SIZES, DecodeGraphRunner
+
+        if isinstance(backend, _FIB):
+            cfg_eff = config or ServerConfig()
+            graph_sizes = sorted({s for s in DEFAULT_SIZES if s < max_batch_size}
+                                 | {max_batch_size})
+            # One block, reserved forever: where padding rows write their KV.
+            scratch = allocator.allocate(1)[0]
+            runner = DecodeGraphRunner(
+                model, backend, scratch_block=scratch, page_size=block_size,
+                max_pages_per_seq=-(-(cfg_eff.max_prompt_tokens + cfg_eff.max_tokens_cap)
+                                    // block_size),
+                sizes=graph_sizes,
+            )
+            runner.capture()
+            scheduler.executor.graph_runner = runner
+        else:
+            print("WARNING: SERVING_CUDA_GRAPHS=1 ignored: needs the FlashInfer backend",
+                  flush=True)
     if executor is not None and prefix_cache is not None:
         # Under TP a copy-on-write must happen on EVERY rank's shard, so it
         # becomes a planned op rather than a direct call on rank 0's backend.
@@ -1591,6 +1620,7 @@ def build_default_app(
         f"prefix_cache_max_blocks={_cache_max_env or 'none'} "
         f"attention_backend={type(backend).__name__} "
         f"tp={tp} "
+        f"cuda_graphs={graph_sizes or 'off'} "
         f"static_batching={_static}",
         flush=True,
     )

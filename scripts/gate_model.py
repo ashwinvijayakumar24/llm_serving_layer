@@ -85,11 +85,13 @@ def provenance(args) -> dict:
 def tokenize(weights) -> list[list[int]]:
     from transformers import AutoTokenizer
 
-    tok = AutoTokenizer.from_pretrained(weights)
-    return [
-        tok.apply_chat_template([{"role": "user", "content": p}], add_generation_prompt=True)
-        for p in PROMPTS
-    ]
+    from serving.server.app import HFChatTokenizer
+
+    # The server's adapter, not apply_chat_template directly: its return type
+    # changed across transformers versions (job 17081361 failed on exactly
+    # that with transformers 5.x), and the adapter checks it.
+    tok = HFChatTokenizer(AutoTokenizer.from_pretrained(weights))
+    return [tok.encode_chat([{"role": "user", "content": p}]) for p in PROMPTS]
 
 
 def make_backend(cfg, n_kv, n_heads, device, num_blocks, kind):
