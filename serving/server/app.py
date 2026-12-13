@@ -1620,6 +1620,21 @@ def build_default_app(
         )
     scheduler = Scheduler(model, backend, allocator, sched_cfg, prefix_cache=prefix_cache,
                           executor=executor, retention=retention_cfg)
+    # Pinned host slab for offloaded / swapped KV (Phase 3). Allocated once
+    # here, at startup, instead of a fresh pinned tensor per offload (whose
+    # page-locking stalled the whole server; results/p3_agent). The scheduler's
+    # swap budget is set to exactly the slab, so an offload that would not fit
+    # is refused at reserve time and degrades to DROP, never fails mid-copy.
+    _slab_gb = os.environ.get("SERVING_SWAP_SLAB_GB")
+    if _slab_gb and executor is None:
+        from serving.scheduler.preemption import KVSwapSpace
+
+        _probe = KVSwapSpace(backend)
+        slab_blocks = int(float(_slab_gb) * 2**30) // _probe.bytes_for(1)
+        scheduler.executor._swap = KVSwapSpace(backend, slab_blocks=slab_blocks)
+        scheduler.config.swap_space_bytes = slab_blocks * _probe.bytes_for(1)
+        print(f"swap slab: {slab_blocks} blocks, "
+              f"{scheduler.config.swap_space_bytes / 2**30:.1f} GiB pinned", flush=True)
     # CUDA-graph decode (Phase 0.5, results/p05_cuda_graph). Opt-in, and
     # FlashInfer only: the reference backend's attention is a Python loop.
     graph_sizes: list[int] | None = None

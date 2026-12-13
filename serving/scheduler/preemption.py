@@ -448,7 +448,7 @@ class KVSwapSpace:
     the free on; that is not free to get right and is not what Phase 3 claims.
     """
 
-    def __init__(self, backend, max_bytes: int | None = None):
+    def __init__(self, backend, max_bytes: int | None = None, slab_blocks: int | None = None):
         for attr in ("k_pool", "v_pool", "num_layers", "block_size", "n_kv_heads",
                      "head_dim"):
             if not hasattr(backend, attr):
@@ -470,6 +470,23 @@ class KVSwapSpace:
         self.dtype = pool.dtype
         # Pinning is a CUDA concept. Asking for it without CUDA raises.
         self.pinned = self.device.type == "cuda" and torch.cuda.is_available()
+
+        # HOST SLAB (keyed storage only). Without it, every stash allocates a
+        # fresh pinned tensor sized to the sequence: ~770 MB for a 6k-token 8B
+        # session. Page-locking fresh memory is slow and serializes with GPU
+        # work, and Phase 3 measured the result as server-wide stall bursts
+        # (results/p3_agent: 8 turns stalled 1.3-3.3 s within two seconds).
+        # With a slab, the pinned memory is allocated ONCE at startup and a
+        # stash only claims rows of it.
+        self.slab_blocks = slab_blocks
+        self._k_slab = self._v_slab = None
+        self._free_rows: list[int] = []
+        self.slab_peak_used = 0
+        if slab_blocks:
+            shape = (backend.num_layers, slab_blocks, *pool.shape[1:])
+            self._k_slab = torch.empty(shape, dtype=self.dtype, pin_memory=self.pinned)
+            self._v_slab = torch.empty(shape, dtype=self.dtype, pin_memory=self.pinned)
+            self._free_rows = list(range(slab_blocks))
 
     # -- accounting ---------------------------------------------------------
 
@@ -579,7 +596,60 @@ class KVSwapSpace:
         """Copy `block_ids` to host under `key`. Accounting is the scheduler's (SwapLedger)."""
         if key in self._stash:
             raise RuntimeError(f"swap key {key} stashed twice")
+        if self._k_slab is not None:
+            rows = self._take_rows(len(block_ids))
+            for r0, r1, ids in self._runs(rows, block_ids):
+                idx = self._index(ids)
+                for layer in range(self.backend.num_layers):
+                    self._k_slab[layer, r0:r1].copy_(self.backend.k_pool[layer][idx])
+                    self._v_slab[layer, r0:r1].copy_(self.backend.v_pool[layer][idx])
+            if self.device.type == "cuda":
+                torch.cuda.synchronize(self.device)
+            self._stash[key] = rows
+            return
         self._stash[key] = self._to_host(block_ids)
+
+    # -- slab rows -------------------------------------------------------------
+
+    @property
+    def slab_free_blocks(self) -> int:
+        return len(self._free_rows)
+
+    def _take_rows(self, n: int) -> list[int]:
+        """
+        n free slab rows, as few contiguous runs as cheaply possible: the first
+        contiguous run of length n if one exists, else the lowest n rows.
+        Fewer runs means fewer, larger DMA copies.
+        """
+        if n > len(self._free_rows):
+            raise SwapSpaceFull(
+                f"host slab has {len(self._free_rows)} free blocks, stash needs {n}. "
+                "The scheduler's swap budget must not exceed the slab."
+            )
+        free = self._free_rows
+        self.slab_peak_used = max(self.slab_peak_used, self.slab_blocks - len(free) + n)
+        run_start = 0
+        for i in range(1, len(free) + 1):
+            if i == len(free) or free[i] != free[i - 1] + 1:
+                if i - run_start >= n:
+                    rows = free[run_start:run_start + n]
+                    del free[run_start:run_start + n]
+                    return rows
+                run_start = i
+        rows = free[:n]
+        del free[:n]
+        return rows
+
+    @staticmethod
+    def _runs(rows: list[int], block_ids: list[int]):
+        """(row_start, row_end, the block ids for those rows) per contiguous run."""
+        i = 0
+        while i < len(rows):
+            j = i + 1
+            while j < len(rows) and rows[j] == rows[j - 1] + 1:
+                j += 1
+            yield rows[i], rows[j - 1] + 1, block_ids[i:j]
+            i = j
 
     def restore(self, key: int, block_ids: list[int], first_block: int | None = None) -> None:
         """
@@ -592,20 +662,33 @@ class KVSwapSpace:
         """
         if key not in self._stash:
             raise RuntimeError(f"restore of unknown or released swap key {key}")
-        k, v = self._stash[key]
+        entry = self._stash[key]
+        stashed = len(entry) if isinstance(entry, list) else entry[0].shape[1]
         n = len(block_ids)
-        if first_block is None and k.shape[1] != n:
+        if first_block is None and stashed != n:
             raise RuntimeError(
                 f"restore mismatch for key {key}: {n} blocks allocated, "
-                f"{k.shape[1]} stashed. Logical block order would shift."
+                f"{stashed} stashed. Logical block order would shift."
             )
         first_block = first_block or 0
-        if first_block < 0 or first_block + n > k.shape[1]:
+        if first_block < 0 or first_block + n > stashed:
             raise RuntimeError(
                 f"restore range [{first_block}, {first_block + n}) outside the "
-                f"{k.shape[1]} blocks stashed under key {key}"
+                f"{stashed} blocks stashed under key {key}"
             )
         sl = slice(first_block, first_block + n)
+        if isinstance(entry, list):
+            for r0, r1, ids in self._runs(entry[sl], list(block_ids)):
+                idx = self._index(ids)
+                for layer in range(self.backend.num_layers):
+                    self.backend.k_pool[layer][idx] = self._k_slab[layer, r0:r1].to(
+                        self.device, non_blocking=False)
+                    self.backend.v_pool[layer][idx] = self._v_slab[layer, r0:r1].to(
+                        self.device, non_blocking=False)
+            if self.device.type == "cuda":
+                torch.cuda.synchronize(self.device)
+            return
+        k, v = entry
         idx = self._index(block_ids)
         for layer in range(self.backend.num_layers):
             self.backend.k_pool[layer][idx] = k[layer][sl].to(self.device, non_blocking=False)
@@ -615,7 +698,10 @@ class KVSwapSpace:
 
     def drop(self, key: int) -> None:
         """Free host storage `key`. Idempotent."""
-        self._stash.pop(key, None)
+        entry = self._stash.pop(key, None)
+        if isinstance(entry, list):
+            self._free_rows.extend(entry)
+            self._free_rows.sort()
 
     @property
     def num_stashed(self) -> int:

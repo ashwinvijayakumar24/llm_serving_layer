@@ -11,6 +11,7 @@ shows up as a token difference, not as an error.
 from __future__ import annotations
 
 import pytest
+import torch
 
 from serving.backends.paged_torch import PagedTorchBackend
 from serving.cache.radix import RadixCache
@@ -266,3 +267,70 @@ def test_session_las_reorders_by_service_received(model):
     s.run_until_idle(500)
     assert [r.request_id for r in s.finished][2:] == ["small-t1", "big-t1"]
     assert s._session_service == {} and s._session_first == {}, "finished sessions leaked"
+
+
+# -- pinned host slab ------------------------------------------------------------
+
+
+def _slab_space(model, slab_blocks):
+    from serving.scheduler.preemption import KVSwapSpace
+
+    backend = PagedTorchBackend(num_layers=N_LAYERS, num_blocks=64, block_size=BLOCK,
+                                n_kv_heads=N_KV_HEADS, n_heads=N_HEADS, head_dim=HEAD_DIM,
+                                device="cpu", dtype=DTYPE)
+    for layer in range(N_LAYERS):
+        backend.k_pool[layer].copy_(torch.randn_like(backend.k_pool[layer]))
+        backend.v_pool[layer].copy_(torch.randn_like(backend.v_pool[layer]))
+    return backend, KVSwapSpace(backend, slab_blocks=slab_blocks)
+
+
+def test_slab_round_trip_through_fragmented_rows(model):
+    backend, sp = _slab_space(model, slab_blocks=10)
+    sp.stash(1, [0, 1, 2])
+    sp.stash(2, [3, 4])
+    sp.stash(3, [5, 6, 7])
+    sp.drop(2)                                   # hole at rows 3-4
+    sp.stash(4, [8, 9, 10, 11])                  # needs 4: rows 3,4 + 8,9 (two runs)
+    assert sp.slab_free_blocks == 0
+    src = [8, 9, 10, 11]
+    want = {ly: (backend.k_pool[ly][src].clone(), backend.v_pool[ly][src].clone())
+            for ly in range(N_LAYERS)}
+    for layer in range(N_LAYERS):                # clobber the sources
+        backend.k_pool[layer][[8, 9, 10, 11]] = 0
+        backend.v_pool[layer][[8, 9, 10, 11]] = 0
+    sp.restore(4, [20, 21, 22, 23])
+    for layer in range(N_LAYERS):
+        assert torch.equal(backend.k_pool[layer][[20, 21, 22, 23]], want[layer][0])
+        assert torch.equal(backend.v_pool[layer][[20, 21, 22, 23]], want[layer][1])
+    # ranged restore: stash blocks [1, 3) only, into other blocks
+    sp.restore(4, [30, 31], first_block=1)
+    for layer in range(N_LAYERS):
+        assert torch.equal(backend.k_pool[layer][[30, 31]], want[layer][0][1:3])
+    sp.drop(4)
+    sp.drop(1)
+    sp.drop(3)
+    assert sp.slab_free_blocks == 10
+
+
+def test_slab_full_raises_swap_space_full(model):
+    from serving.scheduler.preemption import SwapSpaceFull
+
+    _, sp = _slab_space(model, slab_blocks=4)
+    sp.stash(1, [0, 1, 2])
+    with pytest.raises(SwapSpaceFull):
+        sp.stash(2, [3, 4])
+    assert sp.slab_free_blocks == 1, "a failed stash must not leak rows"
+
+
+def test_offload_through_the_slab_is_identical(model, reference):
+    from serving.scheduler.preemption import KVSwapSpace
+
+    st = RecordingStack(model, Retention.OFFLOAD)
+    ex = st.sched.executor
+    ex._swap = KVSwapSpace(ex.backend, slab_blocks=64)
+    st.sched.config.swap_space_bytes = 64 * ex._swap.bytes_for(1)
+    assert drive(st, 1.0) == reference
+    r = stats(st)
+    assert r["offload_blocks_in"] > 0 and r["resume_full_hits"] == r["resumes"]
+    assert ex._swap.slab_peak_used > 0, "the offloads did not go through the slab"
+    assert ex._swap.slab_free_blocks == 64, "slab rows leaked"
