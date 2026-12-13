@@ -80,5 +80,37 @@ measure next with the step profiler on the live server:
 - per-step host work in the scheduler and the asyncio streaming loop;
 - detokenization or SSE flush batching more than one token per event.
 
-Until this is found, CUDA graphs cannot move end-to-end ITL much. They cut a
-15 ms part of a ~85 ms gap.
+## Serving benchmark with graphs (H200, job 17099904)
+
+The rerun with graph headroom in the KV sizing captured cleanly, and both
+arms ran on the same node. Same workload and SLO as above (50 ms ITL).
+
+| Rate (req/s) | Eager attainment | Graphs attainment | Eager ITL p50 / p99 | Graphs ITL p50 / p99 | Eager TTFT p50 | Graphs TTFT p50 |
+|---|---|---|---|---|---|---|
+| 2 | 14.1% | **93.5%** | 83.0 / 251 ms | **38.3 / 121 ms** | 179 ms | 119 ms |
+| 4 | 0% | **62.8%** | 87.7 / 268 ms | **43.2 / 166 ms** | 163 ms | 100 ms |
+| 8 | 0% | 0.5% | 112.5 / 378 ms | 70.9 / 337 ms | 272 ms | 137 ms |
+| 16 | 0% | 0% | 125.8 / 428 ms | 99.7 / 387 ms | 25.0 s | 9.0 s |
+| 24+ | 0% | 0% | ~160 ms | ~160 ms | >80 s | >80 s |
+
+**Correction.** The previous section said graphs "cannot move end-to-end ITL
+much" because they only shorten a 15 ms part of an ~85 ms gap. That was wrong.
+At 2 req/s, median ITL fell by 45 ms, from 83 to 38 ms. Yet graphs shorten
+one decode step by only ~8 ms (15.5 → 7.4 ms, `cuda_graph_*_H200.json`).
+So each streamed token must span about five engine steps, and every one of
+them is a launch-bound step that graphs speed up. Some of those steps are
+chunked-prefill steps for other requests (eager in both arms). The rest are
+decode steps of other requests between this request's tokens. The 83 ms was
+not fixed overhead; it scaled with step time.
+
+**What graphs buy as a serving result:** the load at which a 50 ms ITL SLO
+can still be met moves from below 2 req/s (eager meets it for 14% of
+requests even at 2) to about 4 req/s (63%). TTFT also drops by about a third
+at low load. Above 8 req/s the server is prefill-bound and both arms
+converge; graphs do not touch prefill.
+
+**Still open.** ITL p50 is 38 ms against a 7.4 ms graph step, so a token
+still waits about five steps. Measuring the step mix per token (how many
+prefill-chunk steps sit between two tokens of one request) is the next
+profile. A smaller prefill chunk, or a decode-priority step mix, are the
+levers it would point to.

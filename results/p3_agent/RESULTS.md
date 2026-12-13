@@ -84,8 +84,9 @@ size, and current pool pressure.
 | slow | 8 | 6 | 6 | 127 ms | 272 ms | — | 71 offload |
 | slow | 24 | 25 | 25 | 147 ms | 346 ms | 464 | 247 offload |
 
-OFFLOAD with slow waits at 8 agents: resume p50 126 ms, p99 193 ms, every
-session met the SLO (the 24-agent slow cell is still running).
+OFFLOAD with slow waits (job 17099756): at 8 agents, resume p50 126 ms and
+p99 193 ms; at 24 agents, p50 144 ms, p99 366 ms, 528 tokens recomputed
+(DROP: 241,328), and all 22 sessions met the SLO.
 
 **What ADAPTIVE does.** It behaves as the cost model intends. With short
 waits and free memory it pins (fast, 8 agents). Under pressure, or with

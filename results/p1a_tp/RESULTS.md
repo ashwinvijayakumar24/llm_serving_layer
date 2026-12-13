@@ -78,8 +78,9 @@ SLO 2,000 ms TTFT / 150 ms ITL.
    batch 1), so splitting the weights helps.
 2. **ITL is far above the kernel time everywhere** (117–134 ms at 1 req/s
    against a ~25 ms eager L40S decode step for 8B). Most of the per-token time is
-   serving overhead and prefill interference, not decode. The same gap
-   appears on H200 (below); it is now the largest performance item.
+   the time of several engine steps per token, not one. On H200, CUDA graphs
+   cut that gap from 83 to 38 ms (results/p05_cuda_graph, job 17099904),
+   because every step in it is launch-bound.
 3. Attainment against 150 ms ITL is low in every arm for the same reason, so
    goodput is not a useful comparison here. TTFT p50 and ITL p50 are.
    The driver exits non-zero because it flagged cells as not steady state,
