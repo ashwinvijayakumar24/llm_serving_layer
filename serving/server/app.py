@@ -1203,6 +1203,13 @@ def create_app(
             },
             "scheduler": scheduler.snapshot(),
             "loop": loop.stats(),
+            "pd": {
+                "peer_id": pd_peer_id,
+                "kv_connector": dict(getattr(getattr(scheduler, "executor", None),
+                                             "kv_connector", None).stats)
+                if getattr(getattr(scheduler, "executor", None), "kv_connector", None)
+                else None,
+            },
             "capabilities": {
                 "streaming": True,
                 "sampling": "on-device: temperature, top_k, top_p, per-request seed; "
@@ -1380,6 +1387,10 @@ def build_default_app(
     # run unpublishable — see results/p1/RESULTS.md §3).
     if weights_path is None:
         weights_path = os.environ.get("LLM_WEIGHTS_PATH", "weights")
+    # Which visible GPU this replica uses. P/D over CUDA IPC needs both replicas
+    # to SEE both GPUs (an IPC handle names a device ordinal in the exporter's
+    # numbering), so they are separated by this rather than CUDA_VISIBLE_DEVICES.
+    device = os.environ.get("SERVING_DEVICE", device)
 
     # Baseline B2 is selected by environment because the server is launched by a
     # Slurm script, not by Python. Same process, same wiring, one flag.
@@ -1413,6 +1424,10 @@ def build_default_app(
     # Serving-side loader (Phase 0.3): reads sharded checkpoints (8B ships as
     # four shards), which the engine loader cannot. At tp=1 LlamaServing is
     # bit-identical to the engine's LlamaModelGPU (tests/test_llama_serving.py).
+    if str(device).startswith("cuda"):
+        # Kernels that allocate on "the current device" (FlashInfer workspaces,
+        # cuBLAS handles) must agree with the device the pool lives on.
+        torch.cuda.set_device(torch.device(device))
     model_cfg = load_config(weights_path)
     # SERVING_TP>1 serves one model across that many GPUs (Phase 1A): the
     # scheduler is unchanged, the executor becomes a TP group whose ranks
