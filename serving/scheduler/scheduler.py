@@ -364,6 +364,21 @@ class SchedulerConfig:
     running sequence reaches K (R40); see `preemption.select_victim`.
     """
 
+    queue_order: str = "fcfs"
+    """
+    How the waiting queue is ordered before admission (Phase 3).
+
+      fcfs          by call arrival (every earlier phase).
+      session_fcfs  by the SESSION's first arrival: program-level FCFS
+                    (Continuum). A long agent session's 8th turn no longer
+                    queues behind sessions that started after it.
+      session_las   least attained service first, by tokens the session has
+                    already been served (Autellix's PLAS): short programs are
+                    not stuck behind long ones.
+
+    Requests without a session id behave as one-call sessions in both.
+    """
+
     swap_space_bytes: int | None = None
     """
     Cap on pinned host memory held by swapped-out sequences. None = unbounded.
@@ -454,6 +469,8 @@ class Scheduler:
 
             retention = RetentionManager(self, retention)
         self.retention = retention
+        self._session_first: dict[str, int] = {}
+        self._session_service: dict[str, int] = {}
         """
         Phase 4 radix prefix cache, or None.
 
@@ -545,6 +562,8 @@ class Scheduler:
         # would call it. A request that queues behind a long prefill and is
         # admitted later is still the older request.
         req.arrival_seq = next(self._arrivals)
+        if req.session_id is not None:
+            self._session_first.setdefault(req.session_id, req.arrival_seq)
         if self.retention is not None:
             self.retention.on_arrival(req)
         self.waiting.append(req)
@@ -619,6 +638,10 @@ class Scheduler:
         if self.swapped:
             return 0
 
+        order = self.config.queue_order
+        if order != "fcfs" and len(self.waiting) > 1:
+            self.waiting.sort(key=self._queue_key)
+
         admitted = 0
         while self.waiting and len(self.running) < self.config.max_batch_size:
             req = self.waiting[0]
@@ -645,6 +668,16 @@ class Scheduler:
             self.running.append(req)
             admitted += 1
         return admitted
+
+    def _queue_key(self, req: Request) -> tuple:
+        sid = req.session_id
+        if self.config.queue_order == "session_fcfs":
+            first = self._session_first.get(sid, req.arrival_seq) if sid else req.arrival_seq
+            return (first, req.arrival_seq)
+        if self.config.queue_order == "session_las":
+            served = self._session_service.get(sid, 0) if sid else 0
+            return (served, req.arrival_seq)
+        raise ValueError(f"unknown queue_order {self.config.queue_order!r}")
 
     def _reuse_cached_prefix(self, req: Request) -> None:
         """
@@ -1368,6 +1401,16 @@ class Scheduler:
         # tokens published here are prompt PLUS generated, so turn n+1, whose
         # prompt contains turn n's full history, walks straight down the trie.
         self._cache_insert(req)
+        if req.session_id is not None:
+            if req.session_returns and req.state == RequestState.FINISHED:
+                self._session_service[req.session_id] = (
+                    self._session_service.get(req.session_id, 0)
+                    + req.prompt_len + len(req.output_ids))
+            else:
+                # Last turn (or failed): forget the session so these maps stay
+                # bounded by the number of LIVE sessions.
+                self._session_service.pop(req.session_id, None)
+                self._session_first.pop(req.session_id, None)
         kept_by_retention = self.retention is not None and self.retention.on_retire(req)
         if kept_by_retention:
             pass    # PIN: the session's blocks stay referenced through the tool wait

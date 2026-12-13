@@ -1593,6 +1593,7 @@ def build_default_app(
     )
     if _preempt_env:
         sched_cfg.preemption_policy = PreemptionPolicy(_preempt_env.lower())
+    sched_cfg.queue_order = os.environ.get("SERVING_QUEUE_ORDER", "fcfs")
     # Phase 3 session retention: SERVING_RETENTION=drop|pin|offload|adaptive.
     # Unset means no manager at all (identical to every earlier phase).
     retention_cfg = None

@@ -210,3 +210,59 @@ def test_non_session_requests_are_untouched(model):
                                  max_tokens=4, ignore_eos=True))
     st.sched.run_until_idle(100)
     assert stats(st)["retired_sessions"] == 0 and st.sched.retention.pinned_blocks == 0
+
+
+# -- session-aware queue order --------------------------------------------------
+
+
+def _order_stack(model, order):
+    alloc = BlockAllocator(num_blocks=200, block_size=BLOCK)
+    backend = PagedTorchBackend(num_layers=N_LAYERS, num_blocks=200, block_size=BLOCK,
+                                n_kv_heads=N_KV_HEADS, n_heads=N_HEADS, head_dim=HEAD_DIM,
+                                device="cpu", dtype=DTYPE)
+    return Scheduler(model, backend, alloc,
+                     SchedulerConfig(max_batch_size=1, queue_order=order))
+
+
+def _admission_order(model, order):
+    s = _order_stack(model, order)
+    # Session "old" ran a first turn earlier and has been served; it comes back
+    # after two NEW sessions have queued.
+    s.add_request(Request(request_id="old-t0", prompt_ids=[1, 2, 3, 4, 5, 6] * 3,
+                          max_tokens=4, ignore_eos=True, session_id="old",
+                          session_returns=True))
+    s.run_until_idle(500)
+    for rid, sid in (("new1", "n1"), ("new2", "n2"), ("old-t1", "old")):
+        s.add_request(Request(request_id=rid, prompt_ids=[7, 8, 9, 10] * (2 if sid == "old" else 1),
+                              max_tokens=4, ignore_eos=True, session_id=sid,
+                              session_returns=sid == "old"))
+    s.run_until_idle(500)
+    return [r.request_id for r in s.finished][1:]
+
+
+def test_fcfs_puts_a_returning_session_at_the_back(model):
+    assert _admission_order(model, "fcfs") == ["new1", "new2", "old-t1"]
+
+
+def test_session_fcfs_serves_the_older_session_first(model):
+    assert _admission_order(model, "session_fcfs") == ["old-t1", "new1", "new2"]
+
+
+def test_session_las_serves_the_least_served_sessions_first(model):
+    assert _admission_order(model, "session_las") == ["new1", "new2", "old-t1"]
+
+
+def test_session_las_reorders_by_service_received(model):
+    s = _order_stack(model, "session_las")
+    s.add_request(Request(request_id="big-t0", prompt_ids=[1, 2, 3, 4] * 8, max_tokens=12,
+                          ignore_eos=True, session_id="big", session_returns=True))
+    s.add_request(Request(request_id="small-t0", prompt_ids=[5, 6, 7, 8], max_tokens=2,
+                          ignore_eos=True, session_id="small", session_returns=True))
+    s.run_until_idle(500)
+    # big returns FIRST, but has been served far more tokens than small.
+    for rid, sid in (("big-t1", "big"), ("small-t1", "small")):
+        s.add_request(Request(request_id=rid, prompt_ids=[9, 10, 11, 12], max_tokens=2,
+                              ignore_eos=True, session_id=sid))
+    s.run_until_idle(500)
+    assert [r.request_id for r in s.finished][2:] == ["small-t1", "big-t1"]
+    assert s._session_service == {} and s._session_first == {}, "finished sessions leaked"
