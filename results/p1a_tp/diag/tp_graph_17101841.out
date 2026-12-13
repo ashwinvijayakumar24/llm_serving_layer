@@ -1,0 +1,544 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-13-2026 14:56:11
+Job ID:    17101841
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  tp_graph
+Partition: gpu-h200
+QOS:       embers
+---------------------------------------
+	[4mGPU0	GPU1	NIC0	NIC1	NIC2	NIC3	NIC4	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	NV18	SYS	SYS	NODE	NODE	NODE	0,4,8,12,40	0		N/A
+GPU1	NV18	 X 	NODE	NODE	SYS	SYS	PIX		2		N/A
+NIC0	SYS	NODE	 X 	SYS	NODE	NODE	NODE				
+NIC1	SYS	NODE	SYS	 X 	NODE	NODE	NODE				
+NIC2	NODE	SYS	NODE	NODE	 X 	SYS	SYS				
+NIC3	NODE	SYS	NODE	NODE	SYS	 X 	SYS				
+NIC4	NODE	PIX	NODE	NODE	SYS	SYS	 X 				
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+
+NIC Legend:
+
+  NIC0: mlx5_0
+  NIC1: mlx5_1
+  NIC2: mlx5_2
+  NIC3: mlx5_3
+  NIC4: mlx5_4
+
+=== job 17101841 node atl1-1-03-020-11-0.pace.gatech.edu gpu NVIDIA_H200 sha 8f86008 ===
+
+>>> timeout 1500 torchrun --standalone --nproc-per-node 1 scripts/gate_model.py --weights /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/weights/Llama-3.1-8B-Instruct --mode tp --out results/p1a_tp/NVIDIA_H200/graphs
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp1_tokens_Llama-3.1-8B-Instruct.json
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.1-8B-Instruct_tp1_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 1,
+ "backend": "flashinfer",
+ "load_seconds": 4.361766065005213,
+ "cuda_graphs": false,
+ "graph_capture_seconds": null,
+ "graph_stats": null,
+ "decode_step_latency": {
+  "bs1_ms": 15.276135949534364,
+  "bs16_ms": 15.514721439103596,
+  "bs64_ms": 15.813000121852383
+ },
+ "collectives_during_run": {
+  "all_reduce": 0,
+  "all_gather": 0
+ },
+ "weight_bytes_per_rank": 16060522496,
+ "pass": true
+}
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.1-8B-Instruct_tp1_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 1,
+ "backend": "flashinfer",
+ "load_seconds": 4.361766065005213,
+ "cuda_graphs": false,
+ "graph_capture_seconds": null,
+ "graph_stats": null,
+ "decode_step_latency": {
+  "bs1_ms": 15.276135949534364,
+  "bs16_ms": 15.514721439103596,
+  "bs64_ms": 15.813000121852383
+ },
+ "collectives_during_run": {
+  "all_reduce": 0,
+  "all_gather": 0
+ },
+ "weight_bytes_per_rank": 16060522496,
+ "pass": true,
+ "model": {
+  "num_hidden_layers": 32,
+  "hidden_size": 4096,
+  "num_attention_heads": 32,
+  "num_key_value_heads": 8,
+  "vocab_size": 128256
+ }
+}
+
+>>> timeout 1500 torchrun --standalone --nproc-per-node 1 scripts/gate_model.py --weights /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/weights/Llama-3.1-8B-Instruct --mode tp --graphs --out results/p1a_tp/NVIDIA_H200/graphs
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.1-8B-Instruct_tp1_graphs_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 1,
+ "backend": "flashinfer",
+ "load_seconds": 4.485580757260323,
+ "cuda_graphs": true,
+ "graph_capture_seconds": 0.6909702229313552,
+ "graph_stats": {
+  "replays": 279,
+  "eager_fallbacks": 0,
+  "padded_rows": 0
+ },
+ "decode_step_latency": {
+  "bs1_ms": 7.362539734458551,
+  "bs16_ms": 8.197059949452523,
+  "bs64_ms": 8.864932744472753
+ },
+ "collectives_during_run": {
+  "all_reduce": 0,
+  "all_gather": 0
+ },
+ "weight_bytes_per_rank": 16060522496,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true
+}
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.1-8B-Instruct_tp1_graphs_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 1,
+ "backend": "flashinfer",
+ "load_seconds": 4.485580757260323,
+ "cuda_graphs": true,
+ "graph_capture_seconds": 0.6909702229313552,
+ "graph_stats": {
+  "replays": 279,
+  "eager_fallbacks": 0,
+  "padded_rows": 0
+ },
+ "decode_step_latency": {
+  "bs1_ms": 7.362539734458551,
+  "bs16_ms": 8.197059949452523,
+  "bs64_ms": 8.864932744472753
+ },
+ "collectives_during_run": {
+  "all_reduce": 0,
+  "all_gather": 0
+ },
+ "weight_bytes_per_rank": 16060522496,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true,
+ "model": {
+  "num_hidden_layers": 32,
+  "hidden_size": 4096,
+  "num_attention_heads": 32,
+  "num_key_value_heads": 8,
+  "vocab_size": 128256
+ }
+}
+
+>>> timeout 1500 torchrun --standalone --nproc-per-node 2 scripts/gate_model.py --weights /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/weights/Llama-3.1-8B-Instruct --mode tp --out results/p1a_tp/NVIDIA_H200/graphs
+W1213 14:57:05.048000 3766651 site-packages/torch/distributed/run.py:862] 
+W1213 14:57:05.048000 3766651 site-packages/torch/distributed/run.py:862] *****************************************
+W1213 14:57:05.048000 3766651 site-packages/torch/distributed/run.py:862] Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+W1213 14:57:05.048000 3766651 site-packages/torch/distributed/run.py:862] *****************************************
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.1-8B-Instruct_tp2_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 2,
+ "backend": "flashinfer",
+ "load_seconds": 8.000233257189393,
+ "cuda_graphs": false,
+ "graph_capture_seconds": null,
+ "graph_stats": null,
+ "decode_step_latency": {
+  "bs1_ms": 21.706324514525477,
+  "bs16_ms": 22.42363037657924,
+  "bs64_ms": 22.350780200213194
+ },
+ "collectives_during_run": {
+  "all_reduce": 18112,
+  "all_gather": 283
+ },
+ "weight_bytes_per_rank": 8555864064,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true
+}
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.1-8B-Instruct_tp2_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 2,
+ "backend": "flashinfer",
+ "load_seconds": 8.000233257189393,
+ "cuda_graphs": false,
+ "graph_capture_seconds": null,
+ "graph_stats": null,
+ "decode_step_latency": {
+  "bs1_ms": 21.706324514525477,
+  "bs16_ms": 22.42363037657924,
+  "bs64_ms": 22.350780200213194
+ },
+ "collectives_during_run": {
+  "all_reduce": 18112,
+  "all_gather": 283
+ },
+ "weight_bytes_per_rank": 8555864064,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true,
+ "model": {
+  "num_hidden_layers": 32,
+  "hidden_size": 4096,
+  "num_attention_heads": 32,
+  "num_key_value_heads": 8,
+  "vocab_size": 128256
+ }
+}
+
+>>> timeout 1500 torchrun --standalone --nproc-per-node 2 scripts/gate_model.py --weights /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/weights/Llama-3.1-8B-Instruct --mode tp --graphs --out results/p1a_tp/NVIDIA_H200/graphs
+W1213 14:57:34.420000 3767175 site-packages/torch/distributed/run.py:862] 
+W1213 14:57:34.420000 3767175 site-packages/torch/distributed/run.py:862] *****************************************
+W1213 14:57:34.420000 3767175 site-packages/torch/distributed/run.py:862] Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+W1213 14:57:34.420000 3767175 site-packages/torch/distributed/run.py:862] *****************************************
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.1-8B-Instruct_tp2_graphs_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 2,
+ "backend": "flashinfer",
+ "load_seconds": 7.868395254947245,
+ "cuda_graphs": true,
+ "graph_capture_seconds": 1.3132303338497877,
+ "graph_stats": {
+  "replays": 279,
+  "eager_fallbacks": 0,
+  "padded_rows": 0
+ },
+ "decode_step_latency": {
+  "bs1_ms": 6.752687280823011,
+  "bs16_ms": 7.557230252132285,
+  "bs64_ms": 8.206740792957135
+ },
+ "collectives_during_run": {
+  "all_reduce": 1600,
+  "all_gather": 25
+ },
+ "weight_bytes_per_rank": 8555864064,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true
+}
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.1-8B-Instruct_tp2_graphs_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 2,
+ "backend": "flashinfer",
+ "load_seconds": 7.868395254947245,
+ "cuda_graphs": true,
+ "graph_capture_seconds": 1.3132303338497877,
+ "graph_stats": {
+  "replays": 279,
+  "eager_fallbacks": 0,
+  "padded_rows": 0
+ },
+ "decode_step_latency": {
+  "bs1_ms": 6.752687280823011,
+  "bs16_ms": 7.557230252132285,
+  "bs64_ms": 8.206740792957135
+ },
+ "collectives_during_run": {
+  "all_reduce": 1600,
+  "all_gather": 25
+ },
+ "weight_bytes_per_rank": 8555864064,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true,
+ "model": {
+  "num_hidden_layers": 32,
+  "hidden_size": 4096,
+  "num_attention_heads": 32,
+  "num_key_value_heads": 8,
+  "vocab_size": 128256
+ }
+}
+
+>>> timeout 1500 torchrun --standalone --nproc-per-node 1 scripts/gate_model.py --weights /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/weights/Llama-3.2-3B-Instruct --mode tp --out results/p1a_tp/NVIDIA_H200/graphs
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp1_tokens_Llama-3.2-3B-Instruct.json
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.2-3B-Instruct_tp1_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 1,
+ "backend": "flashinfer",
+ "load_seconds": 1.6650374750606716,
+ "cuda_graphs": false,
+ "graph_capture_seconds": null,
+ "graph_stats": null,
+ "decode_step_latency": {
+  "bs1_ms": 13.584360036475118,
+  "bs16_ms": 13.75778629881097,
+  "bs64_ms": 14.062340764212422
+ },
+ "collectives_during_run": {
+  "all_reduce": 0,
+  "all_gather": 0
+ },
+ "weight_bytes_per_rank": 6425499648,
+ "pass": true
+}
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.2-3B-Instruct_tp1_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 1,
+ "backend": "flashinfer",
+ "load_seconds": 1.6650374750606716,
+ "cuda_graphs": false,
+ "graph_capture_seconds": null,
+ "graph_stats": null,
+ "decode_step_latency": {
+  "bs1_ms": 13.584360036475118,
+  "bs16_ms": 13.75778629881097,
+  "bs64_ms": 14.062340764212422
+ },
+ "collectives_during_run": {
+  "all_reduce": 0,
+  "all_gather": 0
+ },
+ "weight_bytes_per_rank": 6425499648,
+ "pass": true,
+ "model": {
+  "num_hidden_layers": 28,
+  "hidden_size": 3072,
+  "num_attention_heads": 24,
+  "num_key_value_heads": 8,
+  "vocab_size": 128256
+ }
+}
+
+>>> timeout 1500 torchrun --standalone --nproc-per-node 1 scripts/gate_model.py --weights /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/weights/Llama-3.2-3B-Instruct --mode tp --graphs --out results/p1a_tp/NVIDIA_H200/graphs
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.2-3B-Instruct_tp1_graphs_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 1,
+ "backend": "flashinfer",
+ "load_seconds": 1.7210485297255218,
+ "cuda_graphs": true,
+ "graph_capture_seconds": 0.639526043087244,
+ "graph_stats": {
+  "replays": 279,
+  "eager_fallbacks": 0,
+  "padded_rows": 0
+ },
+ "decode_step_latency": {
+  "bs1_ms": 4.915613390039653,
+  "bs16_ms": 5.537550110602751,
+  "bs64_ms": 5.880368473299313
+ },
+ "collectives_during_run": {
+  "all_reduce": 0,
+  "all_gather": 0
+ },
+ "weight_bytes_per_rank": 6425499648,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true
+}
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.2-3B-Instruct_tp1_graphs_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 1,
+ "backend": "flashinfer",
+ "load_seconds": 1.7210485297255218,
+ "cuda_graphs": true,
+ "graph_capture_seconds": 0.639526043087244,
+ "graph_stats": {
+  "replays": 279,
+  "eager_fallbacks": 0,
+  "padded_rows": 0
+ },
+ "decode_step_latency": {
+  "bs1_ms": 4.915613390039653,
+  "bs16_ms": 5.537550110602751,
+  "bs64_ms": 5.880368473299313
+ },
+ "collectives_during_run": {
+  "all_reduce": 0,
+  "all_gather": 0
+ },
+ "weight_bytes_per_rank": 6425499648,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true,
+ "model": {
+  "num_hidden_layers": 28,
+  "hidden_size": 3072,
+  "num_attention_heads": 24,
+  "num_key_value_heads": 8,
+  "vocab_size": 128256
+ }
+}
+
+>>> timeout 1500 torchrun --standalone --nproc-per-node 2 scripts/gate_model.py --weights /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/weights/Llama-3.2-3B-Instruct --mode tp --out results/p1a_tp/NVIDIA_H200/graphs
+W1213 14:58:38.349000 3768233 site-packages/torch/distributed/run.py:862] 
+W1213 14:58:38.349000 3768233 site-packages/torch/distributed/run.py:862] *****************************************
+W1213 14:58:38.349000 3768233 site-packages/torch/distributed/run.py:862] Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+W1213 14:58:38.349000 3768233 site-packages/torch/distributed/run.py:862] *****************************************
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.2-3B-Instruct_tp2_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 2,
+ "backend": "flashinfer",
+ "load_seconds": 3.1048737089149654,
+ "cuda_graphs": false,
+ "graph_capture_seconds": null,
+ "graph_stats": null,
+ "decode_step_latency": {
+  "bs1_ms": 19.1222804642166,
+  "bs16_ms": 19.070515467319638,
+  "bs64_ms": 19.507776421960443
+ },
+ "collectives_during_run": {
+  "all_reduce": 15848,
+  "all_gather": 283
+ },
+ "weight_bytes_per_rank": 4000929792,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true
+}
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.2-3B-Instruct_tp2_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 2,
+ "backend": "flashinfer",
+ "load_seconds": 3.1048737089149654,
+ "cuda_graphs": false,
+ "graph_capture_seconds": null,
+ "graph_stats": null,
+ "decode_step_latency": {
+  "bs1_ms": 19.1222804642166,
+  "bs16_ms": 19.070515467319638,
+  "bs64_ms": 19.507776421960443
+ },
+ "collectives_during_run": {
+  "all_reduce": 15848,
+  "all_gather": 283
+ },
+ "weight_bytes_per_rank": 4000929792,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true,
+ "model": {
+  "num_hidden_layers": 28,
+  "hidden_size": 3072,
+  "num_attention_heads": 24,
+  "num_key_value_heads": 8,
+  "vocab_size": 128256
+ }
+}
+
+>>> timeout 1500 torchrun --standalone --nproc-per-node 2 scripts/gate_model.py --weights /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/weights/Llama-3.2-3B-Instruct --mode tp --graphs --out results/p1a_tp/NVIDIA_H200/graphs
+W1213 14:59:03.682000 3768497 site-packages/torch/distributed/run.py:862] 
+W1213 14:59:03.682000 3768497 site-packages/torch/distributed/run.py:862] *****************************************
+W1213 14:59:03.682000 3768497 site-packages/torch/distributed/run.py:862] Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+W1213 14:59:03.682000 3768497 site-packages/torch/distributed/run.py:862] *****************************************
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.2-3B-Instruct_tp2_graphs_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 2,
+ "backend": "flashinfer",
+ "load_seconds": 3.0306246019899845,
+ "cuda_graphs": true,
+ "graph_capture_seconds": 0.8893033019267023,
+ "graph_stats": {
+  "replays": 279,
+  "eager_fallbacks": 0,
+  "padded_rows": 0
+ },
+ "decode_step_latency": {
+  "bs1_ms": 5.116998821904417,
+  "bs16_ms": 5.7238904846599326,
+  "bs64_ms": 5.993875187414233
+ },
+ "collectives_during_run": {
+  "all_reduce": 1400,
+  "all_gather": 25
+ },
+ "weight_bytes_per_rank": 4000929792,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true
+}
+wrote results/p1a_tp/NVIDIA_H200/graphs/tp_Llama-3.2-3B-Instruct_tp2_graphs_flashinfer.json
+{
+ "mode": "tp",
+ "tp": 2,
+ "backend": "flashinfer",
+ "load_seconds": 3.0306246019899845,
+ "cuda_graphs": true,
+ "graph_capture_seconds": 0.8893033019267023,
+ "graph_stats": {
+  "replays": 279,
+  "eager_fallbacks": 0,
+  "padded_rows": 0
+ },
+ "decode_step_latency": {
+  "bs1_ms": 5.116998821904417,
+  "bs16_ms": 5.7238904846599326,
+  "bs64_ms": 5.993875187414233
+ },
+ "collectives_during_run": {
+  "all_reduce": 1400,
+  "all_gather": 25
+ },
+ "weight_bytes_per_rank": 4000929792,
+ "prompts_identical_to_tp1": 8,
+ "prompt_count": 8,
+ "first16_all_agree": true,
+ "pass": true,
+ "model": {
+  "num_hidden_layers": 28,
+  "hidden_size": 3072,
+  "num_attention_heads": 24,
+  "num_key_value_heads": 8,
+  "vocab_size": 128256
+ }
+}
+=== tp_graph done FAIL=0 ===
+---------------------------------------
+Begin Slurm Epilog: Dec-13-2026 14:59:24
+Job ID:        17101841
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      tp_graph
+Resources:     cpu=8,gres/gpu:h200=2,mem=128G,node=1
+Rsrc Used:     cput=00:25:52,vmem=0,walltime=00:03:14,mem=6728300K,energy_used=0
+Partition:     gpu-h200
+QOS:           embers
+Nodes:         atl1-1-03-020-11-0
+---------------------------------------

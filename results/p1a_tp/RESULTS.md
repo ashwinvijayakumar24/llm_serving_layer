@@ -24,7 +24,7 @@ The general lesson: **tensor parallelism buys memory capacity and compute per to
 
 ## Next
 
-- Capture the TP decode step in a CUDA graph. NCCL collectives can be captured, which would remove most of the 5 ms. This is the expected fix, and it needs a re-measurement.
+- ~~Capture the TP decode step in a CUDA graph.~~ Done: tp=2 8B decode 21.7 → 6.75 ms (job 17101841, below).
 - The served throughput comparison (TP 1, 2 and 4 on NVLink, and on L40S over PCIe) is jobs 17081615 and 17081960, both queued.
 
 ## CUDA graphs under TP (H200×2, job 17082991, `NVIDIA_H200/graphs/`)
@@ -64,8 +64,34 @@ with the tp=1 eager reference, and decode step latency is measured over 64 steps
    `destroy_process_group` never returns (job 17099900, exit 124). Releasing
    the graphs and calling a barrier before destroying the group fixes it:
    job 17101839 shut down cleanly in 0.4–0.5 s in every mode. The gate script
-   now does this, and it also writes its results before teardown. The tp=2
-   graph gate itself is re-running (job 17101841).
+   now does this, and it also writes its results before teardown.
+
+### Re-run with the teardown fix (job 17101841, same node type)
+
+| Model | Config | Batch 1 | Batch 16 | Batch 64 | Tokens vs tp=1 eager |
+|---|---|---|---|---|---|
+| 8B | tp=1 eager | 15.28 ms | 15.51 ms | 15.81 ms | reference |
+| 8B | tp=1 graphs | 7.36 ms | 8.20 ms | 8.86 ms | 8/8 identical |
+| 8B | tp=2 eager | 21.71 ms | 22.42 ms | 22.35 ms | 8/8 identical |
+| 8B | tp=2 graphs | **6.75 ms** | 7.56 ms | 8.21 ms | 8/8 identical |
+| 3B | tp=1 eager | 13.58 ms | 13.76 ms | 14.06 ms | reference |
+| 3B | tp=1 graphs | 4.92 ms | 5.54 ms | 5.88 ms | 8/8 identical |
+| 3B | tp=2 eager | 19.12 ms | 19.07 ms | 19.51 ms | 8/8 identical |
+| 3B | tp=2 graphs | 5.12 ms | 5.72 ms | 5.99 ms | 8/8 identical |
+
+**Findings.**
+
+1. **Graphs make TP pay off for the 8B model.** tp=2 goes from 21.7 ms
+   (eager) to 6.75 ms, a 3.2× cut. It is now 8% faster than tp=1 with graphs
+   (7.36 ms). Without graphs, tp=2 was 42% slower than tp=1, because each of
+   the 2 all-reduces per layer adds launch and sync overhead to a step that is
+   already launch-bound.
+2. **For 3B, tp=2 graphs are 4% slower than tp=1 graphs** (5.12 vs 4.92 ms).
+   The per-GPU matmuls are too small to gain from splitting, so the
+   all-reduces (about 10 µs each when replayed, 56 per step) are pure cost.
+3. Tokens are identical to tp=1 eager in every configuration.
+4. The serving path (`SERVING_CUDA_GRAPHS=1` with `SERVING_TP=2`) uses the
+   same capture code. It is unblocked, and a served benchmark is next.
 
 ## TP serving curves on L40S (job 17081960, `serving/NVIDIA_L40S/`)
 
