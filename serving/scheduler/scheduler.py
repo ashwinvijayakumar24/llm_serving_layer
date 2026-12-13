@@ -149,6 +149,8 @@ class Request:
     lease_id: str | None = None
     kv_source: Any = None
     """P/D decode side: connector payload to inject as this request's prompt KV."""
+    on_injected: Callable[[Request], None] | None = None
+    """P/D decode side: called once the pulled KV is in place (time to release the lease)."""
     state: RequestState = RequestState.WAITING
     blocks: SequenceBlocks | None = None
     output_ids: list[int] = field(default_factory=list)
@@ -828,6 +830,9 @@ class Scheduler:
         self.last_output = out
         result = self.executor.execute(out)
         self._account_ops(result)
+        for req in self.injected_this_step:
+            if req.on_injected is not None:
+                req.on_injected(req)
 
         if not batch:
             stats.n_waiting = len(self.waiting)

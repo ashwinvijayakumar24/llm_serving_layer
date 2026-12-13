@@ -183,6 +183,21 @@ class ChatMessage(BaseModel):
     content: str
 
 
+class PDDecodeRequest(BaseModel):
+    """Decode half of a disaggregated request: the prompt, the token prefill emitted, the KV."""
+
+    prompt_ids: list[int] = Field(min_length=1)
+    first_token: int
+    kv: dict
+    max_tokens: int = Field(default=128, ge=2)
+    ignore_eos: bool = False
+    stream: bool = False
+    temperature: float = Field(default=0.0, ge=0.0, le=100.0)
+    top_p: float = Field(default=1.0, gt=0.0, le=1.0)
+    top_k: int = Field(default=0, ge=0)
+    seed: int | None = None
+
+
 class ChatCompletionRequest(BaseModel):
     """
     The subset of the OpenAI chat-completions body this replica honours.
@@ -211,6 +226,13 @@ class ChatCompletionRequest(BaseModel):
     top_p: float = Field(default=1.0, gt=0.0, le=1.0)
     top_k: int = Field(default=0, ge=0)
     seed: int | None = None
+
+
+class PDPrefillRequest(ChatCompletionRequest):
+    """Prefill half: a normal chat request plus how long to hold its KV, and how it will leave."""
+
+    kv_lease_s: float = Field(default=30.0, gt=0.0, le=600.0)
+    kv_transport: str = Field(default="cuda_ipc", pattern="^(cuda_ipc|host)$")
 
 
 # ---------------------------------------------------------------------------
@@ -964,6 +986,191 @@ def create_app(
                 "total_tokens": len(req.prompt_ids) + len(token_ids),
             },
         }
+
+    # -- disaggregated prefill/decode (Phase 1B) --------------------------------
+    #
+    # A replica can play either role; the proxy (serving/pd/proxy.py) decides.
+    # Prefill: run the prompt, emit one token, hold the KV under a lease.
+    # Decode: pull that KV, continue generating. See serving/pd/connector.py.
+
+    import socket as _socket
+
+    pd_peer_id = f"{_socket.gethostname()}:{os.getpid()}:{id(scheduler)}"
+    pd_peer_handles: dict[str, Any] = {}
+
+    def _pd_layout():
+        from serving.pd.connector import layout_of
+
+        return layout_of(scheduler.backend, scheduler.allocator.block_size)
+
+    @app.post("/v1/pd/prefill")
+    async def pd_prefill(body: PDPrefillRequest, raw_request: Request):
+        loop.ensure_started()
+        admitted = _admit(body)
+        if isinstance(admitted, JSONResponse):
+            return admitted
+        req, stream = admitted
+        req.max_tokens = 1
+        req.export_kv_s = body.kv_lease_s
+        first: int | None = None
+        finished: SchedRequest | None = None
+        try:
+            while finished is None:
+                kind, payload = await stream.queue.get()
+                if kind == "token":
+                    first = int(payload)
+                elif kind == "error":
+                    m.requests_failed += 1
+                    return JSONResponse(status_code=500, content={"error": {
+                        "type": "scheduler_error", "message": str(payload)}})
+                else:
+                    finished = payload
+        finally:
+            loop.unregister(req.request_id)
+        if first is None or _finish_reason(finished) == "error":
+            if req.lease_id:
+                scheduler.release_lease(req.lease_id)
+            m.requests_failed += 1
+            return JSONResponse(status_code=500, content={"error": {
+                "type": "scheduler_error", "message": finished.error or "prefill failed"}})
+        m.requests_completed += 1
+        lease = scheduler.leases.get(req.lease_id or "")
+        kv = None
+        done = (first in EOS_IDS and not body.ignore_eos) or body.max_tokens <= 1
+        if lease is not None and done:
+            scheduler.release_lease(lease.lease_id)          # nothing left to decode
+        elif lease is not None:
+            from serving.pd.connector import KVSourceDesc
+
+            kv = KVSourceDesc(
+                lease_id=lease.lease_id, block_ids=list(lease.blocks.block_ids),
+                num_tokens=lease.num_tokens, layout=_pd_layout().as_dict(),
+                transport=body.kv_transport,
+                endpoint=str(raw_request.base_url).rstrip("/"),
+                expires_in_s=body.kv_lease_s, peer_id=pd_peer_id,
+            ).as_dict()
+        return {
+            "id": req.request_id,
+            "prompt_ids": req.prompt_ids,
+            "first_token": first,
+            "first_text": "" if first in EOS_IDS else tokenizer.decode([first]),
+            "finished": done,
+            "finish_reason": ("stop" if first in EOS_IDS and not body.ignore_eos
+                              else "length") if done else None,
+            "kv": kv,
+        }
+
+    @app.get("/v1/pd/ipc")
+    async def pd_ipc():
+        """This replica's KV pool as CUDA IPC handles (same-node peers only)."""
+        import base64
+        import pickle
+
+        from serving.pd.connector import export_ipc_handles
+
+        if not scheduler.backend.k_pool[0].is_cuda:
+            return JSONResponse(status_code=409, content={"error": {
+                "type": "unsupported", "message": "KV pool is not on a CUDA device"}})
+        blob = pickle.dumps(export_ipc_handles(scheduler.backend))
+        return {"peer_id": pd_peer_id, "handles": base64.b64encode(blob).decode()}
+
+    @app.get("/v1/pd/kv/{lease_id}")
+    async def pd_kv(lease_id: str):
+        """Host-staged transport: the leased blocks' KV as bytes."""
+        from serving.pd.connector import gather_to_host, pack_host_kv
+
+        lease = scheduler.leases.get(lease_id)
+        if lease is None:
+            return JSONResponse(status_code=410, content={"error": {
+                "type": "lease_gone", "message": f"{lease_id} released or expired"}})
+        data = pack_host_kv(gather_to_host(scheduler.backend, list(lease.blocks.block_ids)))
+        return Response(content=data, media_type="application/octet-stream")
+
+    @app.post("/v1/pd/release/{lease_id}")
+    async def pd_release(lease_id: str):
+        return {"released": scheduler.release_lease(lease_id)}
+
+    async def _pd_fetch_source(desc, client):
+        """Resolve a KVSourceDesc into a connector payload this replica can inject."""
+        from serving.pd.connector import IpcKV, check_compatible, unpack_host_kv
+
+        check_compatible(desc.layout, _pd_layout(), desc.num_tokens, len(desc.block_ids))
+        if desc.transport == "host":
+            r = await client.get(f"{desc.endpoint}/v1/pd/kv/{desc.lease_id}")
+            r.raise_for_status()
+            return unpack_host_kv(r.content), True          # bytes in hand: release now
+        if desc.transport == "cuda_ipc":
+            if desc.peer_id not in pd_peer_handles:
+                import base64
+                import pickle
+
+                r = await client.get(f"{desc.endpoint}/v1/pd/ipc")
+                r.raise_for_status()
+                d = r.json()
+                pd_peer_handles[desc.peer_id] = pickle.loads(base64.b64decode(d["handles"]))
+            conn = scheduler.executor.kv_connector
+            if conn is None:
+                from serving.pd.connector import KVConnector
+
+                conn = scheduler.executor.kv_connector = KVConnector()
+            conn.map_peer(desc.peer_id, pd_peer_handles[desc.peer_id])
+            return IpcKV(desc.peer_id, list(desc.block_ids)), False
+        raise ValueError(f"unknown KV transport {desc.transport!r}")
+
+    @app.post("/v1/pd/decode")
+    async def pd_decode(body: PDDecodeRequest, raw_request: Request):
+        import httpx
+
+        from serving.pd.connector import KVSourceDesc
+
+        loop.ensure_started()
+        desc = KVSourceDesc.from_dict(body.kv)
+        factory = getattr(app.state, "pd_client_factory", None)
+        client = factory() if factory else httpx.AsyncClient(timeout=30.0)
+        try:
+            source, release_now = await _pd_fetch_source(desc, client)
+        except Exception as exc:  # noqa: BLE001 — every failure here is the client's 4xx/5xx
+            await client.aclose()
+            return JSONResponse(status_code=502, content={"error": {
+                "type": "kv_transfer_failed", "message": f"{type(exc).__name__}: {exc}"}})
+
+        async def _release():
+            try:
+                await client.post(f"{desc.endpoint}/v1/pd/release/{desc.lease_id}")
+            finally:
+                await client.aclose()
+
+        if release_now:
+            asyncio.get_running_loop().create_task(_release())
+
+        request_id = f"pdcmpl-{uuid.uuid4().hex[:12]}-{next(ids)}"
+        stream = _Stream()
+        req = SchedRequest(
+            request_id=request_id, prompt_ids=list(body.prompt_ids),
+            max_tokens=min(body.max_tokens, cfg.max_tokens_cap), ignore_eos=body.ignore_eos,
+            sampling=SamplingParams(temperature=body.temperature, top_p=body.top_p,
+                                    top_k=body.top_k, seed=body.seed),
+            arrival_time=time.perf_counter(), on_token=stream.on_token,
+            on_finish=stream.on_finish, kv_source=source,
+        )
+        if not release_now:
+            req.on_injected = lambda _r: asyncio.get_running_loop().create_task(_release())
+        m.requests_received += 1
+        if not scheduler.add_prefilled(req, body.first_token):
+            m.requests_shed_429 += 1
+            if not release_now:
+                await _release()
+            return JSONResponse(status_code=429, headers={"retry-after": "1"},
+                                content={"error": {"type": "queue_full",
+                                                   "message": "decode queue is full"}})
+        loop.register(request_id, stream)
+        if body.stream:
+            m.requests_streaming += 1
+            return StreamingResponse(_sse_stream(raw_request, req, stream),
+                                     media_type="text/event-stream",
+                                     headers={"cache-control": "no-cache",
+                                              "x-accel-buffering": "no"})
+        return await _collect(raw_request, req, stream)
 
     @app.get("/health")
     async def health():
