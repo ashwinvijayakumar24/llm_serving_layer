@@ -32,6 +32,7 @@ class UniprocExecutor:
         self._swap: KVSwapSpace | None = None
         self.generator: torch.Generator | None = None   # unseeded sampled rows
         self.kv_connector = None                         # set for a P/D decode server
+        self.graph_runner = None                         # set when CUDA graphs are on (0.5)
 
     @property
     def device(self) -> torch.device:
@@ -78,9 +79,15 @@ class UniprocExecutor:
         if not out.has_forward:
             return result
 
-        meta = build_batch_meta(out.seqs, device=self.device, page_size=out.page_size)
-        tokens = build_token_tensor(out.seqs, device=self.device)
-        logits = self.model.forward_varlen(tokens, meta, self.backend)   # (n_seqs, vocab)
+        runner = self.graph_runner
+        if runner is not None and runner.can_run(out):
+            logits = runner.run(out)                                     # CUDA-graph decode
+        else:
+            if runner is not None:
+                runner.stats["eager_fallbacks"] += 1
+            meta = build_batch_meta(out.seqs, device=self.device, page_size=out.page_size)
+            tokens = build_token_tensor(out.seqs, device=self.device)
+            logits = self.model.forward_varlen(tokens, meta, self.backend)   # (n_seqs, vocab)
         result.next_token_ids = sample(
             logits, out.sampling or None, out.token_index or None, self.generator
         )
