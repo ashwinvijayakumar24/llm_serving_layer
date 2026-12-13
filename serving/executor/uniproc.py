@@ -10,6 +10,7 @@ import time
 import torch
 
 from serving.engine_iface.batch import build_batch_meta, build_token_tensor
+from serving.sampling import sample
 from serving.scheduler.output import (
     CopyBlock,
     ReleaseSwap,
@@ -28,6 +29,7 @@ class UniprocExecutor:
         self.model = model
         self.backend = backend
         self._swap: KVSwapSpace | None = None
+        self.generator: torch.Generator | None = None   # unseeded sampled rows
 
     @property
     def device(self) -> torch.device:
@@ -71,5 +73,7 @@ class UniprocExecutor:
         meta = build_batch_meta(out.seqs, device=self.device, page_size=out.page_size)
         tokens = build_token_tensor(out.seqs, device=self.device)
         logits = self.model.forward_varlen(tokens, meta, self.backend)   # (n_seqs, vocab)
-        result.next_token_ids = [int(t) for t in torch.argmax(logits, dim=-1).tolist()]
+        result.next_token_ids = sample(
+            logits, out.sampling or None, out.token_index or None, self.generator
+        )
         return result

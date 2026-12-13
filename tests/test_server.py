@@ -752,9 +752,11 @@ def test_health_shape():
     assert snap["blocks_free"] == 512 and snap["blocks_used"] == 0
     assert 0.0 <= snap["block_utilization"] <= 1.0
     assert d["loop"]["running"] is True and d["loop"]["healthy"] is True
-    # Greedy-only is DECLARED, not left to be discovered by a client that passes
-    # temperature=0.7 and gets greedy output back with no indication.
-    assert "greedy" in d["capabilities"]["sampling"]
+    # Sampling support is DECLARED, not left to be discovered by a client. Since
+    # Phase 0.6 the server honours temperature/top_k/top_p/seed on device, and
+    # temperature=0 is exact argmax (the property every correctness gate uses).
+    assert "temperature" in d["capabilities"]["sampling"]
+    assert "argmax" in d["capabilities"]["sampling"]
 
 
 def test_health_reports_503_and_streams_fail_when_the_scheduler_loop_dies():

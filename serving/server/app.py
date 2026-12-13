@@ -145,6 +145,7 @@ from pydantic import BaseModel, Field
 from serving.metrics import prometheus as prom
 from serving.metrics.artifact import REGISTRY
 from serving.metrics.cuda_guard import CudaFatalError, CudaGuard
+from serving.sampling import SamplingParams
 from serving.scheduler.scheduler import EOS_IDS
 from serving.scheduler.scheduler import Request as SchedRequest
 
@@ -185,13 +186,11 @@ class ChatCompletionRequest(BaseModel):
     """
     The subset of the OpenAI chat-completions body this replica honours.
 
-    `temperature` / `top_p` / `top_k` / `seed` are ACCEPTED AND IGNORED: the
-    scheduler samples with `torch.argmax` (`Scheduler.step`), i.e. greedy, and
-    every correctness gate in this project (batch invariance, preemption
-    equality, backend differential) is a claim about greedy output. Accepting
-    them keeps generic clients working; silently honouring only some of them
-    would make those gates untestable. `/health` says so in `capabilities`
-    rather than leaving it to be discovered.
+    `temperature` / `top_p` / `top_k` / `seed` are honoured on device
+    (serving/sampling.py, Phase 0.6). temperature=0 — the default — is exactly
+    the argmax every correctness gate in this project is stated over, so those
+    gates are unchanged. A `seed` makes a sampled request reproducible
+    regardless of what it is batched with.
     """
 
     messages: list[ChatMessage] = Field(min_length=1)
@@ -207,9 +206,9 @@ class ChatCompletionRequest(BaseModel):
         ),
     )
     stream: bool = False
-    temperature: float = 0.0
-    top_p: float = 1.0
-    top_k: int = 0
+    temperature: float = Field(default=0.0, ge=0.0, le=100.0)
+    top_p: float = Field(default=1.0, gt=0.0, le=1.0)
+    top_k: int = Field(default=0, ge=0)
     seed: int | None = None
 
 
@@ -733,6 +732,8 @@ def create_app(
             prompt_ids=prompt_ids,
             max_tokens=min(body.max_tokens, cfg.max_tokens_cap),
             ignore_eos=body.ignore_eos,
+            sampling=SamplingParams(temperature=body.temperature, top_p=body.top_p,
+                                    top_k=body.top_k, seed=body.seed),
             arrival_time=time.perf_counter(),
             on_token=stream.on_token,
             on_finish=stream.on_finish,
@@ -996,8 +997,8 @@ def create_app(
             "loop": loop.stats(),
             "capabilities": {
                 "streaming": True,
-                "sampling": "greedy only (Scheduler.step uses torch.argmax); "
-                            "temperature/top_p/top_k/seed are accepted and ignored",
+                "sampling": "on-device: temperature, top_k, top_p, per-request seed; "
+                            "temperature=0 is exact argmax",
                 # Read from the running objects, never hardcoded (F-001): a
                 # router or harness that discovers configuration here must see
                 # what is actually serving.

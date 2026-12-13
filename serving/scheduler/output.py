@@ -48,6 +48,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from serving.engine_iface.batch import ScheduledSeq
+    from serving.sampling import SamplingParams
 
 __all__ = [
     "BlockOp",
@@ -110,6 +111,10 @@ class SchedulerOutput:
     seqs: list[ScheduledSeq] = field(default_factory=list)
     request_ids: list[str] = field(default_factory=list)
     ops: list[BlockOp] = field(default_factory=list)
+    sampling: list[SamplingParams] = field(default_factory=list)
+    """Per sequence. All greedy -> the executor takes the plain argmax path."""
+    token_index: list[int] = field(default_factory=list)
+    """Per sequence: tokens already generated. Keys a seeded request's noise."""
 
     @property
     def has_forward(self) -> bool:

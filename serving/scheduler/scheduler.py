@@ -60,6 +60,7 @@ from typing import TYPE_CHECKING, Any
 from serving.cache.radix import attach_prefix
 from serving.engine_iface.batch import ScheduledSeq
 from serving.memory.block_table import SequenceBlocks
+from serving.sampling import GREEDY, SamplingParams
 from serving.scheduler.output import (
     BlockOp,
     ReleaseSwap,
@@ -136,6 +137,7 @@ class Request:
     workload nobody chose.
     """
 
+    sampling: SamplingParams = GREEDY
     state: RequestState = RequestState.WAITING
     blocks: SequenceBlocks | None = None
     output_ids: list[int] = field(default_factory=list)
@@ -787,6 +789,8 @@ class Scheduler:
             seqs=scheduled,
             request_ids=[r.request_id for r in batch],
             ops=self._pending_ops,
+            sampling=[r.sampling for r in batch],
+            token_index=[len(r.output_ids) for r in batch],
         )
         self._pending_ops = []
         self.last_output = out
