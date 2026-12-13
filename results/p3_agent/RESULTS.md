@@ -131,6 +131,23 @@ Reversed-order runs (ADAPTIVE first; jobs 17103421–17103423) are queued and
 add samples either way. The fix to try is pre-allocating the swap space at
 startup and moving restores off the critical path.
 
+### Order test (jobs 17103421–17103423, `order_test/`): ADAPTIVE first
+
+The same three seeds with the arm order reversed.
+
+| Seed | ADAPTIVE (1st) p50 / p99 | OFFLOAD (2nd) p50 / p99 |
+|---|---|---|
+| 1 | 192 / 569 ms | 193 / 748 ms |
+| 2 | 211 / 515 ms | 200 / 471 ms |
+| 3 | 198 / 756 ms | 204 / 579 ms |
+
+**Order is not the cause.** Running first did not hurt ADAPTIVE (worst p99
+756 ms), and in the earlier runs ADAPTIVE ran second and still produced a
+1,934 ms tail. The large bursts are sporadic: 3 of 13 runs at this point
+had a p99 above 1.4 s (offload seeds 1 and 3 of jobs 17101916/17101918,
+adaptive seed 3 of 17101918); the other 10 sit between 471 and 856 ms.
+Median resume TTFT is 182–228 ms in all 13.
+
 **What does hold.** At this point OFFLOAD (and ADAPTIVE, which reduces to
 it) recomputes 45× fewer tokens than DROP, and its median resume TTFT is about
 half of DROP's. That claim rests on medians and token counts, not the tail.
