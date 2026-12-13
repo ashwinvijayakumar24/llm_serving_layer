@@ -226,6 +226,15 @@ class ChatCompletionRequest(BaseModel):
     top_p: float = Field(default=1.0, gt=0.0, le=1.0)
     top_k: int = Field(default=0, ge=0)
     seed: int | None = None
+    # Phase 3, agent sessions. Not part of the OpenAI schema: a client that
+    # does not send them gets ordinary request handling.
+    session_id: str | None = Field(default=None, max_length=256)
+    session_returns: bool = Field(
+        default=False,
+        description="This call ends on a tool call and the session will send another "
+                    "turn; the server may retain its KV through the tool wait.")
+    expected_wait_s: float | None = Field(default=None, ge=0.0, le=3600.0)
+    tool: str | None = Field(default=None, max_length=128)
 
 
 class PDPrefillRequest(ChatCompletionRequest):
@@ -760,6 +769,10 @@ def create_app(
             arrival_time=time.perf_counter(),
             on_token=stream.on_token,
             on_finish=stream.on_finish,
+            session_id=body.session_id,
+            session_returns=body.session_returns and body.session_id is not None,
+            expected_wait_s=body.expected_wait_s,
+            tool=body.tool,
         )
 
         m.requests_received += 1
@@ -1580,8 +1593,20 @@ def build_default_app(
     )
     if _preempt_env:
         sched_cfg.preemption_policy = PreemptionPolicy(_preempt_env.lower())
+    # Phase 3 session retention: SERVING_RETENTION=drop|pin|offload|adaptive.
+    # Unset means no manager at all (identical to every earlier phase).
+    retention_cfg = None
+    _ret = os.environ.get("SERVING_RETENTION")
+    if _ret:
+        from serving.scheduler.retention import Retention, RetentionConfig
+
+        retention_cfg = RetentionConfig(
+            policy=Retention(_ret.lower()),
+            pin_ttl_s=float(os.environ.get("SERVING_PIN_TTL_S", "5")),
+            max_pinned_fraction=float(os.environ.get("SERVING_PIN_MAX_FRACTION", "0.5")),
+        )
     scheduler = Scheduler(model, backend, allocator, sched_cfg, prefix_cache=prefix_cache,
-                          executor=executor)
+                          executor=executor, retention=retention_cfg)
     # CUDA-graph decode (Phase 0.5, results/p05_cuda_graph). Opt-in, tp=1, and
     # FlashInfer only: the reference backend's attention is a Python loop.
     graph_sizes: list[int] | None = None
