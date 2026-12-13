@@ -1191,18 +1191,25 @@ def build_default_app(
     _prefix_cache_on = os.environ.get("SERVING_PREFIX_CACHE", "1") != "0"
 
     import torch
-    from engine.loader import load_config, load_weights_gpu
-    from engine.model_gpu import LlamaModelGPU
     from transformers import AutoTokenizer
 
     from serving.backends.paged_torch import PagedTorchBackend
     from serving.memory.allocator import BlockAllocator
     from serving.memory.sizing import ModelKVShape, plan_kv_pool
+    from serving.model.llama import LlamaServing
+    from serving.model.loader import load_config, load_llama_weights
     from serving.scheduler.scheduler import Scheduler, SchedulerConfig
 
+    # Serving-side loader (Phase 0.3): reads sharded checkpoints (8B ships as
+    # four shards), which the engine loader cannot. At tp=1 LlamaServing is
+    # bit-identical to the engine's LlamaModelGPU (tests/test_llama_serving.py).
     model_cfg = load_config(weights_path)
-    weights = load_weights_gpu(weights_path, model_cfg, device=device)
-    model = LlamaModelGPU(weights, model_cfg, device=device)
+    weights = load_llama_weights(weights_path, model_cfg, device=device)
+    model = LlamaServing(weights, model_cfg, device=device)
+    # The id the OpenAI surface reports. Defaults to the 1B id every existing
+    # benchmark expects; an 8B run sets SERVING_MODEL_ID so its artifacts name it.
+    if config is None and os.environ.get("SERVING_MODEL_ID"):
+        config = ServerConfig(model_id=os.environ["SERVING_MODEL_ID"])
     tokenizer = HFChatTokenizer(AutoTokenizer.from_pretrained(weights_path))
 
     n_layers = model_cfg["num_hidden_layers"]
