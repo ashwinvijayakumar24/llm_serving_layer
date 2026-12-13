@@ -177,19 +177,39 @@ def pct(xs, q):
     return xs[min(len(xs) - 1, max(0, math.ceil(q / 100 * len(xs)) - 1))]
 
 
+async def server_stats(base: str, replicas: list[str]) -> dict:
+    """
+    The scheduler block of /health. Behind a router, the router's /health has
+    no scheduler, so numeric fields are SUMMED over the replicas instead
+    (ratios such as cache_block_hit_rate are left out; recompute them from
+    the summed counts).
+    """
+    async with httpx.AsyncClient() as c:
+        if not replicas:
+            return {"scheduler": (await c.get(f"{base}/health")).json().get("scheduler", {})}
+        total: dict = {}
+        per = []
+        for r in replicas:
+            sch = (await c.get(f"{r.rstrip('/')}/health")).json().get("scheduler", {})
+            per.append(sch)
+            for k, v in sch.items():
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and "rate" not in k:
+                    total[k] = total.get(k, 0) + v
+        return {"scheduler": total, "per_replica": per}
+
+
 async def main_async(args):
     base = args.url.rstrip("/")
     url = f"{base}/v1/chat/completions"
-    async with httpx.AsyncClient() as c:
-        before = (await c.get(f"{base}/health")).json()
+    replicas = [r for r in (args.replicas or "").split(",") if r]
+    before = await server_stats(base, replicas)
     args.t0 = time.monotonic()
     deadline = args.t0 + args.duration
     col = Collector()
     rng = random.Random(args.seed)
     await asyncio.gather(*(agent(i, args, url, deadline, col, random.Random(rng.random()))
                            for i in range(args.agents)))
-    async with httpx.AsyncClient() as c:
-        after = (await c.get(f"{base}/health")).json()
+    after = await server_stats(base, replicas)
 
     warm = args.warmup
     resume = [t.ttft_s * 1e3 for t in col.turns
@@ -242,6 +262,7 @@ async def main_async(args):
             "cache_blocks_required": delta("cache_blocks_required"),
             "blocks_total": sa.get("blocks_used", 0) + sa.get("blocks_free", 0),
         },
+        "per_replica_after": after.get("per_replica"),
         "config": {k: v for k, v in vars(args).items() if k != "t0"},
         "turn_records": [asdict(t) for t in col.turns],
     }
@@ -262,6 +283,8 @@ async def main_async(args):
 def build_parser():
     p = argparse.ArgumentParser()
     p.add_argument("--url", required=True)
+    p.add_argument("--replicas", default="",
+                   help="comma-separated replica base URLs when --url is a router")
     p.add_argument("--label", required=True)
     p.add_argument("--regime", choices=sorted(REGIMES), default="medium")
     p.add_argument("--agents", type=int, default=16)
