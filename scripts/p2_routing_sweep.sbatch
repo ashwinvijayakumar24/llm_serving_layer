@@ -29,9 +29,9 @@ export LLM_WEIGHTS_PATH="${LLM_WEIGHTS_PATH:-$HOME/ps-simpliearn-0/llm_inference
 export SERVING_REQUIRE_FLASHINFER=1
 SLOTS="${SLOTS:-0,0,0,0}"
 KV_BLOCKS="${KV_BLOCKS:-1024}"          # x16 = 16,384 tokens per replica
-RATIOS="${RATIOS:-0.25,1,4,16}"
+RATIOS="${RATIOS:-0.25,1,4,8}"   # 16 needs ~85 prefixes: too many to all appear in one window (R14)
 POLICIES="${POLICIES:-least_outstanding prefix_aware consistent_hash bounded_load_hash load_scored}"
-LOADS="${LOADS:-4,10,20}"
+LOADS="${LOADS:-6,12,24}"
 PREFIX_GEN_TOKENS="${PREFIX_GEN_TOKENS:-1024}"
 GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1 | tr ' ' '_')
 NREP=$(echo "$SLOTS" | tr ',' '\n' | wc -l | tr -d ' ')
@@ -79,14 +79,15 @@ for R in ${RATIOS//,/ }; do
         > "logs/p2r_router_${SLURM_JOB_ID}.log" 2>&1 &
     RPID=$!
     for t in $(seq 1 60); do curl -sf http://127.0.0.1:8499/health >/dev/null 2>&1 && break; sleep 1; done
-    python3 -m bench.run_p5 --router "$P=http://127.0.0.1:8499/v1/chat/completions" \
+    python3 -m bench.run_p5 --single-arm --router "$P=http://127.0.0.1:8499/v1/chat/completions" \
         --replicas "$URLS" --scenarios "ws_$R" --ws-ratios "$RATIOS" \
         --replica-kv-tokens $REPLICA_KV_TOKENS --ws-token-expansion $EXPANSION \
         --shared-prefix-tokens $PREFIX_GEN_TOKENS --prompt-mean $((PREFIX_GEN_TOKENS + 128)) \
-        --output-mean 32 --sigma 0.1 --zipf-s 1.1 --loads "$LOADS" \
-        --duration 40 --warmup 10 --drain 10 --slo-ttft-ms 1000 --slo-itl-ms 100 \
+        --output-mean 32 --sigma 0.1 --zipf-s 0.6 --loads "$LOADS" \
+        --duration 60 --warmup 10 --drain 10 --slo-ttft-ms 1000 --slo-itl-ms 100 \
         --results-dir "$OUT" --label "ws${R}_${P}" 2>&1 \
-        | grep -vE "^\s*$" | grep -E "load |FATAL|INVALID|!!|Traceback|Error" || echo "!!! run failed"
+        > "logs/p2r_bench_${R}_${P}_${SLURM_JOB_ID}.log" 2>&1 || echo "!!! run failed (see logs/p2r_bench_${R}_${P}_${SLURM_JOB_ID}.log)"
+    grep -E "^\s+load " "logs/p2r_bench_${R}_${P}_${SLURM_JOB_ID}.log" | head -5
     for u in ${URLS//,/ }; do
         curl -s "$u/health" | python -c "import json,sys; s=json.load(sys.stdin)['scheduler']; print('  replica', s.get('cache_block_hit_rate'), s.get('finished'))" 2>/dev/null
     done

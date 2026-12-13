@@ -351,8 +351,15 @@ def build_workload(sc: Scenario, n_requests: int, args: argparse.Namespace) -> W
     ))
 
 
-def parse_routers(pairs: list[str]) -> dict[str, str]:
-    """`--router name=url`, repeatable. Unknown names are rejected, not defaulted."""
+def parse_routers(pairs: list[str], single_arm: bool = False) -> dict[str, str]:
+    """
+    `--router name=url`, repeatable. Unknown names are rejected, not defaulted.
+
+    `single_arm`: one policy per invocation, for sweeps that restart the
+    replicas between policies so no arm inherits another's warm cache (Phase 2,
+    scripts/p2_routing_sweep.sbatch). The B5 and prefix-aware requirements move
+    to the aggregation step, which compares runs, not arms of one run.
+    """
     out: dict[str, str] = {}
     for raw in pairs:
         if "=" not in raw:
@@ -362,6 +369,10 @@ def parse_routers(pairs: list[str]) -> dict[str, str]:
             )
         name, url = raw.split("=", 1)
         out[name.strip()] = url.strip()
+    if single_arm:
+        if len(out) != 1:
+            raise SystemExit("--single-arm takes exactly one --router")
+        return out
     if POLICY_B5 not in out:
         raise SystemExit(
             f"--router {POLICY_B5}=URL is REQUIRED. B5 is the real baseline "
@@ -469,6 +480,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "and the real tokenizer (measured by the sbatch). The ratio is "
                         "defined on model tokens, which is what the KV pool holds.")
     p.add_argument("--zipf-s", type=float, default=1.1)
+    p.add_argument("--single-arm", action="store_true",
+                   help="One policy per run (fresh replicas per arm); compare across runs.")
     p.add_argument("--results-dir", default="results/p5")
     p.add_argument("--label", default="s5")
     return p
@@ -478,7 +491,7 @@ async def _amain(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     for sc in working_set_scenarios(args):
         SCENARIOS[sc.name] = sc
-    routers = parse_routers(args.router)
+    routers = parse_routers(args.router, single_arm=args.single_arm)
     loads = [float(x) for x in args.loads.split(",") if x.strip()]
     names = [s.strip() for s in args.scenarios.split(",") if s.strip()]
     unknown = [n for n in names if n not in SCENARIOS]
