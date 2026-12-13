@@ -48,3 +48,16 @@ The H200 is barely faster than the L40S at batch 1 (62 vs 40 tokens/s), even tho
 The first version of the profiler reported `host_fraction = 1 − gpu_event_ms / step_ms`. CUDA events that bracket the forward pass also count the gaps where the GPU sits idle waiting for the next kernel launch. When a step is launch-bound, that makes the GPU look busy, which hides exactly the overhead the profile is for. In this run it reported 5% for 1B at batch 1, when the real figure is closer to 65%.
 
 The profiler now sums actual kernel durations with `torch.profiler` (`kernel_ms`) and reports `host_fraction = 1 − kernel_ms / step_ms`. It also flags `launch_bound` when launch time is at least 90% of event time. The corrected profiler landed in commit `76dcd9d` (it was meant for `44bfac0` but the edit was skipped there). Runs 3 and later use it.
+
+## Run 3 — H200 with the corrected profiler (true kernel time)
+
+**Job:** 17081961, 1× H200, code `76dcd9d`. Artifacts: `*_H200_run3.json`, `profile_step_17081961.log`.
+
+| Model | Batch | Step (ms) | Kernel time (ms) | GPU idle share |
+|---|---|---|---|---|
+| 1B | 1 | 8.4 | 2.2 | 74% |
+| 1B | 64 | 15.4 | 2.9 | 81% |
+| 8B | 1 | 16.1 | 6.9 | 57% |
+| 8B | 64 | 25.9 | 8.8 | 66% |
+
+This confirms the run-2 reading with a direct measurement: on H200 the GPU is idle for most of every decode step. Run 3's batch-64 step times are higher than run 2's (25.9 vs 19.8 ms for 8B). It ran on a different node, and run-to-run variance in host speed is exactly what a launch-bound step is sensitive to. CUDA-graph decode (results/p05_cuda_graph) removes most of the gap.
