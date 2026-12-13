@@ -89,7 +89,8 @@ def _slice_bounds(name: str, full_len: int, cfg: dict[str, Any], pc: ParallelCon
 def expected_local_shapes(cfg: dict[str, Any], pc: ParallelContext) -> dict[str, tuple[int, ...]]:
     H, NH, NKV, HD = (cfg["hidden_size"], cfg["num_attention_heads"],
                       cfg["num_key_value_heads"], cfg["head_dim"])
-    FF, V, NL, t = cfg["intermediate_size"], cfg["vocab_size"], cfg["num_hidden_layers"], pc.world_size
+    FF, V, NL = cfg["intermediate_size"], cfg["vocab_size"], cfg["num_hidden_layers"]
+    t = pc.world_size
     shapes: dict[str, tuple[int, ...]] = {
         "model.embed_tokens.weight": (V, H),
         "model.norm.weight": (H,),

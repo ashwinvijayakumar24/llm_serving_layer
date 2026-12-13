@@ -104,8 +104,10 @@ def test_loads_a_sharded_checkpoint_whole_at_tp1(ckpt):
 @pytest.mark.parametrize("tp", [2])
 def test_tp_slices_reassemble_the_full_tensors(ckpt, tp):
     root, full = ckpt
-    ranks = [load_llama_weights(root, device="cpu", parallel=ParallelContext(rank=r, world_size=tp))
-             for r in range(tp)]
+    ranks = [
+        load_llama_weights(root, device="cpu", parallel=ParallelContext(rank=r, world_size=tp))
+        for r in range(tp)
+    ]
     for n, t in full.items():
         dim, _ = split_rule(n)
         if dim is None:
@@ -140,7 +142,9 @@ PROMPTS = [[5, 17, 42, 9, 100, 3, 77], [250, 1, 2]]
 DECODE_STEPS = 6
 
 
-def _greedy(model, n_kv_local: int, n_heads_local: int) -> tuple[list[list[int]], list[torch.Tensor]]:
+def _greedy(
+    model, n_kv_local: int, n_heads_local: int
+) -> tuple[list[list[int]], list[torch.Tensor]]:
     alloc = BlockAllocator(num_blocks=64, block_size=BLOCK)
     backend = PagedTorchBackend(num_layers=CFG["num_hidden_layers"], num_blocks=64,
                                 block_size=BLOCK, n_kv_heads=n_kv_local, n_heads=n_heads_local,
