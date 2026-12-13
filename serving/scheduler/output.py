@@ -53,6 +53,7 @@ if TYPE_CHECKING:
 __all__ = [
     "BlockOp",
     "CopyBlock",
+    "InjectKV",
     "ReleaseSwap",
     "SchedulerOutput",
     "StepResult",
@@ -92,7 +93,21 @@ class CopyBlock:
     dst: int
 
 
-BlockOp = SwapOut | SwapIn | ReleaseSwap | CopyBlock
+@dataclass(frozen=True, eq=False)
+class InjectKV:
+    """
+    Fill freshly allocated `block_ids` with KV computed elsewhere (P/D decode
+    side). `source` is a connector payload (serving/pd/connector.py): host
+    tensors, or a reference into a peer's pool. Replayed like every other op,
+    before the forward pass that first reads these blocks.
+    """
+
+    key: str
+    source: object
+    block_ids: tuple[int, ...]
+
+
+BlockOp = SwapOut | SwapIn | ReleaseSwap | CopyBlock | InjectKV
 
 
 @dataclass

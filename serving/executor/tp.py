@@ -149,6 +149,11 @@ class _RankState:
                 self.swap.drop(op.key)
             elif isinstance(op, CopyBlock):
                 self.backend.copy_block(op.src, op.dst)
+            elif type(op).__name__ == "InjectKV":
+                # P/D into a TP decode group needs each rank to pull its own
+                # head slice from a source with the same TP split. Not built:
+                # this project's P/D runs at tp=1 per side.
+                raise NotImplementedError("InjectKV under tensor parallelism")
             else:  # pragma: no cover
                 raise TypeError(f"unknown block op {op!r}")
         if not plan.seqs:

@@ -52,6 +52,7 @@ with none passed every path below behaves exactly as it did in Phase 3.
 from __future__ import annotations
 
 import itertools
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -63,6 +64,7 @@ from serving.memory.block_table import SequenceBlocks
 from serving.sampling import GREEDY, SamplingParams
 from serving.scheduler.output import (
     BlockOp,
+    InjectKV,
     ReleaseSwap,
     SchedulerOutput,
     StepResult,
@@ -138,6 +140,15 @@ class Request:
     """
 
     sampling: SamplingParams = GREEDY
+    export_kv_s: float | None = None
+    """
+    P/D prefill side: when this request finishes, HOLD its KV blocks under a
+    lease of this many seconds instead of freeing them, so a decode server can
+    pull them. None (the default) is the ordinary free-on-finish path.
+    """
+    lease_id: str | None = None
+    kv_source: Any = None
+    """P/D decode side: connector payload to inject as this request's prompt KV."""
     state: RequestState = RequestState.WAITING
     blocks: SequenceBlocks | None = None
     output_ids: list[int] = field(default_factory=list)
@@ -378,6 +389,17 @@ class StepStats:
     only unit that supports it."""
 
 
+@dataclass
+class KVLease:
+    """Blocks a finished P/D prefill request still holds for a decode server to pull."""
+
+    lease_id: str
+    request_id: str
+    blocks: SequenceBlocks
+    num_tokens: int
+    expires_at: float
+
+
 class Scheduler:
     """
     Owns the waiting queue, the running batch, and the memory that backs it.
@@ -449,6 +471,14 @@ class Scheduler:
         # measured swap-in time can be attributed after it runs.
         self._pending_resumes: list[tuple[int, int]] = []
         self.last_output: SchedulerOutput | None = None
+
+        # P/D (Phase 1B). Prefill side: finished requests' KV held for a pull.
+        # Decode side: prefilled requests waiting for blocks to land in.
+        self.leases: dict[str, KVLease] = {}
+        self.lease_stats = {"granted": 0, "released": 0, "expired": 0}
+        self.injecting: list[Request] = []
+        self.injected_this_step: list[Request] = []
+        self.clock: Callable[[], float] = time.monotonic
 
         # Cache accounting for the step currently being assembled. Reset by
         # `step()`; written by `_reuse_cached_prefix` via `_admit`, which is also
@@ -760,8 +790,10 @@ class Scheduler:
         self._admit_blocks_required = 0
         self._admit_tokens_saved = 0
 
+        self._expire_leases()
         stats.retired = self._retire_finished()
         stats.resumed = self._resume_swapped()
+        stats.resumed += self._admit_prefilled()
         stats.admitted = self._admit()
         stats.preempted = self._preempt_if_needed()
 
@@ -1302,7 +1334,17 @@ class Scheduler:
         # tokens published here are prompt PLUS generated, so turn n+1, whose
         # prompt contains turn n's full history, walks straight down the trie.
         self._cache_insert(req)
-        if req.blocks is not None and not req.blocks.is_freed:
+        if (req.export_kv_s is not None and req.state == RequestState.FINISHED
+                and req.blocks is not None and not req.blocks.is_freed):
+            # P/D prefill: keep the blocks; a decode server will pull them.
+            # The prompt's KV is exactly blocks.num_tokens positions (the one
+            # generated token's KV was never computed).
+            lid = req.lease_id or f"lease-{req.request_id}"
+            req.lease_id = lid
+            self.leases[lid] = KVLease(lid, req.request_id, req.blocks, req.blocks.num_tokens,
+                                       self.clock() + req.export_kv_s)
+            self.lease_stats["granted"] += 1
+        elif req.blocks is not None and not req.blocks.is_freed:
             req.blocks.free()
         # Host swap space is memory too, and it is the kind nobody notices
         # leaking: no allocator invariant covers it and it shows up only as a
@@ -1313,6 +1355,80 @@ class Scheduler:
         if req.on_finish:
             req.on_finish(req)
         self.finished.append(req)
+
+    # -- P/D: leases (prefill side) ------------------------------------------
+
+    def release_lease(self, lease_id: str) -> bool:
+        """Decode server pulled the KV (or gave up). Idempotent."""
+        lease = self.leases.pop(lease_id, None)
+        if lease is None:
+            return False
+        if not lease.blocks.is_freed:
+            lease.blocks.free()
+        self.lease_stats["released"] += 1
+        return True
+
+    def _expire_leases(self) -> int:
+        if not self.leases:
+            return 0
+        now = self.clock()
+        dead = [lid for lid, lease in self.leases.items() if lease.expires_at <= now]
+        for lid in dead:
+            lease = self.leases.pop(lid)
+            if not lease.blocks.is_freed:
+                lease.blocks.free()
+        self.lease_stats["expired"] += len(dead)
+        return len(dead)
+
+    # -- P/D: injection (decode side) ----------------------------------------
+
+    def add_prefilled(self, req: Request, first_token: int) -> bool:
+        """
+        Queue a request whose prompt KV was computed elsewhere. `req.kv_source`
+        is the connector payload; `first_token` is what the prefill server
+        already emitted. Returns False when the queue is full (load shedding,
+        same rule as `add_request`).
+        """
+        if len(self.waiting) + len(self.injecting) >= self.config.max_waiting:
+            return False
+        req.output_ids = [int(first_token)]
+        req.arrival_seq = next(self._arrivals)
+        self.injecting.append(req)
+        return True
+
+    def _admit_prefilled(self) -> int:
+        """
+        Give each queued prefilled request blocks for its prompt, and plan the
+        InjectKV that fills them before this step's forward pass. The request
+        joins `running` already in DECODE: its next step feeds the first token.
+        """
+        self.injected_this_step = []
+        n = 0
+        still = []
+        for req in self.injecting:
+            if req.is_terminal():
+                self._retire(req)
+                continue
+            if len(self.running) >= self.config.max_batch_size:
+                still.append(req)
+                continue
+            need_tokens = len(req.prompt_ids)
+            blocks = SequenceBlocks(self.allocator, seq_id=req.arrival_seq)
+            if not self.allocator.can_allocate(blocks.blocks_needed_for(need_tokens + 1)):
+                still.append(req)
+                continue
+            blocks.append(need_tokens)
+            req.blocks = blocks
+            req.prefill_pos = need_tokens
+            req.state = RequestState.DECODE
+            self._pending_ops.append(InjectKV(req.request_id, req.kv_source,
+                                              tuple(blocks.block_ids)))
+            req.kv_source = None            # the op owns the payload now
+            self.running.append(req)
+            self.injected_this_step.append(req)
+            n += 1
+        self.injecting = still
+        return n
 
     def cancel(self, request_id: str) -> bool:
         """
@@ -1337,13 +1453,17 @@ class Scheduler:
             if req.request_id == request_id and not req.is_terminal():
                 req.state = RequestState.CANCELLED
                 return True
+        for req in self.injecting:
+            if req.request_id == request_id and not req.is_terminal():
+                req.state = RequestState.CANCELLED
+                return True
         return False
 
     # -- introspection ------------------------------------------------------
 
     @property
     def has_work(self) -> bool:
-        return bool(self.running or self.waiting or self.swapped)
+        return bool(self.running or self.waiting or self.swapped or self.injecting)
 
     def snapshot(self) -> dict[str, Any]:
         snap = {
@@ -1357,6 +1477,13 @@ class Scheduler:
             "block_utilization": round(self.allocator.utilization, 4),
             "preemption_policy": str(self.config.preemption_policy),
         }
+        if self.leases or any(self.lease_stats.values()):
+            snap["kv_leases_held"] = len(self.leases)
+            snap["kv_lease_blocks_held"] = sum(len(lz.blocks.block_ids)
+                                               for lz in self.leases.values())
+            snap.update({f"kv_leases_{k}": v for k, v in self.lease_stats.items()})
+        if self.injecting:
+            snap["injecting"] = len(self.injecting)
         snap.update(self.preemption.as_dict())
         if self.prefix_cache is not None:
             # Prefixed rather than merged flat: `evictions` means something

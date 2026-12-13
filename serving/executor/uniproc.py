@@ -13,6 +13,7 @@ from serving.engine_iface.batch import build_batch_meta, build_token_tensor
 from serving.sampling import sample
 from serving.scheduler.output import (
     CopyBlock,
+    InjectKV,
     ReleaseSwap,
     SchedulerOutput,
     StepResult,
@@ -30,6 +31,7 @@ class UniprocExecutor:
         self.backend = backend
         self._swap: KVSwapSpace | None = None
         self.generator: torch.Generator | None = None   # unseeded sampled rows
+        self.kv_connector = None                         # set for a P/D decode server
 
     @property
     def device(self) -> torch.device:
@@ -64,6 +66,12 @@ class UniprocExecutor:
                     self._swap.drop(op.key)
             elif isinstance(op, CopyBlock):
                 self.backend.copy_block(op.src, op.dst)
+            elif isinstance(op, InjectKV):
+                if self.kv_connector is None:
+                    from serving.pd.connector import KVConnector
+
+                    self.kv_connector = KVConnector()
+                self.kv_connector.pull(op.source, op.block_ids, self.backend)
             else:  # pragma: no cover - a new op type without an executor case
                 raise TypeError(f"unknown block op {op!r}")
 
