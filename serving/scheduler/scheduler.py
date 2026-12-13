@@ -52,23 +52,28 @@ with none passed every path below behaves exactly as it did in Phase 3.
 from __future__ import annotations
 
 import itertools
-import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
-import torch
-
 from serving.cache.radix import attach_prefix
-from serving.engine_iface.batch import ScheduledSeq, build_batch_meta, build_token_tensor
+from serving.engine_iface.batch import ScheduledSeq
 from serving.memory.block_table import SequenceBlocks
+from serving.scheduler.output import (
+    BlockOp,
+    ReleaseSwap,
+    SchedulerOutput,
+    StepResult,
+    SwapIn,
+    SwapOut,
+)
 from serving.scheduler.preemption import (
-    KVSwapSpace,
     PreemptionPolicy,
     PreemptionStats,
-    SwapHandle,
+    SwapLedger,
     SwapSpaceFull,
+    SwapTicket,
     select_victim,
 )
 
@@ -156,7 +161,7 @@ class Request:
     preempted_at_step: int = 0
     """Step number of the most recent preemption; resume latency is measured from it."""
 
-    swap_handle: SwapHandle | None = None
+    swap_handle: SwapTicket | None = None
     """Host-resident KV while SWAPPED. None on every other path."""
 
     resume_tokens: list[int] | None = None
@@ -388,9 +393,17 @@ class Scheduler:
         allocator: BlockAllocator,
         config: SchedulerConfig | None = None,
         prefix_cache: RadixCache | None = None,
+        executor=None,
     ):
-        self.model = model
-        self.backend = backend
+        # The executor owns everything physical (Phase 0.2). `model`/`backend`
+        # are accepted for the uniprocess case and kept reachable as
+        # properties, so existing callers and tests construct a scheduler
+        # exactly as before.
+        if executor is None:
+            from serving.executor.uniproc import UniprocExecutor
+
+            executor = UniprocExecutor(model, backend)
+        self.executor = executor
         self.allocator = allocator
         self.config = config or SchedulerConfig()
 
@@ -424,7 +437,16 @@ class Scheduler:
         self.last_stats = StepStats()
 
         self.preemption = PreemptionStats()
-        self._swap: KVSwapSpace | None = None
+        self._swap: SwapLedger | None = None
+
+        # Block ops issued since the last executed plan, in issue order. Drained
+        # into the next SchedulerOutput — see serving/scheduler/output.py for
+        # why order is the whole correctness argument.
+        self._pending_ops: list[BlockOp] = []
+        # (swap key, request) pairs resumed this step, so the executor's
+        # measured swap-in time can be attributed after it runs.
+        self._pending_resumes: list[tuple[int, int]] = []
+        self.last_output: SchedulerOutput | None = None
 
         # Cache accounting for the step currently being assembled. Reset by
         # `step()`; written by `_reuse_cached_prefix` via `_admit`, which is also
@@ -434,6 +456,20 @@ class Scheduler:
         self._admit_tokens_saved = 0
 
     # -- admission ----------------------------------------------------------
+
+    # -- physical handles (delegated to the executor) ------------------------
+
+    @property
+    def model(self):
+        return self.executor.model
+
+    @model.setter
+    def model(self, value) -> None:
+        self.executor.model = value
+
+    @property
+    def backend(self):
+        return self.executor.backend
 
     def add_request(self, req: Request) -> bool:
         """
@@ -732,12 +768,6 @@ class Scheduler:
         stats.prefill_tokens_saved = self._admit_tokens_saved
 
         batch, query_lens = self._select_batch()
-        if not batch:
-            stats.n_waiting = len(self.waiting)
-            stats.n_swapped = len(self.swapped)
-            stats.blocks_free = self.allocator.num_free
-            self.last_stats = stats
-            return stats
 
         scheduled: list[ScheduledSeq] = []
         for req, q in zip(batch, query_lens, strict=True):
@@ -749,14 +779,28 @@ class Scheduler:
             req.blocks.append(q)
             scheduled.append(ScheduledSeq(blocks=req.blocks, new_token_ids=new_ids))
 
-        meta = build_batch_meta(scheduled, device=self.model.device,
-                                page_size=self.allocator.block_size)
-        tokens = build_token_tensor(scheduled, device=self.model.device)
+        # THE BOUNDARY (Phase 0.2). Everything above decided; everything the
+        # GPU does happens inside `execute`, in the order the plan states.
+        out = SchedulerOutput(
+            step=self.step_count,
+            page_size=self.allocator.block_size,
+            seqs=scheduled,
+            request_ids=[r.request_id for r in batch],
+            ops=self._pending_ops,
+        )
+        self._pending_ops = []
+        self.last_output = out
+        result = self.executor.execute(out)
+        self._account_ops(result)
 
-        logits = self.model.forward_varlen(tokens, meta, self.backend)   # (n_seqs, vocab)
-        next_ids = torch.argmax(logits, dim=-1).tolist()
+        if not batch:
+            stats.n_waiting = len(self.waiting)
+            stats.n_swapped = len(self.swapped)
+            stats.blocks_free = self.allocator.num_free
+            self.last_stats = stats
+            return stats
 
-        for req, q, tok in zip(batch, query_lens, next_ids, strict=True):
+        for req, q, tok in zip(batch, query_lens, result.next_token_ids, strict=True):
             self._apply(req, q, int(tok))
 
         stats.n_running = len(self.running)
@@ -769,6 +813,16 @@ class Scheduler:
         stats.blocks_used = self.allocator.num_used
         self.last_stats = stats
         return stats
+
+    def _account_ops(self, result: StepResult) -> None:
+        """Fold the executor's measured op timings into the preemption stats."""
+        for secs in result.swap_out_seconds.values():
+            self.preemption.swap_out_seconds += secs
+            if self._swap is not None:
+                self._swap.last_swap_out_seconds = secs
+        for key, steps in self._pending_resumes:
+            self.preemption.record_resume(result.swap_in_seconds.get(key, 0.0), steps)
+        self._pending_resumes = []
 
     def _tokens_for(self, req: Request, q: int) -> list[int]:
         """The token ids this request contributes to this step."""
@@ -995,28 +1049,37 @@ class Scheduler:
         allocation — the FIFO free list delays that, but delay is not safety.
         Reading them after the free would capture whatever the new owner wrote.
         """
-        swap = self._swap_space()
+        ledger = self._swap_space()
         try:
-            handle = swap.swap_out(req.request_id, req.blocks)
+            ticket = ledger.reserve(req.request_id, req.blocks)
         except SwapSpaceFull:
             return False
 
-        self.preemption.bytes_swapped_out += handle.nbytes
-        self.preemption.swap_out_seconds += swap.last_swap_out_seconds
+        self.preemption.bytes_swapped_out += ticket.nbytes
+        # Recorded BEFORE the free, replayed before this step's forward pass:
+        # the copy reads the victim's KV even if these blocks are reallocated
+        # later in this step (output.py, "the ordering rule").
+        self._pending_ops.append(SwapOut(ticket.key, tuple(req.blocks.block_ids)))
 
         req.blocks.free()
         req.blocks = None
-        req.swap_handle = handle
+        req.swap_handle = ticket
         req.state = RequestState.SWAPPED
         self.running.remove(req)
         self.swapped.append(req)
         return True
 
-    def _swap_space(self) -> KVSwapSpace:
+    def _swap_space(self) -> SwapLedger:
         """Built lazily: a RECOMPUTE-only scheduler never touches host memory."""
         if self._swap is None:
-            self._swap = KVSwapSpace(self.backend, max_bytes=self.config.swap_space_bytes)
+            self._swap = SwapLedger(
+                self.executor.swap_block_bytes(), max_bytes=self.config.swap_space_bytes
+            )
         return self._swap
+
+    def _release_swap(self, ticket: SwapTicket) -> None:
+        if self._swap is not None and self._swap.release(ticket):
+            self._pending_ops.append(ReleaseSwap(ticket.key))
 
     def _resume_swapped(self) -> int:
         """
@@ -1087,16 +1150,18 @@ class Scheduler:
                     continue
                 break
 
-            t0 = time.perf_counter()
             blocks = SequenceBlocks(self.allocator, seq_id=handle.seq_id)
             blocks.append(handle.num_tokens)
-            self._swap_space().swap_in(handle, blocks)
-            elapsed = time.perf_counter() - t0
-
+            if len(blocks.block_ids) != handle.num_blocks:
+                raise RuntimeError(
+                    f"resume mismatch for {handle.request_id!r}: {len(blocks.block_ids)} "
+                    f"blocks allocated, {handle.num_blocks} swapped out"
+                )
+            self._pending_ops.append(SwapIn(handle.key, tuple(blocks.block_ids)))
             self.preemption.bytes_swapped_in += handle.nbytes
-            self.preemption.record_resume(elapsed, self.step_count - req.preempted_at_step)
+            self._pending_resumes.append((handle.key, self.step_count - req.preempted_at_step))
 
-            self._swap_space().release(handle)
+            self._release_swap(handle)
             req.swap_handle = None
             req.blocks = blocks
             # Prefill position and output history are untouched by a swap, so
@@ -1239,8 +1304,7 @@ class Scheduler:
         # leaking: no allocator invariant covers it and it shows up only as a
         # process whose RSS never comes back down.
         if req.swap_handle is not None:
-            if self._swap is not None:
-                self._swap.release(req.swap_handle)
+            self._release_swap(req.swap_handle)
             req.swap_handle = None
         if req.on_finish:
             req.on_finish(req)

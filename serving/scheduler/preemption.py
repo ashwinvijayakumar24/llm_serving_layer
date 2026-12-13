@@ -74,6 +74,7 @@ and surfaced as an ADMISSION-CONTROL ALARM rather than silently absorbed.
 
 from __future__ import annotations
 
+import itertools
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -89,6 +90,8 @@ __all__ = [
     "PreemptionPolicy",
     "PreemptionStats",
     "SwapHandle",
+    "SwapLedger",
+    "SwapTicket",
     "KVSwapSpace",
     "SwapSpaceFull",
     "select_victim",
@@ -338,6 +341,85 @@ class SwapHandle:
     released: bool = False
 
 
+@dataclass
+class SwapTicket:
+    """
+    The SCHEDULER's record of a swapped sequence: accounting only, no tensors.
+
+    Since Phase 0.2 the host copy lives in the executor (under TP, one per
+    rank), keyed by `key`. The scheduler needs only what it uses to decide:
+    how many blocks to re-allocate, how many tokens they hold, and what the
+    host budget is charged.
+    """
+
+    key: int
+    request_id: str
+    seq_id: int
+    num_tokens: int
+    num_blocks: int
+    nbytes: int
+    block_size: int
+    released: bool = False
+
+
+class SwapLedger:
+    """
+    Scheduler-side host swap budget. Mirrors `KVSwapSpace`'s accounting
+    (`bytes_in_use`, `peak_bytes`, `num_swapped`, `SwapSpaceFull`) without
+    owning any memory, so the budget decision stays with the scheduler while
+    the copies happen wherever the executor runs.
+    """
+
+    def __init__(self, bytes_per_block: int, max_bytes: int | None = None):
+        self.bytes_per_block = bytes_per_block
+        self.max_bytes = max_bytes
+        self.bytes_in_use = 0
+        self.peak_bytes = 0
+        self.last_swap_out_seconds = 0.0
+        self._keys = itertools.count(1)
+        self._live: dict[int, SwapTicket] = {}
+
+    def bytes_for(self, num_blocks: int) -> int:
+        return self.bytes_per_block * num_blocks
+
+    @property
+    def num_swapped(self) -> int:
+        return len(self._live)
+
+    def reserve(self, request_id: str, blocks: SequenceBlocks) -> SwapTicket:
+        """Charge the budget for swapping `blocks` out. Raises `SwapSpaceFull`."""
+        if blocks.is_freed:
+            raise RuntimeError(
+                f"swap reserve on freed SequenceBlocks(seq_id={blocks.seq_id}); its "
+                "blocks may already belong to another sequence."
+            )
+        nb = len(blocks.block_ids)
+        want = self.bytes_for(nb)
+        if self.max_bytes is not None and self.bytes_in_use + want > self.max_bytes:
+            raise SwapSpaceFull(
+                f"swapping {nb} blocks needs {want} B; {self.bytes_in_use} B of "
+                f"{self.max_bytes} B host swap space already in use"
+            )
+        t = SwapTicket(
+            key=next(self._keys), request_id=request_id, seq_id=blocks.seq_id,
+            num_tokens=blocks.num_tokens, num_blocks=nb, nbytes=want,
+            block_size=blocks.block_size,
+        )
+        self._live[t.key] = t
+        self.bytes_in_use += want
+        self.peak_bytes = max(self.peak_bytes, self.bytes_in_use)
+        return t
+
+    def release(self, ticket: SwapTicket) -> bool:
+        """Idempotent. Returns True the first time, so the caller emits one ReleaseSwap."""
+        if ticket.released:
+            return False
+        ticket.released = True
+        self._live.pop(ticket.key, None)
+        self.bytes_in_use -= ticket.nbytes
+        return True
+
+
 class KVSwapSpace:
     """
     GPU <-> pinned-host movement for preempted sequences' KV.
@@ -381,6 +463,7 @@ class KVSwapSpace:
         self.peak_bytes = 0
         self.last_swap_out_seconds = 0.0
         self._live: dict[int, SwapHandle] = {}
+        self._stash: dict[int, tuple[torch.Tensor, torch.Tensor]] = {}
 
         pool = backend.k_pool[0]
         self.device = pool.device
@@ -489,6 +572,39 @@ class KVSwapSpace:
         handle.v = torch.empty(0)
 
     # -- the copies ---------------------------------------------------------
+
+    # -- keyed storage (executor side, Phase 0.2) ----------------------------
+
+    def stash(self, key: int, block_ids: list[int]) -> None:
+        """Copy `block_ids` to host under `key`. Accounting is the scheduler's (SwapLedger)."""
+        if key in self._stash:
+            raise RuntimeError(f"swap key {key} stashed twice")
+        self._stash[key] = self._to_host(block_ids)
+
+    def restore(self, key: int, block_ids: list[int]) -> None:
+        """Copy host storage `key` back into `block_ids`. Block COUNT must match exactly."""
+        if key not in self._stash:
+            raise RuntimeError(f"restore of unknown or released swap key {key}")
+        k, v = self._stash[key]
+        if k.shape[1] != len(block_ids):
+            raise RuntimeError(
+                f"restore mismatch for key {key}: {len(block_ids)} blocks allocated, "
+                f"{k.shape[1]} stashed. Logical block order would shift."
+            )
+        idx = self._index(block_ids)
+        for layer in range(self.backend.num_layers):
+            self.backend.k_pool[layer][idx] = k[layer].to(self.device, non_blocking=False)
+            self.backend.v_pool[layer][idx] = v[layer].to(self.device, non_blocking=False)
+        if self.device.type == "cuda":
+            torch.cuda.synchronize(self.device)
+
+    def drop(self, key: int) -> None:
+        """Free host storage `key`. Idempotent."""
+        self._stash.pop(key, None)
+
+    @property
+    def num_stashed(self) -> int:
+        return len(self._stash)
 
     def _index(self, block_ids: list[int]) -> torch.Tensor:
         return torch.as_tensor(block_ids, dtype=torch.long, device=self.device)
