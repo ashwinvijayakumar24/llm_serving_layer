@@ -3,7 +3,7 @@
 # and tensor parallelism tp=1/2/4 on 8B. Artifacts: results/p03_model/, results/p1a_tp/.
 #
 #   sbatch --partition=gpu-h200 --gres=gpu:h200:4 scripts/gate_model.sbatch
-#   sbatch --partition=gpu-l40s --gres=gpu:l40s:4 scripts/gate_model.sbatch
+#   sbatch --partition=gpu-l40s --gres=gpu:4 scripts/gate_model.sbatch
 #SBATCH --job-name=gate_model
 #SBATCH --account=paceship-simpliearn
 #SBATCH --qos=embers
