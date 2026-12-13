@@ -29,16 +29,29 @@ P03="results/p03_model/${GPU}"; P1A="results/p1a_tp/${GPU}"
 mkdir -p "$P03" "$P1A" logs
 nvidia-smi topo -m | tee "$P1A/topo_${SLURM_JOB_ID}.txt"
 echo "=== job ${SLURM_JOB_ID} node $(hostname) gpu ${GPU} sha $(git rev-parse --short HEAD) ==="
+# A checkpoint counts only if every shard the index names is present and no
+# download is still in flight (snapshot_download stages *.incomplete files).
+complete() {
+    python - "$1" <<'PY'
+import json, pathlib, sys
+r = pathlib.Path(sys.argv[1])
+idx = r / "model.safetensors.index.json"
+names = set(json.loads(idx.read_text())["weight_map"].values()) if idx.exists() else {"model.safetensors"}
+ok = (r / "config.json").exists() and all((r / n).exists() for n in names) \
+     and not list(r.rglob("*.incomplete"))
+sys.exit(0 if ok else 1)
+PY
+}
 FAIL=0
 run() { echo; echo ">>> $*"; "$@" || { echo "!!! FAILED: $*"; FAIL=1; }; }
 
 run python scripts/gate_model.py --weights "$W1B" --mode engine-parity --out "$P03"
 for W in "$W1B" "$W3B" "$W8B"; do
-    [ -f "$W/config.json" ] || { echo "skip $W (no weights)"; continue; }
+    complete "$W" || { echo "skip $W (weights incomplete)"; continue; }
     run python scripts/gate_model.py --weights "$W" --mode hf-parity --out "$P03"
 done
 for W in "$W8B" "$W3B"; do
-    [ -f "$W/config.json" ] || continue
+    complete "$W" || continue
     for TP in 1 2 4; do
         run torchrun --standalone --nproc-per-node "$TP" scripts/gate_model.py \
             --weights "$W" --mode tp --out "$P1A"
