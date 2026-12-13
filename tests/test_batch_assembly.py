@@ -332,14 +332,63 @@ def test_validate_is_actually_called(monkeypatch):
         return original(self)
 
     monkeypatch.setattr(BatchMeta, "validate", spy)
-    _one_seq_meta()
-    assert len(calls) == 1, "build_batch_meta must call meta.validate() by default"
+    host_calls = []
+    import serving.engine_iface.batch as batch_mod
 
-    calls.clear()
+    real_host = batch_mod._validate_host
+    monkeypatch.setattr(batch_mod, "_validate_host",
+                        lambda *a: (host_calls.append(1), real_host(*a)))
+
+    # Default: invariants checked on the HOST lists (no per-sequence device
+    # syncs); the device-side validate() is not on the hot path any more.
+    _one_seq_meta()
+    assert len(host_calls) == 1, "build_batch_meta must validate by default"
+    assert calls == []
+
     alloc = make_alloc()
     s = SequenceBlocks(alloc, seq_id=0)
-    build_batch_meta([grow(s, 4)], DEV, PAGE, validate=False)
-    assert calls == [], "validate=False must skip the check"
+    build_batch_meta([grow(s, 4)], DEV, PAGE, validate="device")
+    assert len(calls) == 1, 'validate="device" must also run meta.validate()'
+
+    calls.clear()
+    host_calls.clear()
+    s2 = SequenceBlocks(alloc, seq_id=1)
+    build_batch_meta([grow(s2, 4)], DEV, PAGE, validate=False)
+    assert calls == [] and host_calls == [], "validate=False must skip the check"
+
+
+def test_host_and_device_validators_reject_the_same_corruptions():
+    """The host checker replaced the device one on the hot path; keep them equivalent."""
+    import serving.engine_iface.batch as batch_mod
+
+    good = dict(query_lens=[4, 1], kv_lens=[20, 33], cu=[0, 4, 5], kv_indptr=[0, 2, 5],
+                kv_indices=[7, 8, 9, 10, 11], last_page=[4, 1], batch_indices=[0, 0, 0, 0, 1],
+                slot_mapping=[0, 1, 2, 3, 4], last_token_ix=[3, 4])
+    batch_mod._validate_host(*good.values(), PAGE)       # sanity: the good batch passes
+    corruptions = {
+        "last_page_zero": {"last_page": [0, 1]},
+        "last_page_wrong_tail": {"last_page": [3, 1]},
+        "too_few_pages": {"kv_indptr": [0, 1, 5]},
+        "indptr_vs_indices": {"kv_indices": [7, 8, 9, 10]},
+        "cu_not_from_zero": {"cu": [1, 4, 5]},
+    }
+    for name, patch in corruptions.items():
+        bad = {**good, **patch}
+        with pytest.raises(ValueError):
+            batch_mod._validate_host(*bad.values(), PAGE)
+            pytest.fail(f"host validator accepted {name}")
+        t = lambda v: torch.tensor(v, dtype=torch.int32)  # noqa: E731
+        meta = BatchMeta(
+            query_lens=t(bad["query_lens"]), cu_query_lens=t(bad["cu"]),
+            kv_lens=t(bad["kv_lens"]), positions=torch.zeros(5, dtype=torch.long),
+            last_token_ix=t(bad["last_token_ix"]), kv_indptr=t(bad["kv_indptr"]),
+            kv_indices=t(bad["kv_indices"]), kv_last_page_len=t(bad["last_page"]),
+            batch_indices=t(bad["batch_indices"]), slot_mapping=t(bad["slot_mapping"]),
+            page_size=PAGE, is_prefill=True,
+        )
+        with pytest.raises(AssertionError):
+            meta.validate()
+            pytest.fail(f"device validator accepted {name}")
 
 
 def test_validate_rejects_zeroed_last_page_len():

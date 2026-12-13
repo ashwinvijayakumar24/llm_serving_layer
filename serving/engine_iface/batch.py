@@ -192,7 +192,7 @@ def build_batch_meta(
     device,
     page_size: int,
     dtype_index: torch.dtype = torch.int32,
-    validate: bool = True,
+    validate: bool | str = True,
 ) -> BatchMeta:
     """
     Turn scheduler state into the `BatchMeta` the engine's `forward_varlen()`
@@ -217,10 +217,16 @@ def build_batch_meta(
         only so a backend that genuinely needs int64 CSR can ask for it.
         `positions` is ALWAYS int64 regardless — it indexes the RoPE tables.
     validate
-        Run `meta.validate()` before returning. Default ON. Every invariant it
-        checks corresponds to a failure with no symptom, and the cost is a few
-        dozen scalar reads against a forward pass measured in milliseconds. Turn
-        it off only with a profile that says it matters.
+        True (default): check every structural invariant on the HOST lists,
+        before anything is uploaded: the same checks `BatchMeta.validate()`
+        makes, without its per-sequence device reads. "device": additionally
+        run `meta.validate()` on the built tensors (tests). False: skip.
+
+        `meta.validate()` is no longer the default because it reads four scalars
+        per sequence back from the GPU, each one a device sync. At batch 64
+        that was ~3.5 ms per step, 18% of an 8B decode step on H200
+        (results/p04_profile). The invariants did not change, only where they
+        are checked.
 
     Raises
     ------
@@ -293,26 +299,71 @@ def build_batch_meta(
     # SequenceBlocks' own invariant — an exact multiple reports page_size, not 0).
     kv_indptr, kv_indices, kv_last_page_len = build_csr([s.blocks for s in seqs])
 
-    def _idx(values: list[int]) -> torch.Tensor:
-        return torch.tensor(values, dtype=dtype_index, device=device)
+    if validate:
+        _validate_host(query_lens, kv_lens, cu_query_lens, kv_indptr, kv_indices,
+                       kv_last_page_len, batch_indices, slot_mapping, last_token_ix,
+                       page_size)
+
+    # ONE host->device copy for every int32 field, then views. Nine separate
+    # torch.tensor(..., device=cuda) calls were nine synchronous uploads.
+    fields = (query_lens, cu_query_lens, kv_lens, last_token_ix, kv_indptr, kv_indices,
+              kv_last_page_len, batch_indices, slot_mapping)
+    flat = torch.tensor([v for f in fields for v in f], dtype=dtype_index).to(device)
+    views, off = [], 0
+    for f in fields:
+        views.append(flat[off:off + len(f)])
+        off += len(f)
+    (q_t, cu_t, kv_t, last_ix_t, indptr_t, indices_t, last_page_t, bidx_t, slot_t) = views
 
     meta = BatchMeta(
-        query_lens=_idx(query_lens),
-        cu_query_lens=_idx(cu_query_lens),
-        kv_lens=_idx(kv_lens),
-        positions=torch.tensor(positions, dtype=POSITIONS_DTYPE, device=device),
-        last_token_ix=_idx(last_token_ix),
-        kv_indptr=_idx(kv_indptr),
-        kv_indices=_idx(kv_indices),
-        kv_last_page_len=_idx(kv_last_page_len),
-        batch_indices=_idx(batch_indices),
-        slot_mapping=_idx(slot_mapping),
+        query_lens=q_t,
+        cu_query_lens=cu_t,
+        kv_lens=kv_t,
+        positions=torch.tensor(positions, dtype=POSITIONS_DTYPE).to(device),
+        last_token_ix=last_ix_t,
+        kv_indptr=indptr_t,
+        kv_indices=indices_t,
+        kv_last_page_len=last_page_t,
+        batch_indices=bidx_t,
+        slot_mapping=slot_t,
         page_size=page_size,
         # A hint, never a correctness input: True when ANY sequence contributes
         # more than one token, so a mixed prefill+decode batch is prefill-shaped.
         is_prefill=any(q > 1 for q in query_lens),
     )
 
-    if validate:
+    if validate == "device":
         meta.validate()
     return meta
+
+
+def _validate_host(query_lens, kv_lens, cu, kv_indptr, kv_indices, last_page, batch_indices,
+                   slot_mapping, last_token_ix, page_size) -> None:
+    """
+    `BatchMeta.validate()`'s invariants, checked on host lists, raising
+    ValueError. tests/test_batch_assembly.py builds corrupted inputs and
+    requires this checker and the device one to reject the same cases.
+    """
+    n, t = len(query_lens), (cu[-1] if cu else 0)
+    if n == 0 or t == 0:
+        raise ValueError("BatchMeta describes an empty batch")
+    if len(kv_lens) != n or len(last_token_ix) != n or len(cu) != n + 1:
+        raise ValueError("per-sequence fields disagree on n_seqs")
+    if len(batch_indices) != t or len(slot_mapping) != t:
+        raise ValueError("per-token fields disagree on n_tokens")
+    if cu[0] != 0 or kv_indptr[0] != 0:
+        raise ValueError("cu_query_lens and kv_indptr must start at 0")
+    if len(kv_indptr) != n + 1 or kv_indptr[-1] != len(kv_indices):
+        raise ValueError("kv_indptr[-1] must equal len(kv_indices)")
+    if len(last_page) != n or min(last_page) < 1 or max(last_page) > page_size:
+        raise ValueError(f"kv_last_page_len must lie in [1, {page_size}]")
+    for i in range(n):
+        pages = kv_indptr[i + 1] - kv_indptr[i]
+        expected = (kv_lens[i] + page_size - 1) // page_size
+        if pages != expected:
+            raise ValueError(f"seq {i}: {pages} pages allocated but kv_len={kv_lens[i]} "
+                             f"needs {expected}")
+        tail = kv_lens[i] - (pages - 1) * page_size
+        if last_page[i] != tail:
+            raise ValueError(f"seq {i}: kv_last_page_len={last_page[i]} but kv_len="
+                             f"{kv_lens[i]} over {pages} pages implies {tail}")
