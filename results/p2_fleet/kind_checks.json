@@ -1,0 +1,3603 @@
+{
+  "what": "fleet mechanics on a local kind cluster with CPU mock replicas; NOT performance data",
+  "setup": {
+    "orchestrator": "KubernetesOrchestrator (kubectl from inside the router pod)",
+    "policy": "load_scored",
+    "signal": "queue",
+    "target": 2,
+    "min": 1,
+    "max": 4,
+    "mock": "20 ms base step, max batch 8 (one replica saturates at ~8 streams)",
+    "burst": {
+      "rps": 12,
+      "seconds": 40
+    },
+    "kill_phase": {
+      "rps": 12,
+      "seconds": 50,
+      "kill_at_s": 25
+    },
+    "kubernetes": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"34\",\n    \"gitVersion\": \"v1.34.1\",\n    \"gitCommit\": \"93248f9ae092f571eb870b7664c534bfc7d00f03\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2025-09-09T19:44:50Z\",\n    \"goVersion\": \"go1.24.6\",\n    \"compiler\": \"gc\",\n    \"platform\": \"darwin/arm64\"\n  },\n  \"kustomizeVersion\": \"v5.7.1\",\n  \"serverVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"36\",\n    \"emulationMajor\": \"1\",\n    \"emulationMinor\": \"36\",\n    \"minCompatibilityMajor\": \"1\",\n    \"minCompatibilityMinor\": \"35\",\n    \"gitVersion\": \"v1.36.1\",\n    \"gitCommit\": \"756939600b9a7180fc2df6550a4585b638875e67\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-05-12T09:51:34Z\",\n    \"goVersion\": \"go1.26.2\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/arm64\"\n  }\n}\n"
+  },
+  "checks": {
+    "scale_up": {
+      "pass": true,
+      "max_spec_replicas": 4,
+      "max_router_ready": 4,
+      "new_pods": [
+        "mock-replica-6b6fdf56d-9x9hm",
+        "mock-replica-6b6fdf56d-n6rlt",
+        "mock-replica-6b6fdf56d-qdp76"
+      ],
+      "admitted_by_router": [
+        "mock-replica-6b6fdf56d-9x9hm",
+        "mock-replica-6b6fdf56d-n6rlt",
+        "mock-replica-6b6fdf56d-qdp76"
+      ],
+      "first_scale_up_s_after_burst_start": 2.3,
+      "start_events": [
+        {
+          "at": 1243.851047024,
+          "kind": "start",
+          "replica_id": "pending-9",
+          "detail": "up: 4.00 vs 2.0"
+        },
+        {
+          "at": 1246.549275359,
+          "kind": "ready",
+          "replica_id": "mock-replica-6b6fdf56d-9x9hm",
+          "detail": "cold start 2.0s"
+        },
+        {
+          "at": 1249.402794902,
+          "kind": "start",
+          "replica_id": "pending-10",
+          "detail": "up: 24.00 vs 2.0"
+        },
+        {
+          "at": 1249.516836069,
+          "kind": "start",
+          "replica_id": "pending-11",
+          "detail": "up: 24.00 vs 2.0"
+        },
+        {
+          "at": 1251.230330444,
+          "kind": "ready",
+          "replica_id": "mock-replica-6b6fdf56d-n6rlt",
+          "detail": "cold start 1.0s"
+        },
+        {
+          "at": 1251.230336278,
+          "kind": "ready",
+          "replica_id": "mock-replica-6b6fdf56d-qdp76",
+          "detail": "cold start 2.0s"
+        }
+      ]
+    },
+    "scale_down": {
+      "pass": true,
+      "settled_at_min": true,
+      "requests": {
+        "sent": 480,
+        "complete": 480,
+        "incomplete": 0,
+        "shed_429_503": 0,
+        "cut": 0,
+        "cut_after_tokens": 0,
+        "incomplete_examples": []
+      },
+      "cut_by_drain_timeout": 0,
+      "drained_by_controller": [
+        "mock-replica-6b6fdf56d-9x9hm",
+        "mock-replica-6b6fdf56d-n6rlt",
+        "mock-replica-6b6fdf56d-qdp76"
+      ],
+      "stopped_by_controller": [
+        "mock-replica-6b6fdf56d-9x9hm",
+        "mock-replica-6b6fdf56d-n6rlt",
+        "mock-replica-6b6fdf56d-qdp76"
+      ],
+      "deleted_by_kubernetes": [
+        "mock-replica-6b6fdf56d-9x9hm",
+        "mock-replica-6b6fdf56d-n6rlt",
+        "mock-replica-6b6fdf56d-qdp76"
+      ],
+      "deleted_exactly_the_drained_pods": true,
+      "deletion_cost_seen": {
+        "mock-replica-6b6fdf56d-9x9hm": "-1000",
+        "mock-replica-6b6fdf56d-n6rlt": "-1000",
+        "mock-replica-6b6fdf56d-qdp76": "-1000"
+      },
+      "drain_events": [
+        {
+          "at": 1300.022137717,
+          "kind": "drain",
+          "replica_id": "mock-replica-6b6fdf56d-qdp76",
+          "detail": "down: window max 2 < 4"
+        },
+        {
+          "at": 1300.022141633,
+          "kind": "drain",
+          "replica_id": "mock-replica-6b6fdf56d-n6rlt",
+          "detail": "down: window max 2 < 4"
+        },
+        {
+          "at": 1300.760054134,
+          "kind": "stopped",
+          "replica_id": "mock-replica-6b6fdf56d-qdp76",
+          "detail": "after 0.6s drain, cut 0"
+        },
+        {
+          "at": 1301.003070759,
+          "kind": "stopped",
+          "replica_id": "mock-replica-6b6fdf56d-n6rlt",
+          "detail": "after 0.6s drain, cut 0"
+        },
+        {
+          "at": 1310.506111472,
+          "kind": "drain",
+          "replica_id": "mock-replica-6b6fdf56d-9x9hm",
+          "detail": "down: window max 1 < 2"
+        },
+        {
+          "at": 1311.233950264,
+          "kind": "stopped",
+          "replica_id": "mock-replica-6b6fdf56d-9x9hm",
+          "detail": "after 0.6s drain, cut 0"
+        }
+      ]
+    },
+    "pod_kill": {
+      "pass": true,
+      "how": "force_delete",
+      "victim": "mock-replica-6b6fdf56d-wdq65",
+      "killed_at_s_into_phase": 25.0,
+      "ready_replicas_at_kill": 4,
+      "client_streams_open_at_kill": 51,
+      "victim_answered_health_for_s_after_kill": 1.1,
+      "router_detected": true,
+      "controller_lost_events": 5,
+      "router_pool_events_for_victim": [
+        {
+          "at": 1324.733519727,
+          "replica_id": "mock-replica-6b6fdf56d-wdq65",
+          "kind": "added",
+          "detail": "http://10.244.0.33:8000"
+        },
+        {
+          "at": 1346.106584863,
+          "replica_id": "mock-replica-6b6fdf56d-wdq65",
+          "kind": "quarantined",
+          "detail": "orchestrator reports it gone"
+        },
+        {
+          "at": 1346.421250738,
+          "replica_id": "mock-replica-6b6fdf56d-wdq65",
+          "kind": "recovered",
+          "detail": "ramping in from cold"
+        },
+        {
+          "at": 1346.650448946,
+          "replica_id": "mock-replica-6b6fdf56d-wdq65",
+          "kind": "quarantined",
+          "detail": "orchestrator reports it gone"
+        },
+        {
+          "at": 1346.936424821,
+          "replica_id": "mock-replica-6b6fdf56d-wdq65",
+          "kind": "recovered",
+          "detail": "ramping in from cold"
+        },
+        {
+          "at": 1347.183954863,
+          "replica_id": "mock-replica-6b6fdf56d-wdq65",
+          "kind": "quarantined",
+          "detail": "orchestrator reports it gone"
+        },
+        {
+          "at": 1348.263810947,
+          "replica_id": "mock-replica-6b6fdf56d-wdq65",
+          "kind": "removed",
+          "detail": ""
+        }
+      ],
+      "replacement_pods_seen": [
+        "mock-replica-6b6fdf56d-7hvq2"
+      ],
+      "admitted_after_kill": [
+        "mock-replica-6b6fdf56d-2s28z",
+        "mock-replica-6b6fdf56d-7hvq2",
+        "mock-replica-6b6fdf56d-j2ncp",
+        "mock-replica-6b6fdf56d-wdq65"
+      ],
+      "requests": {
+        "sent": 600,
+        "complete": 600,
+        "incomplete": 0,
+        "shed_429_503": 0,
+        "cut": 0,
+        "cut_after_tokens": 0,
+        "incomplete_examples": []
+      },
+      "requests_started_after_kill_plus_1s": 305,
+      "of_which_complete": 305,
+      "failed_requests": 0
+    },
+    "process_crash": {
+      "pass": true,
+      "how": "sigkill",
+      "victim": "mock-replica-6b6fdf56d-2s28z",
+      "killed_at_s_into_phase": 25.0,
+      "ready_replicas_at_kill": 4,
+      "client_streams_open_at_kill": 51,
+      "victim_answered_health_for_s_after_kill": null,
+      "router_detected": true,
+      "controller_lost_events": 0,
+      "router_pool_events_for_victim": [
+        {
+          "at": 1435.026346903,
+          "replica_id": "mock-replica-6b6fdf56d-2s28z",
+          "kind": "quarantined",
+          "detail": "in-flight failure: RemoteProtocolError: peer closed connection without sending complete message body (incomplete chunked read)"
+        },
+        {
+          "at": 1436.343968196,
+          "replica_id": "mock-replica-6b6fdf56d-2s28z",
+          "kind": "recovered",
+          "detail": "ramping in from cold"
+        }
+      ],
+      "replacement_pods_seen": [],
+      "admitted_after_kill": [
+        "mock-replica-6b6fdf56d-ckz8j",
+        "mock-replica-6b6fdf56d-ksrff",
+        "mock-replica-6b6fdf56d-xkw6h"
+      ],
+      "requests": {
+        "sent": 600,
+        "complete": 593,
+        "incomplete": 7,
+        "shed_429_503": 0,
+        "cut": 7,
+        "cut_after_tokens": 7,
+        "incomplete_examples": [
+          {
+            "i": 197,
+            "status": 200,
+            "tokens": 61,
+            "complete": false,
+            "error": "router error event",
+            "start_s": 184.25,
+            "end_s": 192.76
+          },
+          {
+            "i": 245,
+            "status": 200,
+            "tokens": 58,
+            "complete": false,
+            "error": "router error event",
+            "start_s": 188.3,
+            "end_s": 192.76
+          },
+          {
+            "i": 246,
+            "status": 200,
+            "tokens": 56,
+            "complete": false,
+            "error": "router error event",
+            "start_s": 188.39,
+            "end_s": 192.76
+          },
+          {
+            "i": 247,
+            "status": 200,
+            "tokens": 53,
+            "complete": false,
+            "error": "router error event",
+            "start_s": 188.47,
+            "end_s": 192.76
+          },
+          {
+            "i": 251,
+            "status": 200,
+            "tokens": 52,
+            "complete": false,
+            "error": "router error event",
+            "start_s": 188.81,
+            "end_s": 192.76
+          },
+          {
+            "i": 252,
+            "status": 200,
+            "tokens": 8,
+            "complete": false,
+            "error": "router error event",
+            "start_s": 188.9,
+            "end_s": 192.76
+          },
+          {
+            "i": 253,
+            "status": 200,
+            "tokens": 4,
+            "complete": false,
+            "error": "router error event",
+            "start_s": 188.98,
+            "end_s": 192.76
+          }
+        ]
+      },
+      "requests_started_after_kill_plus_1s": 293,
+      "of_which_complete": 293,
+      "failed_requests": 7
+    },
+    "same_code": {
+      "pass": true,
+      "files_identical_in_router_pod": true,
+      "sha256": {
+        "serving/fleet/autoscaler.py": "1b12475211e184a4c905db3fb8b78dd4166da6b692db992c371f7d3f76ac993f",
+        "serving/fleet/controller.py": "436ed702b29762ff13b5bab4d0f58544e95f734b1031009889f97fd0a1f49326",
+        "serving/fleet/k8s_orch.py": "b16b338e0c94b707551a7fc196fb26897d59bacd6b9d59df5881051d07bb6114"
+      },
+      "autoscaler_config": {
+        "signal": "queue",
+        "target": 2.0,
+        "min_replicas": 1,
+        "max_replicas": 4,
+        "tolerance": 0.1,
+        "up_cooldown_s": 5.0,
+        "down_cooldown_s": 10.0,
+        "down_window_s": 15.0,
+        "max_step_up": 4
+      },
+      "decisions_recorded": 962,
+      "scaling_decisions": [
+        {
+          "now": 969.070700191,
+          "current": 1,
+          "desired": 3,
+          "signal_value": 6.0,
+          "reason": "up: 6.00 vs 2.0"
+        },
+        {
+          "now": 974.548167902,
+          "current": 3,
+          "desired": 4,
+          "signal_value": 12.333333333333334,
+          "reason": "up: 12.33 vs 2.0"
+        },
+        {
+          "now": 1025.093680174,
+          "current": 4,
+          "desired": 3,
+          "signal_value": 0.0,
+          "reason": "down: window max 3 < 4"
+        },
+        {
+          "now": 1035.570055679,
+          "current": 3,
+          "desired": 1,
+          "signal_value": 0.0,
+          "reason": "down: window max 1 < 3"
+        },
+        {
+          "now": 1046.874776101,
+          "current": 1,
+          "desired": 3,
+          "signal_value": 5.0,
+          "reason": "up: 5.00 vs 2.0"
+        },
+        {
+          "now": 1052.04821327,
+          "current": 3,
+          "desired": 4,
+          "signal_value": 12.0,
+          "reason": "up: 12.00 vs 2.0"
+        },
+        {
+          "now": 1113.024029047,
+          "current": 4,
+          "desired": 3,
+          "signal_value": 0.0,
+          "reason": "down: window max 3 < 4"
+        },
+        {
+          "now": 1123.14099976,
+          "current": 3,
+          "desired": 1,
+          "signal_value": 0.0,
+          "reason": "down: window max 1 < 3"
+        },
+        {
+          "now": 1134.976676474,
+          "current": 1,
+          "desired": 2,
+          "signal_value": 4.0,
+          "reason": "up: 4.00 vs 2.0"
+        },
+        {
+          "now": 1140.098245018,
+          "current": 2,
+          "desired": 4,
+          "signal_value": 20.0,
+          "reason": "up: 20.00 vs 2.0"
+        },
+        {
+          "now": 1201.861707588,
+          "current": 4,
+          "desired": 3,
+          "signal_value": 0.0,
+          "reason": "down: window max 3 < 4"
+        },
+        {
+          "now": 1212.010122343,
+          "current": 3,
+          "desired": 1,
+          "signal_value": 0.0,
+          "reason": "down: window max 1 < 3"
+        },
+        {
+          "now": 1243.795488149,
+          "current": 1,
+          "desired": 2,
+          "signal_value": 4.0,
+          "reason": "up: 4.00 vs 2.0"
+        },
+        {
+          "now": 1249.298623318,
+          "current": 2,
+          "desired": 4,
+          "signal_value": 24.0,
+          "reason": "up: 24.00 vs 2.0"
+        },
+        {
+          "now": 1300.022047592,
+          "current": 4,
+          "desired": 2,
+          "signal_value": 0.0,
+          "reason": "down: window max 2 < 4"
+        },
+        {
+          "now": 1310.506035388,
+          "current": 2,
+          "desired": 1,
+          "signal_value": 0.0,
+          "reason": "down: window max 1 < 2"
+        },
+        {
+          "now": 1322.358562476,
+          "current": 1,
+          "desired": 4,
+          "signal_value": 8.0,
+          "reason": "up: 8.00 vs 2.0"
+        },
+        {
+          "now": 1389.312926674,
+          "current": 4,
+          "desired": 3,
+          "signal_value": 0.0,
+          "reason": "down: window max 3 < 4"
+        },
+        {
+          "now": 1399.580159012,
+          "current": 3,
+          "desired": 1,
+          "signal_value": 0.0,
+          "reason": "down: window max 1 < 3"
+        },
+        {
+          "now": 1411.211058142,
+          "current": 1,
+          "desired": 4,
+          "signal_value": 7.0,
+          "reason": "up: 7.00 vs 2.0"
+        },
+        {
+          "now": 1478.000322214,
+          "current": 4,
+          "desired": 2,
+          "signal_value": 0.0,
+          "reason": "down: window max 2 < 4"
+        },
+        {
+          "now": 1488.507373053,
+          "current": 2,
+          "desired": 1,
+          "signal_value": 0.0,
+          "reason": "down: window max 1 < 2"
+        }
+      ]
+    }
+  },
+  "keda": {
+    "run": false,
+    "why": "Not run. The fleet router already owns mock-replica's .spec.replicas; a KEDA ScaledObject on the same Deployment would be a second controller writing the same field. A fair KEDA arm also needs a metrics source (Prometheus or the metrics-api scaler on the router), which this demo does not deploy. The rate signal in serving/fleet/autoscaler.py is the stand-in for KEDA's request-rate scaling."
+  },
+  "timeline": [
+    {
+      "t": 0.1,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 0.4,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 1.5,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 2.6,
+      "router_replicas": 2,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 3.6,
+      "router_replicas": 2,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 4.7,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 2
+    },
+    {
+      "t": 5.9,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 2
+    },
+    {
+      "t": 7.0,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 2
+    },
+    {
+      "t": 8.2,
+      "router_replicas": 4,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 9.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 10.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 11.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 12.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 14.0,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 15.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 16.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 17.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 18.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 19.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 20.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 22.0,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 23.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 24.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 25.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 26.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 27.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 29.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 30.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 31.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 32.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 34.0,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 35.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 36.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 37.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 38.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 40.0,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 41.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 42.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 43.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 44.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 45.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 47.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 48.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 49.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 50.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 51.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 52.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 54.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 55.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 56.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 57.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 58.9,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 60.1,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 61.3,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 62.4,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 63.6,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 64.7,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 65.9,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 2
+    },
+    {
+      "t": 67.1,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 2
+    },
+    {
+      "t": 68.5,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 2
+    },
+    {
+      "t": 69.7,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 71.1,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 72.3,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 73.5,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 74.8,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 75.9,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 77.1,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 78.2,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 79.3,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 80.4,
+      "router_replicas": 4,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 1,
+      "pods": 4
+    },
+    {
+      "t": 81.5,
+      "router_replicas": 4,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 1,
+      "pods": 4
+    },
+    {
+      "t": 82.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 83.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 84.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 86.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 87.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 88.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 89.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 91.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 92.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 93.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 94.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 96.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 97.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 98.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 99.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 100.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 101.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 102.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 104.0,
+      "router_replicas": 4,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 3,
+      "pods": 4
+    },
+    {
+      "t": 105.1,
+      "router_replicas": 4,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 3,
+      "pods": 4
+    },
+    {
+      "t": 106.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 107.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 108.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 109.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 110.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 111.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 112.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 113.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 114.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 115.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 116.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 118.0,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 119.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 120.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 121.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 122.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 123.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 125.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 126.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 127.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 128.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 129.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 131.0,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 132.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 133.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 134.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 135.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 136.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 137.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 139.0,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 140.0,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 141.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 142.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 143.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 144.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 145.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 146.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 147.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 1,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 148.9,
+      "router_replicas": 3,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 3,
+      "k8s_ready": 3,
+      "pods": 4
+    },
+    {
+      "t": 150.1,
+      "router_replicas": 3,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 3,
+      "k8s_ready": 3,
+      "pods": 4
+    },
+    {
+      "t": 151.6,
+      "router_replicas": 3,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 3,
+      "k8s_ready": 3,
+      "pods": 4
+    },
+    {
+      "t": 152.8,
+      "router_replicas": 3,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 3,
+      "k8s_ready": 3,
+      "pods": 4
+    },
+    {
+      "t": 153.9,
+      "router_replicas": 3,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 3,
+      "k8s_ready": 3,
+      "pods": 4
+    },
+    {
+      "t": 155.0,
+      "router_replicas": 3,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 3,
+      "k8s_ready": 3,
+      "pods": 3
+    },
+    {
+      "t": 156.1,
+      "router_replicas": 3,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 3,
+      "k8s_ready": 3,
+      "pods": 3
+    },
+    {
+      "t": 157.1,
+      "router_replicas": 3,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 3,
+      "k8s_ready": 3,
+      "pods": 3
+    },
+    {
+      "t": 158.2,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 3
+    },
+    {
+      "t": 159.3,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 3
+    },
+    {
+      "t": 160.4,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 3
+    },
+    {
+      "t": 161.5,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 3
+    },
+    {
+      "t": 162.6,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 3
+    },
+    {
+      "t": 163.7,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 3
+    },
+    {
+      "t": 164.8,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 165.9,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 166.9,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 168.0,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 169.2,
+      "router_replicas": 4,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 1,
+      "pods": 4
+    },
+    {
+      "t": 170.2,
+      "router_replicas": 4,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 1,
+      "pods": 4
+    },
+    {
+      "t": 171.3,
+      "router_replicas": 4,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 3,
+      "pods": 4
+    },
+    {
+      "t": 172.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 173.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 174.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 175.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 176.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 177.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 178.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 180.0,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 181.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 182.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 183.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 184.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 185.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 186.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 187.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 188.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 189.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 190.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 191.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 192.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 194.0,
+      "router_replicas": 4,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 3,
+      "pods": 4
+    },
+    {
+      "t": 195.1,
+      "router_replicas": 4,
+      "router_ready": 3,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 3,
+      "pods": 4
+    },
+    {
+      "t": 196.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 197.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 198.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 199.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 200.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 201.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 202.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 203.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 204.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 206.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 207.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 208.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 209.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 210.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 211.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 212.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 213.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 214.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 215.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 216.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 218.0,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 219.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 220.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 221.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 222.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 223.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 224.6,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 225.7,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 226.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 227.8,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 228.9,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 230.0,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 231.1,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 232.2,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 233.3,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 234.4,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 235.5,
+      "router_replicas": 4,
+      "router_ready": 4,
+      "draining": 0,
+      "spec_replicas": 4,
+      "k8s_ready": 4,
+      "pods": 4
+    },
+    {
+      "t": 236.6,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 237.6,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 238.7,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 239.8,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 241.0,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 242.1,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 4
+    },
+    {
+      "t": 243.2,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 2
+    },
+    {
+      "t": 244.3,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 2
+    },
+    {
+      "t": 245.3,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 0,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 2
+    },
+    {
+      "t": 246.4,
+      "router_replicas": 2,
+      "router_ready": 2,
+      "draining": 1,
+      "spec_replicas": 2,
+      "k8s_ready": 2,
+      "pods": 2
+    },
+    {
+      "t": 247.5,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 248.6,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 249.7,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 250.8,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 251.9,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 253.0,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 2
+    },
+    {
+      "t": 254.0,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 255.1,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    },
+    {
+      "t": 256.2,
+      "router_replicas": 1,
+      "router_ready": 1,
+      "draining": 0,
+      "spec_replicas": 1,
+      "k8s_ready": 1,
+      "pods": 1
+    }
+  ],
+  "pods_seen": {
+    "mock-replica-6b6fdf56d-55nhh": {
+      "first_seen_s": 0.1,
+      "gone_s": 164.8,
+      "cost": "-1000"
+    },
+    "mock-replica-6b6fdf56d-9x9hm": {
+      "first_seen_s": 2.6,
+      "gone_s": 75.9,
+      "cost": "-1000"
+    },
+    "mock-replica-6b6fdf56d-n6rlt": {
+      "first_seen_s": 8.2,
+      "gone_s": 65.9,
+      "cost": "-1000"
+    },
+    "mock-replica-6b6fdf56d-qdp76": {
+      "first_seen_s": 8.2,
+      "gone_s": 65.9,
+      "cost": "-1000"
+    },
+    "mock-replica-6b6fdf56d-2s28z": {
+      "first_seen_s": 80.4,
+      "gone_s": null,
+      "cost": null
+    },
+    "mock-replica-6b6fdf56d-j2ncp": {
+      "first_seen_s": 80.4,
+      "gone_s": 155.0,
+      "cost": "-1000"
+    },
+    "mock-replica-6b6fdf56d-wdq65": {
+      "first_seen_s": 80.4,
+      "gone_s": 104.0,
+      "cost": null
+    },
+    "mock-replica-6b6fdf56d-7hvq2": {
+      "first_seen_s": 104.0,
+      "gone_s": 164.8,
+      "cost": "-1000"
+    },
+    "mock-replica-6b6fdf56d-ckz8j": {
+      "first_seen_s": 169.2,
+      "gone_s": 254.0,
+      "cost": "-1000"
+    },
+    "mock-replica-6b6fdf56d-ksrff": {
+      "first_seen_s": 169.2,
+      "gone_s": 243.2,
+      "cost": "-1000"
+    },
+    "mock-replica-6b6fdf56d-xkw6h": {
+      "first_seen_s": 169.2,
+      "gone_s": 243.2,
+      "cost": "-1000"
+    }
+  },
+  "router_health_metrics": {
+    "replicas": [
+      {
+        "replica_id": "mock-replica-6b6fdf56d-2s28z",
+        "url": "http://10.244.0.35:8000",
+        "status": "healthy",
+        "inflight": 0,
+        "reported_load": {
+          "waiting": 0,
+          "running": 0,
+          "kv_utilization": 0.2064
+        },
+        "weight": 1.0,
+        "warm": true,
+        "dispatched": 302,
+        "completed": 281,
+        "failed": 21,
+        "quarantines": 1,
+        "recoveries": 1,
+        "consecutive_probe_failures": 0,
+        "last_error": "probe: False"
+      }
+    ],
+    "inflight_total": 0,
+    "dispatched_total": 3392,
+    "retries_total": 32,
+    "shed_total": 0,
+    "failed_midstream_total": 18,
+    "failed_midstream_note": "Requests whose replica died AFTER visible tokens reached the client. NOT retried, by design (ARCHITECTURE \u00a79.3 step 3): a transparent retry would duplicate or diverge from output the client already has.",
+    "events": [
+      {
+        "at": 960.960317062,
+        "replica_id": "mock-replica-6b6fdf56d-ss9c2",
+        "kind": "added",
+        "detail": "http://10.244.0.18:8000"
+      },
+      {
+        "at": 971.317605108,
+        "replica_id": "mock-replica-6b6fdf56d-wbrbq",
+        "kind": "added",
+        "detail": "http://10.244.0.21:8000"
+      },
+      {
+        "at": 971.849573234,
+        "replica_id": "mock-replica-6b6fdf56d-flqkv",
+        "kind": "added",
+        "detail": "http://10.244.0.20:8000"
+      },
+      {
+        "at": 976.723440361,
+        "replica_id": "mock-replica-6b6fdf56d-55nhh",
+        "kind": "added",
+        "detail": "http://10.244.0.22:8000"
+      },
+      {
+        "at": 1025.093731465,
+        "replica_id": "mock-replica-6b6fdf56d-wbrbq",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1025.709404257,
+        "replica_id": "mock-replica-6b6fdf56d-wbrbq",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1035.570158095,
+        "replica_id": "mock-replica-6b6fdf56d-ss9c2",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1035.570167179,
+        "replica_id": "mock-replica-6b6fdf56d-flqkv",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1036.290728137,
+        "replica_id": "mock-replica-6b6fdf56d-ss9c2",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1036.455371762,
+        "replica_id": "mock-replica-6b6fdf56d-flqkv",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1048.69912556,
+        "replica_id": "mock-replica-6b6fdf56d-7srsx",
+        "kind": "added",
+        "detail": "http://10.244.0.23:8000"
+      },
+      {
+        "at": 1048.699141727,
+        "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+        "kind": "added",
+        "detail": "http://10.244.0.24:8000"
+      },
+      {
+        "at": 1053.828685104,
+        "replica_id": "mock-replica-6b6fdf56d-dvcdb",
+        "kind": "added",
+        "detail": "http://10.244.0.25:8000"
+      },
+      {
+        "at": 1070.934220362,
+        "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+        "kind": "quarantined",
+        "detail": "in-flight failure: HTTP 503: b'{\"error\":\"draining\"}'"
+      },
+      {
+        "at": 1071.331616112,
+        "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+        "kind": "recovered",
+        "detail": "ramping in from cold"
+      },
+      {
+        "at": 1071.648246821,
+        "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+        "kind": "quarantined",
+        "detail": "orchestrator reports it gone"
+      },
+      {
+        "at": 1072.736308613,
+        "replica_id": "mock-replica-6b6fdf56d-d9vkc",
+        "kind": "added",
+        "detail": "http://10.244.0.26:8000"
+      },
+      {
+        "at": 1073.866766613,
+        "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1113.024073922,
+        "replica_id": "mock-replica-6b6fdf56d-dvcdb",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1113.651173506,
+        "replica_id": "mock-replica-6b6fdf56d-dvcdb",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1123.141144427,
+        "replica_id": "mock-replica-6b6fdf56d-d9vkc",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1123.141151802,
+        "replica_id": "mock-replica-6b6fdf56d-7srsx",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1123.802668802,
+        "replica_id": "mock-replica-6b6fdf56d-d9vkc",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1123.890661511,
+        "replica_id": "mock-replica-6b6fdf56d-7srsx",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1137.318229892,
+        "replica_id": "mock-replica-6b6fdf56d-l74gb",
+        "kind": "added",
+        "detail": "http://10.244.0.27:8000"
+      },
+      {
+        "at": 1142.029568936,
+        "replica_id": "mock-replica-6b6fdf56d-f6ftn",
+        "kind": "added",
+        "detail": "http://10.244.0.28:8000"
+      },
+      {
+        "at": 1142.029583811,
+        "replica_id": "mock-replica-6b6fdf56d-rtgps",
+        "kind": "added",
+        "detail": "http://10.244.0.29:8000"
+      },
+      {
+        "at": 1159.096830402,
+        "replica_id": "mock-replica-6b6fdf56d-55nhh",
+        "kind": "quarantined",
+        "detail": "in-flight failure: RemoteProtocolError: peer closed connection without sending complete message body (incomplete chunked read)"
+      },
+      {
+        "at": 1160.650247361,
+        "replica_id": "mock-replica-6b6fdf56d-55nhh",
+        "kind": "recovered",
+        "detail": "ramping in from cold"
+      },
+      {
+        "at": 1201.861776088,
+        "replica_id": "mock-replica-6b6fdf56d-rtgps",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1202.598476338,
+        "replica_id": "mock-replica-6b6fdf56d-rtgps",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1212.010162301,
+        "replica_id": "mock-replica-6b6fdf56d-l74gb",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1212.010166093,
+        "replica_id": "mock-replica-6b6fdf56d-f6ftn",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1212.740472552,
+        "replica_id": "mock-replica-6b6fdf56d-l74gb",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1212.889375468,
+        "replica_id": "mock-replica-6b6fdf56d-f6ftn",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1246.5492694,
+        "replica_id": "mock-replica-6b6fdf56d-9x9hm",
+        "kind": "added",
+        "detail": "http://10.244.0.30:8000"
+      },
+      {
+        "at": 1251.230320486,
+        "replica_id": "mock-replica-6b6fdf56d-n6rlt",
+        "kind": "added",
+        "detail": "http://10.244.0.32:8000"
+      },
+      {
+        "at": 1251.230334403,
+        "replica_id": "mock-replica-6b6fdf56d-qdp76",
+        "kind": "added",
+        "detail": "http://10.244.0.31:8000"
+      },
+      {
+        "at": 1300.0221318,
+        "replica_id": "mock-replica-6b6fdf56d-qdp76",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1300.022140592,
+        "replica_id": "mock-replica-6b6fdf56d-n6rlt",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1300.760040134,
+        "replica_id": "mock-replica-6b6fdf56d-qdp76",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1301.003057175,
+        "replica_id": "mock-replica-6b6fdf56d-n6rlt",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1310.50610618,
+        "replica_id": "mock-replica-6b6fdf56d-9x9hm",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1311.233937597,
+        "replica_id": "mock-replica-6b6fdf56d-9x9hm",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1324.733510144,
+        "replica_id": "mock-replica-6b6fdf56d-2s28z",
+        "kind": "added",
+        "detail": "http://10.244.0.35:8000"
+      },
+      {
+        "at": 1324.733517686,
+        "replica_id": "mock-replica-6b6fdf56d-j2ncp",
+        "kind": "added",
+        "detail": "http://10.244.0.34:8000"
+      },
+      {
+        "at": 1324.733519727,
+        "replica_id": "mock-replica-6b6fdf56d-wdq65",
+        "kind": "added",
+        "detail": "http://10.244.0.33:8000"
+      },
+      {
+        "at": 1346.106584863,
+        "replica_id": "mock-replica-6b6fdf56d-wdq65",
+        "kind": "quarantined",
+        "detail": "orchestrator reports it gone"
+      },
+      {
+        "at": 1346.421250738,
+        "replica_id": "mock-replica-6b6fdf56d-wdq65",
+        "kind": "recovered",
+        "detail": "ramping in from cold"
+      },
+      {
+        "at": 1346.650448946,
+        "replica_id": "mock-replica-6b6fdf56d-wdq65",
+        "kind": "quarantined",
+        "detail": "orchestrator reports it gone"
+      },
+      {
+        "at": 1346.936424821,
+        "replica_id": "mock-replica-6b6fdf56d-wdq65",
+        "kind": "recovered",
+        "detail": "ramping in from cold"
+      },
+      {
+        "at": 1347.183954863,
+        "replica_id": "mock-replica-6b6fdf56d-wdq65",
+        "kind": "quarantined",
+        "detail": "orchestrator reports it gone"
+      },
+      {
+        "at": 1347.723793447,
+        "replica_id": "mock-replica-6b6fdf56d-7hvq2",
+        "kind": "added",
+        "detail": "http://10.244.0.36:8000"
+      },
+      {
+        "at": 1348.263810947,
+        "replica_id": "mock-replica-6b6fdf56d-wdq65",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1389.312999507,
+        "replica_id": "mock-replica-6b6fdf56d-j2ncp",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1390.075719549,
+        "replica_id": "mock-replica-6b6fdf56d-j2ncp",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1399.580201679,
+        "replica_id": "mock-replica-6b6fdf56d-7hvq2",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1399.580209304,
+        "replica_id": "mock-replica-6b6fdf56d-55nhh",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1400.255485304,
+        "replica_id": "mock-replica-6b6fdf56d-7hvq2",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1400.394423762,
+        "replica_id": "mock-replica-6b6fdf56d-55nhh",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1412.972992101,
+        "replica_id": "mock-replica-6b6fdf56d-ksrff",
+        "kind": "added",
+        "detail": "http://10.244.0.37:8000"
+      },
+      {
+        "at": 1412.972999935,
+        "replica_id": "mock-replica-6b6fdf56d-xkw6h",
+        "kind": "added",
+        "detail": "http://10.244.0.38:8000"
+      },
+      {
+        "at": 1414.045439893,
+        "replica_id": "mock-replica-6b6fdf56d-ckz8j",
+        "kind": "added",
+        "detail": "http://10.244.0.39:8000"
+      },
+      {
+        "at": 1435.026346903,
+        "replica_id": "mock-replica-6b6fdf56d-2s28z",
+        "kind": "quarantined",
+        "detail": "in-flight failure: RemoteProtocolError: peer closed connection without sending complete message body (incomplete chunked read)"
+      },
+      {
+        "at": 1436.343968196,
+        "replica_id": "mock-replica-6b6fdf56d-2s28z",
+        "kind": "recovered",
+        "detail": "ramping in from cold"
+      },
+      {
+        "at": 1478.000362006,
+        "replica_id": "mock-replica-6b6fdf56d-xkw6h",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1478.000372548,
+        "replica_id": "mock-replica-6b6fdf56d-ksrff",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1478.61443909,
+        "replica_id": "mock-replica-6b6fdf56d-xkw6h",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1478.690762631,
+        "replica_id": "mock-replica-6b6fdf56d-ksrff",
+        "kind": "removed",
+        "detail": ""
+      },
+      {
+        "at": 1488.507428886,
+        "replica_id": "mock-replica-6b6fdf56d-ckz8j",
+        "kind": "drained",
+        "detail": "scale down"
+      },
+      {
+        "at": 1489.124776345,
+        "replica_id": "mock-replica-6b6fdf56d-ckz8j",
+        "kind": "removed",
+        "detail": ""
+      }
+    ]
+  },
+  "orchestrator_poll_errors_note": "see router event_log controller_error entries",
+  "event_log": [
+    {
+      "at": 960.960322562,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-ss9c2",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 969.124042274,
+      "kind": "start",
+      "replica_id": "pending-0",
+      "detail": "up: 6.00 vs 2.0"
+    },
+    {
+      "at": 969.179911316,
+      "kind": "start",
+      "replica_id": "pending-1",
+      "detail": "up: 6.00 vs 2.0"
+    },
+    {
+      "at": 971.317611733,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-wbrbq",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 971.849578275,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-flqkv",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 974.595943652,
+      "kind": "start",
+      "replica_id": "pending-2",
+      "detail": "up: 12.33 vs 2.0"
+    },
+    {
+      "at": 976.723445903,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-55nhh",
+      "detail": "cold start 1.0s"
+    },
+    {
+      "at": 1025.09373559,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-wbrbq",
+      "detail": "down: window max 3 < 4"
+    },
+    {
+      "at": 1025.709413382,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-wbrbq",
+      "detail": "after 0.5s drain, cut 0"
+    },
+    {
+      "at": 1035.570164345,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-ss9c2",
+      "detail": "down: window max 1 < 3"
+    },
+    {
+      "at": 1035.570168637,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-flqkv",
+      "detail": "down: window max 1 < 3"
+    },
+    {
+      "at": 1036.290742221,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-ss9c2",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1036.455381596,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-flqkv",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1046.927252851,
+      "kind": "start",
+      "replica_id": "pending-3",
+      "detail": "up: 5.00 vs 2.0"
+    },
+    {
+      "at": 1046.975477517,
+      "kind": "start",
+      "replica_id": "pending-4",
+      "detail": "up: 5.00 vs 2.0"
+    },
+    {
+      "at": 1048.699135893,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-7srsx",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1048.699144268,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1052.14758527,
+      "kind": "start",
+      "replica_id": "pending-5",
+      "detail": "up: 12.00 vs 2.0"
+    },
+    {
+      "at": 1053.828696062,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-dvcdb",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1071.073096112,
+      "kind": "lost",
+      "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+      "detail": ""
+    },
+    {
+      "at": 1071.648266362,
+      "kind": "lost",
+      "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+      "detail": ""
+    },
+    {
+      "at": 1072.186402571,
+      "kind": "lost",
+      "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+      "detail": ""
+    },
+    {
+      "at": 1072.736321571,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-d9vkc",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1072.736355196,
+      "kind": "lost",
+      "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+      "detail": ""
+    },
+    {
+      "at": 1073.29227903,
+      "kind": "lost",
+      "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+      "detail": ""
+    },
+    {
+      "at": 1073.86677178,
+      "kind": "lost",
+      "replica_id": "mock-replica-6b6fdf56d-xhwvm",
+      "detail": ""
+    },
+    {
+      "at": 1113.024076505,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-dvcdb",
+      "detail": "down: window max 3 < 4"
+    },
+    {
+      "at": 1113.651181381,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-dvcdb",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1123.141149385,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-d9vkc",
+      "detail": "down: window max 1 < 3"
+    },
+    {
+      "at": 1123.141152593,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-7srsx",
+      "detail": "down: window max 1 < 3"
+    },
+    {
+      "at": 1123.802676594,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-d9vkc",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1123.890671636,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-7srsx",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1135.086278808,
+      "kind": "start",
+      "replica_id": "pending-6",
+      "detail": "up: 4.00 vs 2.0"
+    },
+    {
+      "at": 1137.318239475,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-l74gb",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1140.205367852,
+      "kind": "start",
+      "replica_id": "pending-7",
+      "detail": "up: 20.00 vs 2.0"
+    },
+    {
+      "at": 1140.319804518,
+      "kind": "start",
+      "replica_id": "pending-8",
+      "detail": "up: 20.00 vs 2.0"
+    },
+    {
+      "at": 1142.029579894,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-f6ftn",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1142.029586144,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-rtgps",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1201.861782755,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-rtgps",
+      "detail": "down: window max 3 < 4"
+    },
+    {
+      "at": 1202.598491338,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-rtgps",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1212.010164676,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-l74gb",
+      "detail": "down: window max 1 < 3"
+    },
+    {
+      "at": 1212.010166801,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-f6ftn",
+      "detail": "down: window max 1 < 3"
+    },
+    {
+      "at": 1212.740487052,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-l74gb",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1212.889388677,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-f6ftn",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1243.851047024,
+      "kind": "start",
+      "replica_id": "pending-9",
+      "detail": "up: 4.00 vs 2.0"
+    },
+    {
+      "at": 1246.549275359,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-9x9hm",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1249.402794902,
+      "kind": "start",
+      "replica_id": "pending-10",
+      "detail": "up: 24.00 vs 2.0"
+    },
+    {
+      "at": 1249.516836069,
+      "kind": "start",
+      "replica_id": "pending-11",
+      "detail": "up: 24.00 vs 2.0"
+    },
+    {
+      "at": 1251.230330444,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-n6rlt",
+      "detail": "cold start 1.0s"
+    },
+    {
+      "at": 1251.230336278,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-qdp76",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1300.022137717,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-qdp76",
+      "detail": "down: window max 2 < 4"
+    },
+    {
+      "at": 1300.022141633,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-n6rlt",
+      "detail": "down: window max 2 < 4"
+    },
+    {
+      "at": 1300.760054134,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-qdp76",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1301.003070759,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-n6rlt",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1310.506111472,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-9x9hm",
+      "detail": "down: window max 1 < 2"
+    },
+    {
+      "at": 1311.233950264,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-9x9hm",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1322.427207101,
+      "kind": "start",
+      "replica_id": "pending-12",
+      "detail": "up: 8.00 vs 2.0"
+    },
+    {
+      "at": 1322.497484018,
+      "kind": "start",
+      "replica_id": "pending-13",
+      "detail": "up: 8.00 vs 2.0"
+    },
+    {
+      "at": 1322.56622681,
+      "kind": "start",
+      "replica_id": "pending-14",
+      "detail": "up: 8.00 vs 2.0"
+    },
+    {
+      "at": 1324.733515811,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-2s28z",
+      "detail": "cold start 1.0s"
+    },
+    {
+      "at": 1324.733518686,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-j2ncp",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1324.733520561,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-wdq65",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1346.106599196,
+      "kind": "lost",
+      "replica_id": "mock-replica-6b6fdf56d-wdq65",
+      "detail": ""
+    },
+    {
+      "at": 1346.650458071,
+      "kind": "lost",
+      "replica_id": "mock-replica-6b6fdf56d-wdq65",
+      "detail": ""
+    },
+    {
+      "at": 1347.183964488,
+      "kind": "lost",
+      "replica_id": "mock-replica-6b6fdf56d-wdq65",
+      "detail": ""
+    },
+    {
+      "at": 1347.723798155,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-7hvq2",
+      "detail": "cold start 1.0s"
+    },
+    {
+      "at": 1347.723807238,
+      "kind": "lost",
+      "replica_id": "mock-replica-6b6fdf56d-wdq65",
+      "detail": ""
+    },
+    {
+      "at": 1348.263813614,
+      "kind": "lost",
+      "replica_id": "mock-replica-6b6fdf56d-wdq65",
+      "detail": ""
+    },
+    {
+      "at": 1389.31302684,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-j2ncp",
+      "detail": "down: window max 3 < 4"
+    },
+    {
+      "at": 1390.075747091,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-j2ncp",
+      "detail": "after 0.6s drain, cut 0"
+    },
+    {
+      "at": 1399.580204012,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-7hvq2",
+      "detail": "down: window max 1 < 3"
+    },
+    {
+      "at": 1399.580210429,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-55nhh",
+      "detail": "down: window max 1 < 3"
+    },
+    {
+      "at": 1400.255493804,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-7hvq2",
+      "detail": "after 0.5s drain, cut 0"
+    },
+    {
+      "at": 1400.394435137,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-55nhh",
+      "detail": "after 0.5s drain, cut 0"
+    },
+    {
+      "at": 1411.262632309,
+      "kind": "start",
+      "replica_id": "pending-15",
+      "detail": "up: 7.00 vs 2.0"
+    },
+    {
+      "at": 1411.316555101,
+      "kind": "start",
+      "replica_id": "pending-16",
+      "detail": "up: 7.00 vs 2.0"
+    },
+    {
+      "at": 1411.366821142,
+      "kind": "start",
+      "replica_id": "pending-17",
+      "detail": "up: 7.00 vs 2.0"
+    },
+    {
+      "at": 1412.972997726,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-ksrff",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1412.973010226,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-xkw6h",
+      "detail": "cold start 2.0s"
+    },
+    {
+      "at": 1414.045445727,
+      "kind": "ready",
+      "replica_id": "mock-replica-6b6fdf56d-ckz8j",
+      "detail": "cold start 3.0s"
+    },
+    {
+      "at": 1478.000370006,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-xkw6h",
+      "detail": "down: window max 2 < 4"
+    },
+    {
+      "at": 1478.000373298,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-ksrff",
+      "detail": "down: window max 2 < 4"
+    },
+    {
+      "at": 1478.614451298,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-xkw6h",
+      "detail": "after 0.5s drain, cut 0"
+    },
+    {
+      "at": 1478.690770298,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-ksrff",
+      "detail": "after 0.5s drain, cut 0"
+    },
+    {
+      "at": 1488.507434636,
+      "kind": "drain",
+      "replica_id": "mock-replica-6b6fdf56d-ckz8j",
+      "detail": "down: window max 1 < 2"
+    },
+    {
+      "at": 1489.12478547,
+      "kind": "stopped",
+      "replica_id": "mock-replica-6b6fdf56d-ckz8j",
+      "detail": "after 0.5s drain, cut 0"
+    }
+  ]
+}

@@ -126,6 +126,35 @@ Scaling here adds processes, not GPUs. The rate target (5 rps per replica) was
 set from the eager 1B capacity, not tuned per arm. A queue arm with
 rejection-aware scaling is the obvious next arm.
 
+## Kubernetes orchestrator on a local kind cluster (`kind_checks.json`)
+
+**What this is.** A mechanics check, not performance data. kind runs a
+Kubernetes cluster inside Docker on a laptop. The fleet router runs in a pod,
+and `serving/fleet/k8s_orch.py` (KubernetesOrchestrator) scales a Deployment of
+CPU mock replicas by writing its `.spec.replicas`. It is the same autoscaler
+and controller code as the PACE process fleet: the sha256 of
+`autoscaler.py`, `controller.py` and `k8s_orch.py` inside the router pod match
+the commit. Cluster v1.34; queue signal, target 2, 1–4 replicas; the mock
+saturates at about 8 streams per replica. Reproduce with `scripts/kind_up.sh`
+and `scripts/kind_checks.py`.
+
+| Check | Result |
+|---|---|
+| Scale-up under a 12 req/s burst | 1 → 4 replicas; first decision 2.3 s after the burst began; every new pod admitted by the router after its readiness check |
+| Scale-down | back to 1; each victim drained by the controller first, then given pod-deletion-cost −1000 so Kubernetes deleted exactly those pods; 480/480 requests complete, 0 streams cut |
+| Pod deleted under load (51 streams open) | router quarantined it when the orchestrator reported it gone, and admitted the replacement pod; 600/600 requests complete |
+| Replica process SIGKILLed under load | detected through the in-flight failure; 593/600 complete; **7 streams cut** mid-generation |
+| Same code as the repo | pass |
+
+**Findings.** Planned scale-down is lossless: drain first, then delete exactly
+the drained pod. An unplanned crash cuts the streams that were on the dead
+process (7 here, each after 4–61 tokens). The router cannot resume a stream
+whose tokens were already sent, because the client has seen them. Resuming
+would need the replica's KV or a token-exact replay on another replica, which
+this project does not do. KEDA was not run: the router already owns
+`.spec.replicas`, and a ScaledObject on the same Deployment would be a second
+controller writing the same field.
+
 ## Pending
 
 - The routing sweep with one GPU per replica (4×L40S).

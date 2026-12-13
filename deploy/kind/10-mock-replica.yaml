@@ -1,0 +1,77 @@
+# CPU mock replicas: the real replica's HTTP API, no model (serving/fleet/mock_replica.py).
+# The fleet router owns .spec.replicas: it scales this Deployment through
+# KubernetesOrchestrator, so nothing else (HPA, KEDA) may also target it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-replica
+  namespace: llm-fleet
+  labels: {app: mock-replica}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: mock-replica}
+  template:
+    metadata:
+      labels: {app: mock-replica}
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: replica
+          image: llm-fleet:dev
+          imagePullPolicy: Never          # loaded into kind with `kind load docker-image`
+          command: ["python", "-m", "serving.fleet.mock_replica",
+                    "--host", "0.0.0.0", "--port", "8000"]
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - name: FLEET_REPLICA_ID
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            # Deliberately slow mock, as in scripts/fleet_smoke.py: one replica
+            # saturates at about 8 concurrent streams.
+            - {name: MOCK_BASE_MS, value: "20"}
+            - {name: MOCK_PER_SEQ_MS, value: "2"}
+            - {name: MOCK_MAX_BATCH, value: "8"}
+            - {name: MOCK_PREFILL_MS_PER_TOKEN, value: "0.05"}
+            - {name: MOCK_KV_TOKENS, value: "20000"}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 2
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              # Refuse new work, then give in-flight streams a few seconds before
+              # SIGTERM. The router has normally drained this pod already; this
+              # covers deletions the router did not ask for (node drain, rollout).
+              exec:
+                command:
+                  - python
+                  - -c
+                  - |
+                    import time, urllib.request
+                    try:
+                        urllib.request.urlopen(urllib.request.Request(
+                            "http://127.0.0.1:8000/admin/drain", method="POST"), timeout=2)
+                    except Exception:
+                        pass
+                    time.sleep(5)
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+---
+# Not used for routing (the router talks to pod IPs it discovers itself); it
+# gives humans a stable name, e.g. `kubectl port-forward svc/mock-replica 8000`.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-replica
+  namespace: llm-fleet
+spec:
+  clusterIP: None
+  selector: {app: mock-replica}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

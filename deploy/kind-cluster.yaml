@@ -1,0 +1,13 @@
+# kind cluster for the CPU fleet demo. Not under deploy/kind/ because that
+# directory is `kubectl apply`-ed and this is kind's config, not a k8s object.
+# The port mapping exposes the router's NodePort (30900) on the host at 30900.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: llm-fleet
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30900
+        hostPort: 30900
+        listenAddress: "127.0.0.1"
+        protocol: TCP

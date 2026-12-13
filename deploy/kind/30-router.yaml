@@ -1,0 +1,65 @@
+# The fleet router: serving/fleet/app.py with FLEET_ORCHESTRATOR=kubernetes.
+# The same Autoscaler and FleetController as on a GPU node; only the
+# orchestrator differs. One router only (Recreate): two would both scale.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fleet-router
+  namespace: llm-fleet
+  labels: {app: fleet-router}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: fleet-router}
+  template:
+    metadata:
+      labels: {app: fleet-router}
+    spec:
+      serviceAccountName: fleet-router
+      containers:
+        - name: router
+          image: llm-fleet:dev
+          imagePullPolicy: Never
+          command: ["python", "-m", "uvicorn", "serving.fleet.app:build_fleet_router",
+                    "--factory", "--host", "0.0.0.0", "--port", "9000",
+                    "--log-level", "warning"]
+          ports:
+            - {name: http, containerPort: 9000}
+          env:
+            - {name: ROUTER_POLICY, value: load_scored}
+            - {name: FLEET_ORCHESTRATOR, value: kubernetes}
+            - {name: FLEET_K8S_NAMESPACE, value: llm-fleet}
+            - {name: FLEET_K8S_DEPLOYMENT, value: mock-replica}
+            - {name: FLEET_K8S_SELECTOR, value: app=mock-replica}
+            - {name: FLEET_K8S_PORT, value: "8000"}
+            # The Deployment already has its replicas; the router adopts them
+            # rather than starting FLEET_MIN more at boot.
+            - {name: FLEET_INITIAL, value: "0"}
+            - {name: FLEET_SIGNAL, value: queue}
+            - {name: FLEET_TARGET, value: "2"}
+            - {name: FLEET_MIN, value: "1"}
+            - {name: FLEET_MAX, value: "4"}
+            - {name: FLEET_UP_COOLDOWN_S, value: "5"}
+            - {name: FLEET_DOWN_COOLDOWN_S, value: "10"}
+            - {name: FLEET_DOWN_WINDOW_S, value: "15"}
+            - {name: FLEET_TICK_S, value: "0.5"}
+          # /fleet, not /health: /health is 503 while no replica is eligible,
+          # and an unready router would take the only way in out of the Service.
+          readinessProbe:
+            httpGet: {path: /fleet, port: http}
+            periodSeconds: 2
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fleet-router
+  namespace: llm-fleet
+spec:
+  type: NodePort
+  selector: {app: fleet-router}
+  ports:
+    - {name: http, port: 9000, targetPort: http, nodePort: 30900}

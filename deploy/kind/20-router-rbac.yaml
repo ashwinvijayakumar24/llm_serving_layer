@@ -1,0 +1,37 @@
+# What KubernetesOrchestrator's kubectl calls need, in this namespace only:
+#   get pods -o json            pods: get, list (watch for humans' convenience)
+#   annotate pod (deletion cost) pods: patch
+#   get deployment / scale       deployments: get; deployments/scale: get, update, patch
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fleet-router
+  namespace: llm-fleet
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fleet-router
+  namespace: llm-fleet
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, patch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, patch]
+  - apiGroups: [apps]
+    resources: [deployments/scale]
+    verbs: [get, update, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fleet-router
+  namespace: llm-fleet
+subjects:
+  - {kind: ServiceAccount, name: fleet-router, namespace: llm-fleet}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: fleet-router
