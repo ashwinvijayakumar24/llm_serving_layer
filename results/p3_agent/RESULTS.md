@@ -148,6 +148,36 @@ had a p99 above 1.4 s (offload seeds 1 and 3 of jobs 17101916/17101918,
 adaptive seed 3 of 17101918); the other 10 sit between 471 and 856 ms.
 Median resume TTFT is 182–228 ms in all 13.
 
+### Pinned host slab (jobs 17103674–17103677, `slab_test/`)
+
+`offloadslab` is OFFLOAD with `SERVING_SWAP_SLAB_GB=32`. The server allocates a
+32 GiB pinned slab (16,384 blocks) once at startup, and each offload claims
+rows of it instead of page-locking a fresh tensor. It ran FIRST in each job,
+the position a warm-up cost would hurt. The server logs confirm the slab was
+active in all three runs, and no offload was refused for lack of space.
+
+| Seed | Slab p50 / p99 | No slab p50 / p99 | Slab sessions in SLO | No slab sessions in SLO |
+|---|---|---|---|---|
+| 1 | 186 / 494 ms | 206 / 610 ms | 65 / 65 | 54 / 54 |
+| 2 | 216 / 626 ms | 208 / 855 ms | 51 / 54 | 52 / 53 |
+| 3 | 196 / 563 ms | 208 / 552 ms | 54 / 54 | 56 / 57 |
+| mean | 199 / 561 ms | 207 / 672 ms | | |
+
+**Result: no measurable effect.** The slab's mean p99 is 111 ms lower, but
+one seed ties, and the gap is well inside the 471–856 ms spread that plain
+OFFLOAD shows across runs. None of these six runs had a large (>1.4 s)
+burst, with or without the slab. So the test cannot show whether the slab
+prevents the bursts. It can only show that, when no burst happens, the slab
+does not change latency. The slab stays in the code as an option, because it
+takes pinned-memory allocation off the serving path and costs nothing when
+off. It is not claimed as a fix.
+
+**What would settle it.** A burst happens in about 1 run in 4. To see it, a
+run needs a per-step timing trace: which step stalled, and whether that
+step contained a SwapOut or SwapIn. The executor already records per-op
+swap times in `StepResult`; logging the slowest steps with their op mix
+would name the cause directly instead of testing guesses one at a time.
+
 **What does hold.** At this point OFFLOAD (and ADAPTIVE, which reduces to
 it) recomputes 45× fewer tokens than DROP, and its median resume TTFT is about
 half of DROP's. That claim rests on medians and token counts, not the tail.
