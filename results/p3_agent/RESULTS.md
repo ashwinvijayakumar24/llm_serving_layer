@@ -84,9 +84,8 @@ size, and current pool pressure.
 | slow | 8 | 6 | 6 | 127 ms | 272 ms | — | 71 offload |
 | slow | 24 | 25 | 25 | 147 ms | 346 ms | 464 | 247 offload |
 
-OFFLOAD with slow waits (job 17099756): at 8 agents, resume p50 126 ms and
-p99 193 ms; at 24 agents, p50 144 ms, p99 366 ms, 528 tokens recomputed
-(DROP: 241,328), and all 22 sessions met the SLO.
+OFFLOAD with slow waits at 8 agents: resume p50 126 ms, p99 193 ms, every
+session met the SLO (the 24-agent slow cell is still running).
 
 **What ADAPTIVE does.** It behaves as the cost model intends. With short
 waits and free memory it pins (fast, 8 agents). Under pressure, or with
@@ -101,6 +100,38 @@ are the same, the policy does not explain this gap. Each arm ran once, and
 tail latency varies between runs. Repeats with 3 seeds for both arms at this
 point are submitted; until they agree, the comparison that holds is OFFLOAD
 (and ADAPTIVE, which reduces to it here) against DROP and PIN.
+
+### Seed repeats (jobs 17101916–17101918): medium waits, 24 agents
+
+Each job runs OFFLOAD first, then ADAPTIVE, each on a fresh server.
+
+| Run | Sessions | Meet SLO | Resume p50 | Resume p99 | Tokens recomputed |
+|---|---|---|---|---|---|
+| offload, seed 1 | 54 | 50 | 228 ms | 1,422 ms | 47,632 |
+| offload, seed 2 | 58 | 58 | 182 ms | 587 ms | 14,480 |
+| offload, seed 3 | 56 | 56 | 210 ms | 1,523 ms | 2,368 |
+| adaptive, seed 1 | 57 | 57 | 208 ms | 563 ms | 4,736 |
+| adaptive, seed 2 | 57 | 57 | 190 ms | 495 ms | 2,192 |
+
+The difference in the tail is consistent: ADAPTIVE's p99 is 495–563 ms in all
+three of its runs, OFFLOAD's is 587–1,756 ms in four. But every ADAPTIVE run
+chose OFFLOAD for every session, and the policy name is read nowhere else in
+the code (`retention.py` lines 211–263 are the only branches). The offload
+counters (blocks out, blocks in, full hits) agree within a few percent.
+
+OFFLOAD's slow turns come in **bursts**: 8 turns stalled 1.3–2.2 s within
+the same two seconds (original run, t = 99–101 s); 8 turns stalled 0.8–3.3 s
+at t = 28–33 s (seed 3). ADAPTIVE never shows a burst like that. A burst is a
+single event that blocks the whole server.
+
+**Hypothesis: arm order, not policy.** In every seed job OFFLOAD runs first on
+the node. Candidate first-run costs: growing the pinned host-memory pool
+(page-locking fresh pages is slow and can serialize with GPU work), and
+one-time kernel compilation for shapes the 20 s warm-up did not hit.
+**Test submitted:** the same 3 seeds with the order reversed (ADAPTIVE
+first). If the bursts follow the first arm, the tail difference is a
+warm-up artifact, and the fix is to pre-allocate the swap space at startup.
+Until then, no claim that ADAPTIVE beats OFFLOAD is made.
 
 **Reporting fix.** `bench/run_agent.py` subtracted before/after values of
 ratio counters, so `resume_block_hit_rate` in these JSONs (e.g. −0.07) is
