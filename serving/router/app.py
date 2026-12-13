@@ -118,6 +118,11 @@ class RouterChatRequest(BaseModel):
     top_p: float = 1.0
     top_k: int = 0
     seed: int | None = None
+    # Phase 3 agent sessions, forwarded verbatim (see serving/server/app.py).
+    session_id: str | None = None
+    session_returns: bool = False
+    expected_wait_s: float | None = None
+    tool: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -397,9 +402,15 @@ def create_router_app(
     # -- selection ----------------------------------------------------------
 
     def _route_request(body: RouterChatRequest, request_id: str) -> RouteRequest:
+        # A session id is a better affinity key than any prefix guess: every
+        # turn of a session extends the same private history, so it should land
+        # where that history's KV is. Policies treat it as an opaque key, so
+        # `bounded_load_hash` becomes sticky sessions with a load bound.
+        key = (f"session:{body.session_id}" if body.session_id
+               else cfg.keyer.key_from_messages(body.messages))
         return RouteRequest(
             request_id=request_id,
-            prefix_key=cfg.keyer.key_from_messages(body.messages),
+            prefix_key=key,
             prompt_tokens=sum(len(m.content) for m in body.messages) // 4,
         )
 

@@ -270,3 +270,47 @@ def test_load_scored_affinity_beats_small_load_gap():
 def test_new_policies_registered():
     assert isinstance(build_policy("bounded_load_hash", epsilon=0.5), BoundedLoadHash)
     assert isinstance(build_policy("load_scored", w_prefix=1.0), LoadScored)
+
+
+# -- session affinity through the router ---------------------------------------
+
+
+def test_router_routes_a_session_to_one_replica_and_forwards_session_fields():
+    import asyncio
+
+    import httpx
+
+    from serving.router.app import create_router_app
+
+    seen: list[tuple[str, dict]] = []
+
+    class Client:
+        async def probe(self, target, timeout_s):
+            return True
+
+        async def complete_chat(self, target, payload, timeout_s):
+            seen.append((target.replica_id, payload))
+            return {"choices": [{"message": {"content": "x"}}]}
+
+        async def stream_chat(self, target, payload, timeout_s):  # pragma: no cover
+            yield "data: [DONE]\n\n"
+
+    targets = [ReplicaTarget(f"r{i}", f"http://r{i}") for i in range(4)]
+    app = create_router_app(targets, policy=BoundedLoadHash(), client=Client())
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="http://router") as c:
+            for turn in range(6):
+                for sess in ("alpha", "beta", "gamma"):
+                    body = {"messages": [{"role": "user", "content": f"turn {turn} {sess}"}],
+                            "session_id": sess, "session_returns": True, "tool": "grep"}
+                    r = await c.post("/v1/chat/completions", json=body)
+                    assert r.status_code == 200
+
+    asyncio.run(go())
+    by_session: dict[str, set[str]] = {}
+    for rid, payload in seen:
+        assert payload["session_returns"] is True and payload["tool"] == "grep"
+        by_session.setdefault(payload["session_id"], set()).add(rid)
+    assert all(len(v) == 1 for v in by_session.values()), by_session
