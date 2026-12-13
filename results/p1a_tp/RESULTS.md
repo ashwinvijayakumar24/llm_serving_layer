@@ -56,6 +56,17 @@ with the tp=1 eager reference, and decode step latency is measured over 64 steps
    modes). The serving path's TP graphs (`SERVING_CUDA_GRAPHS=1` with
    `SERVING_TP>1`) must not be used until that passes.
 
+   **Update (diagnosis jobs 17099900 and 17101839, `diag/`).** The graphs were
+   never the problem. A lone all-reduce captured in a CUDA graph is correct
+   in all three capture modes (global, thread_local, relaxed): first replay
+   72–89 µs, warm replay about 10 µs, against 24 µs for an eager all-reduce.
+   The hang was at shutdown. When a graph that holds NCCL work is still alive,
+   `destroy_process_group` never returns (job 17099900, exit 124). Releasing
+   the graphs and calling a barrier before destroying the group fixes it:
+   job 17101839 shut down cleanly in 0.4–0.5 s in every mode. The gate script
+   now does this, and it also writes its results before teardown. The tp=2
+   graph gate itself is re-running (job 17101841).
+
 ## TP serving curves on L40S (job 17081960, `serving/NVIDIA_L40S/`)
 
 8B, 4×L40S, `bench.run_p2` open loop, 2,048-token prompts, 128 output tokens,

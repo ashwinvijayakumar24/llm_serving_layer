@@ -1,0 +1,42 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-13-2026 14:55:08
+Job ID:    17101839
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  nccl_graph
+Partition: gpu-h200
+QOS:       embers
+---------------------------------------
+torch 2.12.0+cu130 nccl (2, 29, 7)
+>>> mode global
+rank 0 mode global: OK correct=True first_replay=86us warm_replay=10.1us eager_all_reduce=24.6us
+rank 1 mode global: OK correct=True first_replay=84us warm_replay=10.1us eager_all_reduce=24.8us
+rank 0 mode global: barrier after graph release OKrank 1 mode global: barrier after graph release OK
+rank 0 mode global: destroy_process_group OK (0.4s)
+rank 1 mode global: destroy_process_group OK (0.5s)
+exit 0
+>>> mode thread_local
+rank 0 mode thread_local: OK correct=True first_replay=72us warm_replay=49.7us eager_all_reduce=24.3us
+rank 1 mode thread_local: OK correct=True first_replay=76us warm_replay=9.6us eager_all_reduce=24.4us
+rank 0 mode thread_local: barrier after graph release OKrank 1 mode thread_local: barrier after graph release OK
+rank 0 mode thread_local: destroy_process_group OK (0.4s)
+rank 1 mode thread_local: destroy_process_group OK (0.5s)
+exit 0
+>>> mode relaxed
+rank 1 mode relaxed: OK correct=True first_replay=72us warm_replay=9.6us eager_all_reduce=24.3usrank 0 mode relaxed: OK correct=True first_replay=89us warm_replay=11.2us eager_all_reduce=24.4us
+rank 1 mode relaxed: barrier after graph release OKrank 0 mode relaxed: barrier after graph release OK
+rank 0 mode relaxed: destroy_process_group OK (0.5s)
+rank 1 mode relaxed: destroy_process_group OK (0.5s)
+exit 0
+---------------------------------------
+Begin Slurm Epilog: Dec-13-2026 14:55:42
+Job ID:        17101839
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      nccl_graph
+Resources:     cpu=4,gres/gpu:h200=2,mem=32G,node=1
+Rsrc Used:     cput=00:02:12,vmem=0,walltime=00:00:33,mem=2044504K,energy_used=0
+Partition:     gpu-h200
+QOS:           embers
+Nodes:         atl1-1-03-020-11-0
+---------------------------------------
