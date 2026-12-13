@@ -69,7 +69,8 @@ def arrivals(scale: float, seed: int) -> list[float]:
 async def one(client, url, i, t_sched, t0, args, out):
     rng = random.Random(i)
     body = {"messages": [{"role": "system", "content": SYSTEM[i % 4]},
-                         {"role": "user", "content": f"ticket {i}: " + "word " * rng.randint(50, 300)}],
+                         {"role": "user",
+                          "content": f"ticket {i}: " + "word " * rng.randint(50, 300)}],
             "max_tokens": args.output_tokens, "ignore_eos": True, "stream": True}
     sent = time.monotonic()
     ttft = None
@@ -93,6 +94,10 @@ async def one(client, url, i, t_sched, t0, args, out):
 
 
 async def main_async(args):
+    global PROFILE, SPIKE
+    if args.time_scale != 1.0:
+        PROFILE = [(d * args.time_scale, a, b) for d, a, b in PROFILE]
+        SPIKE = (SPIKE[0] * args.time_scale, SPIKE[1] * args.time_scale)
     base = args.url.rstrip("/")
     times = arrivals(args.scale, args.seed)
     results: list[dict] = []
@@ -146,7 +151,8 @@ async def main_async(args):
         "slo_ttft_ms": args.slo_ttft_ms,
         "slo_attainment": attain(results), "slo_attainment_spike": attain(spike),
         "ttft_p50_ms": ttfts[len(ttfts) // 2] if ttfts else None,
-        "ttft_p99_ms": ttfts[min(len(ttfts) - 1, math.ceil(0.99 * len(ttfts)) - 1)] if ttfts else None,
+        "ttft_p99_ms": (ttfts[min(len(ttfts) - 1, math.ceil(0.99 * len(ttfts)) - 1)]
+                        if ttfts else None),
         "gpu_seconds": gpu_s,
         "output_tokens": out_tokens,
         "gpu_dollars_per_hour": args.gpu_dollars_per_hour,
@@ -178,7 +184,10 @@ def main(argv=None):
     p.add_argument("--output-tokens", type=int, default=128)
     p.add_argument("--slo-ttft-ms", type=float, default=1000)
     p.add_argument("--timeout", type=float, default=300)
-    p.add_argument("--tail", type=float, default=30, help="seconds to keep watching after the last arrival")
+    p.add_argument("--tail", type=float, default=30,
+                   help="seconds to keep watching after the last arrival")
+    p.add_argument("--time-scale", type=float, default=1.0,
+                   help="compress the profile in time (0.1 = 10x shorter); for smoke tests")
     p.add_argument("--gpu-dollars-per-hour", type=float, default=3.5)
     p.add_argument("--seed", type=int, default=20261213)
     p.add_argument("--out", required=True)
