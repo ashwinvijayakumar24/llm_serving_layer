@@ -856,6 +856,18 @@ class Scheduler:
             if need <= self.allocator.num_free:
                 break
 
+            # CACHE YIELDS TO RUNNING WORK (F-004). Blocks the radix cache holds
+            # with no live user are reclaimable without hurting anyone, so they
+            # go before any running request does. Admission already did this
+            # (`_can_admit` -> `reserve`); decode growth did not, so the
+            # scheduler preempted people while idle cache sat in the pool — and
+            # since a victim's shared blocks stay with the cache, a preemption
+            # could free nothing and the loop would preempt again. No watermark:
+            # this sequence is already admitted, and the watermark gates
+            # admission only.
+            if self._reclaim_cache(need):
+                break
+
             if len(self.running) == 1:
                 # Nothing else holds blocks (waiting and swapped sequences hold
                 # none), so the entire pool minus this one sequence is already
@@ -882,6 +894,20 @@ class Scheduler:
             self._preempt(victim)
             n += 1
         return n
+
+    def _reclaim_cache(self, need: int) -> bool:
+        """
+        Evict unused cached blocks until `need` blocks are free. Returns whether
+        that succeeded. Counted, because cache evictions under decode pressure
+        are a cost the preemption analysis has to see next to preemptions.
+        """
+        cache = self.prefix_cache
+        if cache is None or not cache.enabled:
+            return False
+        before = cache.stats.evictions
+        ok = cache.reserve(need, watermark=False)
+        self.preemption.cache_blocks_reclaimed += cache.stats.evictions - before
+        return ok
 
     def _preempt(self, req: Request) -> None:
         """Evict one victim under the configured policy."""
@@ -1051,7 +1077,7 @@ class Scheduler:
             # be running, so this is not unbounded: it is the same headroom
             # `allocate` gives an already-admitted sequence that crosses a block
             # boundary (see `SequenceBlocks.append`).
-            if self.allocator.num_free < need:
+            if self.allocator.num_free < need and not self._reclaim_cache(need):
                 if self.allocator.num_free == self.allocator.num_blocks:
                     # The pool is entirely free and this sequence still does not
                     # fit. No amount of waiting changes that, and silently

@@ -240,6 +240,11 @@ class PreemptionStats:
     # measured, which would corrupt a head-to-head benchmark if uncounted.
     swap_space_exhausted: int = 0
 
+    # Cached blocks evicted to fund a running batch's next step or a swap-in,
+    # instead of preempting someone (F-004). Reported next to preemptions so a
+    # benchmark can see which of the two absorbed the memory pressure.
+    cache_blocks_reclaimed: int = 0
+
     def record(self, policy: PreemptionPolicy) -> None:
         self.total += 1
         self.by_policy[str(policy)] = self.by_policy.get(str(policy), 0) + 1
@@ -288,6 +293,7 @@ class PreemptionStats:
             "starvation_fallbacks": self.starvation_fallbacks,
             "admission_control_alarm": self.admission_control_alarm,
             "swap_space_exhausted": self.swap_space_exhausted,
+            "cache_blocks_reclaimed": self.cache_blocks_reclaimed,
         }
 
 

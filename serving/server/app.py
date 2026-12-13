@@ -832,6 +832,16 @@ def create_app(
                     reason = _finish_reason(finished)
                     if reason == "cancelled":
                         m.requests_cancelled += 1
+                    elif reason == "error":
+                        # A scheduler-side failure retired through the normal
+                        # finish path. Counting it as completed, and sending no
+                        # error text, made it look like an empty success to any
+                        # client that ignores finish_reason (F-007).
+                        m.requests_failed += 1
+                        yield "data: " + json.dumps({"error": {
+                            "type": "scheduler_error",
+                            "message": finished.error or "request failed in the scheduler",
+                        }}) + "\n\n"
                     else:
                         m.requests_completed += 1
                         m.observe("e2e_from_arrival_ms",
@@ -926,6 +936,13 @@ def create_app(
         # reassemble correctly across token boundaries this way, which per-token
         # decoding cannot guarantee. The streaming path pays that cost because it
         # has no choice; this one does not have to.
+        if finished is not None and _finish_reason(finished) == "error":
+            m.requests_failed += 1
+            return JSONResponse(
+                status_code=500,
+                content={"error": {"type": "scheduler_error",
+                                   "message": finished.error or "request failed in the scheduler"}},
+            )
         text = tokenizer.decode(token_ids)
         m.output_tokens_total += len(token_ids)
         m.requests_completed += 1
@@ -981,8 +998,25 @@ def create_app(
                 "streaming": True,
                 "sampling": "greedy only (Scheduler.step uses torch.argmax); "
                             "temperature/top_p/top_k/seed are accepted and ignored",
-                "prefix_cache": False,
-                "preemption": False,
+                # Read from the running objects, never hardcoded (F-001): a
+                # router or harness that discovers configuration here must see
+                # what is actually serving.
+                "prefix_cache": bool(
+                    getattr(scheduler, "prefix_cache", None) is not None
+                    and getattr(scheduler.prefix_cache, "enabled", True)
+                ),
+                "prefix_cache_max_blocks": getattr(
+                    getattr(scheduler, "prefix_cache", None), "max_cached_blocks", None
+                ),
+                "preemption": (
+                    str(scheduler.config.preemption_policy)
+                    if getattr(getattr(scheduler, "config", None), "enable_preemption", False)
+                    else False
+                ),
+                "attention_backend": type(getattr(scheduler, "backend", None)).__name__,
+                "attention_backend_fallback": getattr(
+                    getattr(scheduler, "backend", None), "fallback_reason", None
+                ),
             },
         }
         return JSONResponse(status_code=200 if ok else 503, content=payload)
@@ -1206,6 +1240,7 @@ def build_default_app(
     n_blocks = int(_kv_blocks_env) if _kv_blocks_env else plan.num_blocks
 
     backend = None
+    fallback_reason: str | None = None
     if prefer_flashinfer:
         try:
             from serving.backends.flashinfer_backend import FlashInferBackend
@@ -1214,13 +1249,24 @@ def build_default_app(
                 num_layers=n_layers, num_blocks=n_blocks, block_size=block_size,
                 n_kv_heads=n_kv_heads, n_heads=n_heads, head_dim=head_dim, device=device,
             )
-        except Exception:  # noqa: BLE001 — the fallback IS the design (R18)
+        except Exception as exc:  # noqa: BLE001 — the fallback IS the design (R18)
+            # ...but never a SILENT one (F-002). A broken FlashInfer install
+            # used to produce plausible, much slower numbers from the reference
+            # backend in an artifact that looked valid.
+            fallback_reason = f"{type(exc).__name__}: {exc}"
+            print(f"WARNING: FlashInfer unavailable, falling back to PagedTorchBackend "
+                  f"({fallback_reason})", flush=True)
+            if os.environ.get("SERVING_REQUIRE_FLASHINFER") == "1":
+                raise RuntimeError(
+                    "SERVING_REQUIRE_FLASHINFER=1 and FlashInfer failed to load"
+                ) from exc
             backend = None
     if backend is None:
         backend = PagedTorchBackend(
             num_layers=n_layers, num_blocks=n_blocks, block_size=block_size,
             n_kv_heads=n_kv_heads, n_heads=n_heads, head_dim=head_dim, device=device,
         )
+        backend.fallback_reason = fallback_reason
 
     if watermark_blocks is None:
         # Enough headroom for every sequence in a full batch to take one more
@@ -1247,8 +1293,17 @@ def build_default_app(
     # to duplicate a block's KV, because the cache owns indices and the backend
     # owns tensors. Without it, COW would silently share a block it had promised
     # to copy.
+    # Residency budget (F-006). Default None = evict on demand, which is
+    # correct now that both admission AND decode growth reclaim cache before
+    # anything else (F-004) — the same policy vLLM uses. A bound is still
+    # available for experiments that want cache occupancy capped.
+    _cache_max_env = os.environ.get("SERVING_PREFIX_CACHE_MAX_BLOCKS")
     prefix_cache = (
-        RadixCache(allocator, block_copy=getattr(backend, "copy_block", None))
+        RadixCache(
+            allocator,
+            block_copy=getattr(backend, "copy_block", None),
+            max_cached_blocks=int(_cache_max_env) if _cache_max_env else None,
+        )
         if _prefix_cache_on else None
     )
     sched_cfg = SchedulerConfig(
@@ -1264,6 +1319,8 @@ def build_default_app(
         f"config: kv_blocks={allocator.num_blocks} "
         f"preemption={sched_cfg.preemption_policy} "
         f"prefix_cache={'on' if prefix_cache else 'OFF'} "
+        f"prefix_cache_max_blocks={_cache_max_env or 'none'} "
+        f"attention_backend={type(backend).__name__} "
         f"static_batching={_static}",
         flush=True,
     )

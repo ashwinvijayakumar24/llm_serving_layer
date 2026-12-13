@@ -113,6 +113,8 @@ cost rather than assume it away, and `tests/test_radix.py` bounds it.
 
 from __future__ import annotations
 
+import heapq
+import itertools
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -301,6 +303,17 @@ class RadixCache:
         self._by_block: dict[int, RadixNode] = {}    # physical block -> node, 1:1
         self._clock = 0
 
+        # LAZY LRU HEAP over leaf candidates: (last_access, tiebreak, node).
+        # An entry is valid only while its node is resident, is a leaf, and its
+        # last_access still equals the stamped value; anything else is a stale
+        # entry and is skipped on pop. Replaces an O(resident nodes) scan per
+        # evicted block, which at a 277k-block pool made eviction-heavy steps
+        # take seconds (F-006). Eligibility (`_users() == 0`) is NOT tracked
+        # here — the allocator owns refcounts — so in-use leaves are skipped at
+        # pop time and pushed back.
+        self._lru: list[tuple[int, int, RadixNode]] = []
+        self._lru_seq = itertools.count()
+
         self.stats = CacheStats()
 
     # -- clock --------------------------------------------------------------
@@ -308,6 +321,25 @@ class RadixCache:
     def _tick(self) -> int:
         self._clock += 1
         return self._clock
+
+    def _push_lru(self, node: RadixNode) -> None:
+        """Record `node` as an eviction candidate at its current access time."""
+        if node is self.root or node.children:
+            return
+        heapq.heappush(self._lru, (node.last_access, next(self._lru_seq), node))
+        # Stale entries accumulate on every hit; rebuild before they dominate.
+        if len(self._lru) > 4 * len(self._nodes) + 1024:
+            self._rebuild_lru()
+
+    def _rebuild_lru(self) -> None:
+        self._lru = [
+            (n.last_access, next(self._lru_seq), n) for n in self._nodes if not n.children
+        ]
+        heapq.heapify(self._lru)
+
+    def _lru_entry_valid(self, entry: tuple[int, int, RadixNode]) -> bool:
+        stamp, _, node = entry
+        return node in self._nodes and not node.children and node.last_access == stamp
 
     # -- introspection ------------------------------------------------------
 
@@ -443,7 +475,9 @@ class RadixCache:
         self.allocator.incref(res.block_ids)
         now = self._tick()
         for bid in res.block_ids:
-            self._by_block[bid].last_access = now
+            node = self._by_block[bid]
+            node.last_access = now
+            self._push_lru(node)
 
         self.stats.hits += 1
         self.stats.blocks_reused += len(res.block_ids)
@@ -487,6 +521,7 @@ class RadixCache:
             child = node.children.get(key)
             if child is not None:
                 child.last_access = self._tick()
+                self._push_lru(child)
                 node = child
                 continue
 
@@ -514,6 +549,7 @@ class RadixCache:
             node.children[key] = child
             self._nodes.add(child)
             self._by_block[bid] = child
+            self._push_lru(child)
             inserted += 1
             node = child
 
@@ -542,6 +578,9 @@ class RadixCache:
         self._by_block.pop(node.block_id, None)
         self.allocator.free([node.block_id])
         self.stats.evictions += 1
+        # Removing a leaf may expose its parent as the next candidate.
+        if parent is not None and parent is not self.root and not parent.children:
+            self._push_lru(parent)
 
     def _evict_one(self) -> bool:
         """
@@ -553,23 +592,47 @@ class RadixCache:
         legality with respect to memory. LRU only breaks ties among the blocks
         that both filters already allow.
 
-        Linear scan over resident nodes. Deliberate: eviction only runs under
-        memory pressure, and an intrusive LRU list would need updating on every
-        lookup hit — paid on the hot path to speed up the cold one. If a profile
-        ever says otherwise, the fix is a leaf-only heap, not a weaker filter.
+        Pops from a lazy min-heap keyed on `last_access`. Stale entries (node
+        evicted, no longer a leaf, or re-stamped since the push) are dropped.
+        Valid leaves that are still in use are set aside and pushed back after
+        the search, so they stay candidates for when their users retire. The
+        number set aside is bounded by the leaves live sequences hold.
         """
+        skipped: list[tuple[int, int, RadixNode]] = []
         victim: RadixNode | None = None
-        for n in self._nodes:
-            if n.children:
+        while self._lru:
+            entry = heapq.heappop(self._lru)
+            if not self._lru_entry_valid(entry):
                 continue
-            if self._users(n) > 0:
+            if self._users(entry[2]) > 0:
+                skipped.append(entry)
                 continue
-            if victim is None or n.last_access < victim.last_access:
-                victim = n
+            victim = entry[2]
+            break
+        for entry in skipped:
+            heapq.heappush(self._lru, entry)
         if victim is None:
             return False
         self._remove(victim)
         return True
+
+    @property
+    def evictable_blocks(self) -> int:
+        """
+        Cached blocks that could be freed right now by repeated eviction: every
+        resident block no live sequence holds. A node with zero users can only
+        have zero-user descendants or live-held descendants; a live descendant
+        pins it. So count nodes whose whole subtree has no users.
+        O(resident nodes) — diagnostics and the preemption check's slow path.
+        """
+        pinned: set[int] = set()
+        for n in self._nodes:
+            if self._users(n) > 0:
+                p: RadixNode | None = n
+                while p is not None and p is not self.root and id(p) not in pinned:
+                    pinned.add(id(p))
+                    p = p.parent
+        return len(self._nodes) - len(pinned)
 
     def evict(self, n_blocks: int) -> int:
         """
@@ -622,6 +685,7 @@ class RadixCache:
         freed = 0
         while self._evict_one():
             freed += 1
+        self._rebuild_lru()
         return freed
 
     # -- copy-on-write ------------------------------------------------------
