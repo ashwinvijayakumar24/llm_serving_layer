@@ -275,6 +275,11 @@ async def main_async(args):
             "blocks_total": sa.get("blocks_used", 0) + sa.get("blocks_free", 0),
         },
         "per_replica_after": after.get("per_replica"),
+        # Server steps >= slow_step_ms during this cell (the scheduler clock is
+        # time.monotonic, which is system-wide, so it compares with ours).
+        "slow_steps": [x for x in after.get("scheduler", {}).get("slow_steps", [])
+                       if isinstance(x, dict) and x.get("at", 0) >= args.t0],
+        "slow_step_count": delta("slow_step_count"),
         "config": {k: v for k, v in vars(args).items() if k != "t0"},
         "turn_records": [asdict(t) for t in col.turns],
     }

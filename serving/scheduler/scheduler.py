@@ -51,6 +51,7 @@ with none passed every path below behaves exactly as it did in Phase 3.
 
 from __future__ import annotations
 
+import collections
 import itertools
 import time
 from collections.abc import Callable
@@ -379,6 +380,9 @@ class SchedulerConfig:
     Requests without a session id behave as one-call sessions in both.
     """
 
+    slow_step_ms: float = 250.0
+    """Steps at least this long are kept, with their contents, in `slow_steps`."""
+
     swap_space_bytes: int | None = None
     """
     Cap on pinned host memory held by swapped-out sequences. None = unbounded.
@@ -469,6 +473,8 @@ class Scheduler:
 
             retention = RetentionManager(self, retention)
         self.retention = retention
+        self.slow_steps: collections.deque = collections.deque(maxlen=256)
+        self.slow_step_count = 0
         self._session_first: dict[str, int] = {}
         self._session_service: dict[str, int] = {}
         """
@@ -846,6 +852,7 @@ class Scheduler:
         """
         self.step_count += 1
         stats = StepStats(step=self.step_count)
+        t_start = time.perf_counter()
 
         self._admit_blocks_reused = 0
         self._admit_blocks_required = 0
@@ -890,8 +897,11 @@ class Scheduler:
         )
         self._pending_ops = []
         self.last_output = out
+        t_exec = time.perf_counter()
         result = self.executor.execute(out)
+        t_done = time.perf_counter()
         self._account_ops(result)
+        self._trace_step(out, result, query_lens, t_start, t_exec, t_done)
         for req in self.injected_this_step:
             if req.on_injected is not None:
                 req.on_injected(req)
@@ -916,6 +926,37 @@ class Scheduler:
         stats.blocks_used = self.allocator.num_used
         self.last_stats = stats
         return stats
+
+    def _trace_step(self, out, result, query_lens, t_start, t_exec, t_done) -> None:
+        """
+        Keep the slowest steps with what was in them (Phase 3). The agent runs
+        showed server-wide stalls of 1-3 s in about one run in four; a stall is
+        one step, and this records which kind of step it was: scheduling time
+        vs executor time, swap ops and their measured copy time, and the batch
+        mix. Threshold: SchedulerConfig.slow_step_ms.
+        """
+        total_ms = (t_done - t_start) * 1e3
+        if total_ms < self.config.slow_step_ms:
+            return
+        from serving.scheduler.output import SwapIn, SwapOut
+
+        ops = out.ops
+        self.slow_steps.append({
+            "step": out.step,
+            "at": self.clock(),
+            "total_ms": round(total_ms, 1),
+            "schedule_ms": round((t_exec - t_start) * 1e3, 1),
+            "execute_ms": round((t_done - t_exec) * 1e3, 1),
+            "swap_out_blocks": sum(len(o.block_ids) for o in ops if isinstance(o, SwapOut)),
+            "swap_in_blocks": sum(len(o.block_ids) for o in ops if isinstance(o, SwapIn)),
+            "swap_out_ms": round(1e3 * sum(result.swap_out_seconds.values()), 1),
+            "swap_in_ms": round(1e3 * sum(result.swap_in_seconds.values()), 1),
+            "n_ops": len(ops),
+            "n_prefill": sum(1 for q in query_lens if q > 1),
+            "n_decode": sum(1 for q in query_lens if q == 1),
+            "tokens": sum(query_lens),
+        })
+        self.slow_step_count += 1
 
     def _account_ops(self, result: StepResult) -> None:
         """Fold the executor's measured op timings into the preemption stats."""
@@ -1556,6 +1597,8 @@ class Scheduler:
             "blocks_used": self.allocator.num_used,
             "block_utilization": round(self.allocator.utilization, 4),
             "preemption_policy": str(self.config.preemption_policy),
+            "slow_step_count": self.slow_step_count,
+            "slow_steps": list(self.slow_steps),
         }
         if self.leases or any(self.lease_stats.values()):
             snap["kv_leases_held"] = len(self.leases)

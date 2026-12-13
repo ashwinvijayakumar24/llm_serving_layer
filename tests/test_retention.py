@@ -334,3 +334,24 @@ def test_offload_through_the_slab_is_identical(model, reference):
     assert r["offload_blocks_in"] > 0 and r["resume_full_hits"] == r["resumes"]
     assert ex._swap.slab_peak_used > 0, "the offloads did not go through the slab"
     assert ex._swap.slab_free_blocks == 64, "slab rows leaked"
+
+
+def test_slow_step_trace_records_offload_steps(model, reference):
+    st = RecordingStack(model, Retention.OFFLOAD)
+    st.sched.config.slow_step_ms = 0.0          # keep every step
+    assert drive(st, 1.0) == reference
+    steps = list(st.sched.slow_steps)
+    assert steps and st.sched.slow_step_count >= len(steps)
+    keys = {"total_ms", "schedule_ms", "execute_ms", "swap_out_blocks", "swap_in_blocks",
+            "swap_out_ms", "swap_in_ms", "n_prefill", "n_decode", "tokens"}
+    assert keys <= set(steps[0])
+    assert any(s["swap_out_blocks"] > 0 for s in steps), "offload steps were not traced"
+    assert any(s["swap_in_blocks"] > 0 for s in steps), "restore steps were not traced"
+    snap = st.sched.snapshot()
+    assert snap["slow_step_count"] == st.sched.slow_step_count
+
+
+def test_slow_step_trace_is_quiet_by_default(model, reference):
+    st = RecordingStack(model, Retention.OFFLOAD)
+    assert drive(st, 1.0) == reference
+    assert st.sched.slow_step_count == 0        # a CPU toy step is far below 250 ms
