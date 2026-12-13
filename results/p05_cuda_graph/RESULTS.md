@@ -114,3 +114,28 @@ still waits about five steps. Measuring the step mix per token (how many
 prefill-chunk steps sit between two tokens of one request) is the next
 profile. A smaller prefill chunk, or a decode-priority step mix, are the
 levers it would point to.
+
+## Served at tp=2 on 2×H200 (job 17106105, `serving_tp2/`) — eager arm HUNG
+
+Same sweep as above (512 in / 256 out, SLO 1,000 ms TTFT / 50 ms ITL), with
+`SERVING_TP=2`.
+
+| Rate (req/s) | Graphs attainment | Graphs TTFT p50 / p99 | Eager |
+|---|---|---|---|
+| 2 | 93.5% (92/92 completed) | 128 / 365 ms | hung |
+| 4 | 64.4% (180/180) | 109 / 650 ms | hung |
+| 8 | 0.5% (368/370) | 140 / 1,326 ms | hung |
+| 16 | 0% (732/741) | 7.5 / 27.5 s | hung |
+
+**The graphs arm served correctly.** Every request at 2 and 4 req/s
+completed. Attainment is about the same as one H200 with graphs (93.5% and
+62.8%), so at this load tp=2 adds no served capacity for the 8B model. The
+step-time gain in the gate (7.4 → 6.75 ms) is too small to show here.
+
+**The eager arm deadlocked at the first open-loop rate.** Rank 1 sat in a
+decode all-reduce (154 tokens × 4,096) for the full 600 s NCCL timeout.
+Rank 0 had issued one fewer collective and left no Python traceback. So the
+two ranks ran different numbers of forward passes. The earlier eager TP
+serving run on L40S (job 17081960) did not hit this, so the trigger is not
+yet known. Until it is found, the eager tp=2 serving numbers are missing,
+and eager TP serving must be treated as unreliable.
