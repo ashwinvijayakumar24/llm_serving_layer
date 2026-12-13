@@ -1608,10 +1608,24 @@ def build_default_app(
         )
     scheduler = Scheduler(model, backend, allocator, sched_cfg, prefix_cache=prefix_cache,
                           executor=executor, retention=retention_cfg)
-    # CUDA-graph decode (Phase 0.5, results/p05_cuda_graph). Opt-in, tp=1, and
+    # CUDA-graph decode (Phase 0.5, results/p05_cuda_graph). Opt-in, and
     # FlashInfer only: the reference backend's attention is a Python loop.
     graph_sizes: list[int] | None = None
-    if os.environ.get("SERVING_CUDA_GRAPHS") == "1" and executor is None:
+    if os.environ.get("SERVING_CUDA_GRAPHS") == "1" and executor is not None:
+        # Tensor parallel: every rank captures its shard's decode graphs, the
+        # all-reduces included (serving/executor/tp.py). Ranks run FlashInfer.
+        from serving.executor.cuda_graph import DEFAULT_SIZES
+
+        cfg_eff = config or ServerConfig()
+        graph_sizes = sorted({s for s in DEFAULT_SIZES if s < max_batch_size}
+                             | {max_batch_size})
+        scratch = allocator.allocate(1)[0]
+        executor.enable_cuda_graphs(
+            scratch_block=scratch, page_size=block_size,
+            max_pages_per_seq=-(-(cfg_eff.max_prompt_tokens + cfg_eff.max_tokens_cap)
+                                // block_size),
+            sizes=graph_sizes)
+    elif os.environ.get("SERVING_CUDA_GRAPHS") == "1" and executor is None:
         from serving.backends.flashinfer_backend import FlashInferBackend as _FIB
         from serving.executor.cuda_graph import DEFAULT_SIZES, DecodeGraphRunner
 

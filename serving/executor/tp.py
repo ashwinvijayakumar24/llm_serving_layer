@@ -103,6 +103,12 @@ class WirePlan:
     ops: list[BlockOp] = field(default_factory=list)
     seqs: list[WireSeq] = field(default_factory=list)
     shutdown: bool = False
+    # CUDA graphs under TP. Rank 0 decides per step whether the graph path is
+    # taken and every rank follows the flag, so all ranks replay the same graph
+    # and its captured all-reduces pair up. `capture` carries the
+    # DecodeGraphRunner arguments once, at startup.
+    graph: bool = False
+    capture: dict | None = None
 
     @classmethod
     def from_output(cls, out: SchedulerOutput) -> WirePlan:
@@ -120,6 +126,13 @@ class WirePlan:
                              new_token_ids=w.new_token_ids) for w in self.seqs]
 
 
+@dataclass
+class _SeqView:
+    """The one attribute DecodeGraphRunner reads from a SchedulerOutput."""
+
+    seqs: list
+
+
 # ---------------------------------------------------------------------------
 # the per-rank engine (identical on every rank)
 # ---------------------------------------------------------------------------
@@ -131,10 +144,28 @@ class _RankState:
 
         self.model, self.backend = model, backend
         self.swap = KVSwapSpace(backend)
+        self.graph_runner = None
+
+    def capture(self, cfg: dict) -> None:
+        """
+        Every rank captures the same sizes in the same order. The NCCL
+        all-reduces inside the forward are captured too, so a replay on one
+        rank pairs with the same replay on the others, exactly as eager
+        steps do. The warm-up forwards (eager, inside capture()) also
+        initialize the NCCL communicator before any capture starts.
+        """
+        from serving.executor.cuda_graph import DecodeGraphRunner
+
+        runner = DecodeGraphRunner(self.model, self.backend, **cfg)
+        runner.capture()
+        self.graph_runner = runner
 
     def run(self, plan: WirePlan, result: StepResult | None):
         from serving.engine_iface.batch import build_batch_meta, build_token_tensor
 
+        if plan.capture is not None:
+            self.capture(plan.capture)
+            return None
         for op in plan.ops:
             t0 = time.perf_counter()
             if isinstance(op, SwapOut):
@@ -159,6 +190,8 @@ class _RankState:
         if not plan.seqs:
             return None
         seqs = plan.scheduled()
+        if plan.graph:
+            return self.graph_runner.run(_SeqView(seqs))
         dev = self.model.device
         meta = build_batch_meta(seqs, device=dev, page_size=plan.page_size)
         tokens = build_token_tensor(seqs, device=dev)
@@ -291,8 +324,27 @@ class TPExecutor:
         dist.broadcast_object_list([plan], src=0, group=self._ctrl)
         self.stats["broadcast_ms_total"] += 1e3 * (time.perf_counter() - t0)
 
+    @property
+    def graph_runner(self):
+        return self._state.graph_runner
+
+    def enable_cuda_graphs(self, *, scratch_block: int, page_size: int,
+                           max_pages_per_seq: int, sizes) -> None:
+        """Capture decode graphs on every rank (rank 0 last, after the broadcast)."""
+        cfg = {"scratch_block": int(scratch_block), "page_size": int(page_size),
+               "max_pages_per_seq": int(max_pages_per_seq), "sizes": tuple(sizes)}
+        if self.tp > 1:
+            self._broadcast(WirePlan(step=-2, page_size=page_size, capture=cfg))
+        self._state.capture(cfg)
+
     def execute(self, out: SchedulerOutput) -> StepResult:
         plan = WirePlan.from_output(out)
+        runner = self._state.graph_runner
+        if runner is not None:
+            if out.seqs and runner.can_run(out):
+                plan.graph = True
+            elif out.seqs:
+                runner.stats["eager_fallbacks"] += 1
         if self.tp > 1:
             self._broadcast(plan)
         result = StepResult()

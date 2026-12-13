@@ -106,18 +106,37 @@ def make_backend(cfg, n_kv, n_heads, device, num_blocks, kind):
     return PagedTorchBackend(**kw)
 
 
+class _View:
+    def __init__(self, seqs):
+        self.seqs = seqs
+
+
 class PagedRunner:
     """Minimal greedy driver over the paged path: prefill all, then decode in lockstep."""
 
     def __init__(self, model, backend, num_blocks, device):
         self.model, self.backend, self.device = model, backend, device
         self.alloc = BlockAllocator(num_blocks=num_blocks, block_size=BLOCK)
+        self.graphs = None
+
+    def enable_graphs(self, sizes=(1, 2, 4, 8, 16, 32, 64), max_pages=128):
+        from serving.executor.cuda_graph import DecodeGraphRunner
+
+        scratch = self.alloc.allocate(1)[0]
+        self.graphs = DecodeGraphRunner(self.model, self.backend, scratch_block=scratch,
+                                        page_size=BLOCK, max_pages_per_seq=max_pages,
+                                        sizes=sizes)
+        self.graphs.capture()
 
     def step(self, seqs, new_ids):
         sched = []
         for s, ids in zip(seqs, new_ids, strict=True):
             s.append(len(ids))
             sched.append(ScheduledSeq(blocks=s, new_token_ids=ids))
+        if self.graphs is not None:
+            view = _View(sched)
+            if self.graphs.can_run(view):
+                return self.graphs.run(view)
         meta = build_batch_meta(sched, device=self.device, page_size=BLOCK)
         toks = build_token_tensor(sched, device=self.device)
         return self.model.forward_varlen(toks, meta, self.backend)
@@ -259,8 +278,15 @@ def mode_tp(args, cfg, prompts):
     be = make_backend(cfg, cfg["num_key_value_heads"] // world,
                       cfg["num_attention_heads"] // world, dev, 4096, args.backend)
     run = PagedRunner(model, be, 4096, dev)
+    capture_s = None
+    if args.graphs:
+        # Every rank captures the same sizes in the same order, so the NCCL
+        # all-reduces captured inside each graph pair up across ranks.
+        t1 = time.perf_counter()
+        run.enable_graphs()
+        capture_s = time.perf_counter() - t1
     toks, _ = run.greedy(prompts, args.new_tokens)
-    lat = {f"bs{b}_ms": 1e3 * run.decode_latency(prompts[0], b) for b in (1, 16)}
+    lat = {f"bs{b}_ms": 1e3 * run.decode_latency(prompts[0], b) for b in (1, 16, 64)}
     pc_stats = dict(pc.stats)
     if world > 1:
         dist.barrier()
@@ -270,9 +296,11 @@ def mode_tp(args, cfg, prompts):
         return None
     ref_path = Path(args.out) / f"tp1_tokens_{Path(args.weights).name}.json"
     payload = {"mode": "tp", "tp": world, "backend": args.backend, "load_seconds": load_s,
+               "cuda_graphs": bool(args.graphs), "graph_capture_seconds": capture_s,
+               "graph_stats": dict(run.graphs.stats) if run.graphs else None,
                "decode_step_latency": lat, "collectives_during_run": pc_stats,
                "weight_bytes_per_rank": model.weight_bytes(), "tokens": toks}
-    if world == 1:
+    if world == 1 and not args.graphs:
         write(Path(args.out), ref_path.name, {"tokens": toks})
         payload["pass"] = True
     elif ref_path.exists():
@@ -302,6 +330,8 @@ def main():
     ap.add_argument("--backend", choices=["flashinfer", "paged_torch"], default="flashinfer")
     ap.add_argument("--new-tokens", type=int, default=64)
     ap.add_argument("--min-agree", type=float, default=0.98)
+    ap.add_argument("--graphs", action="store_true",
+                    help="tp mode: CUDA-graph decode on every rank (all-reduces captured)")
     args = ap.parse_args()
 
     cfg = load_config(args.weights)
@@ -317,6 +347,8 @@ def main():
                                              "vocab_size")}
     tag = Path(args.weights).name
     suffix = f"_tp{res['tp']}" if args.mode == "tp" else ""
+    if args.mode == "tp" and args.graphs:
+        suffix += "_graphs"
     write(Path(args.out), f"{args.mode}_{tag}{suffix}_{args.backend}.json", res)
     print(json.dumps({k: v for k, v in res.items() if k not in ("tokens", "provenance")},
                      indent=1), flush=True)
