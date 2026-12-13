@@ -1434,7 +1434,11 @@ def build_default_app(
 
     from serving.backends.paged_torch import PagedTorchBackend
     from serving.memory.allocator import BlockAllocator
-    from serving.memory.sizing import ModelKVShape, plan_kv_pool
+    from serving.memory.sizing import (
+        DEFAULT_ACTIVATION_HEADROOM_BYTES,
+        ModelKVShape,
+        plan_kv_pool,
+    )
     from serving.model.llama import LlamaServing
     from serving.model.loader import load_config, load_llama_weights
     from serving.scheduler.scheduler import Scheduler, SchedulerConfig
@@ -1498,6 +1502,14 @@ def build_default_app(
             head_dim=head_dim,
             dtype_bytes=2,
         ),
+        # CUDA graphs need memory the eager path does not: one graph pool (the
+        # largest batch's activations and logits) plus a FlashInfer workspace
+        # and static CSR buffers PER captured size. Job 17082709 sized the pool
+        # without this and OOMed during capture on an H200 with 43 MiB free.
+        activation_headroom_bytes=(
+            DEFAULT_ACTIVATION_HEADROOM_BYTES
+            + (int(float(os.environ.get("SERVING_GRAPH_HEADROOM_GB", "4")) * 2**30)
+               if os.environ.get("SERVING_CUDA_GRAPHS") == "1" else 0)),
     )
 
     # ONE source of truth for the pool size. The env override exists so a

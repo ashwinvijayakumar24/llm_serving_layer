@@ -24,6 +24,8 @@ module load cuda/12.9.1
 module load anaconda3
 conda activate llm
 cd "${SLURM_SUBMIT_DIR}"
+source scripts/gpu_preflight.sh
+gpu_preflight || { echo "=== aborting: allocated GPU is not empty ==="; exit 3; }
 export HF_HUB_OFFLINE=1
 export PYTHONPATH="${SLURM_SUBMIT_DIR}:${SLURM_SUBMIT_DIR}/vendor/llm_inference_engine:${PYTHONPATH:-}"
 export LLM_WEIGHTS_PATH="${LLM_WEIGHTS_PATH:-$HOME/ps-simpliearn-0/weights/Llama-3.1-8B-Instruct}"
