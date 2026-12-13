@@ -46,17 +46,38 @@ def main():
         stage = "replay"
         expect = sum(range(1, world + 1))
         t0 = time.perf_counter()
-        for _ in range(10):
-            static.fill_(float(rank + 1))
+        static.fill_(float(rank + 1))
+        g.replay()                              # first replay: includes graph upload
+        torch.cuda.synchronize()
+        first_us = (time.perf_counter() - t0) * 1e6
+        ok = torch.allclose(static, torch.full_like(static, float(expect)))
+        n = 200
+        t0 = time.perf_counter()
+        for _ in range(n):
             g.replay()
         torch.cuda.synchronize()
-        ok = torch.allclose(static, torch.full_like(static, float(expect)))
-        print(f"rank {rank} mode {mode}: OK replay correct={ok} "
-              f"{(time.perf_counter() - t0) * 1e5:.1f} us/replay", flush=True)
+        warm_us = (time.perf_counter() - t0) * 1e6 / n
+        t0 = time.perf_counter()
+        for _ in range(n):
+            dist.all_reduce(x)
+        torch.cuda.synchronize()
+        eager_us = (time.perf_counter() - t0) * 1e6 / n
+        print(f"rank {rank} mode {mode}: OK correct={ok} first_replay={first_us:.0f}us "
+              f"warm_replay={warm_us:.1f}us eager_all_reduce={eager_us:.1f}us", flush=True)
+        stage = "teardown"
+        # Release the graph (and the NCCL work it captured) BEFORE tearing the
+        # process group down; job 17099900 hung in teardown with the graph alive.
+        del g
+        torch.cuda.synchronize()
+        dist.barrier()
+        print(f"rank {rank} mode {mode}: barrier after graph release OK", flush=True)
     except Exception as exc:                   # noqa: BLE001
         print(f"rank {rank} mode {mode}: FAILED at {stage}: {type(exc).__name__}: {exc}",
               flush=True)
+    t0 = time.perf_counter()
     dist.destroy_process_group()
+    print(f"rank {rank} mode {mode}: destroy_process_group OK "
+          f"({time.perf_counter() - t0:.1f}s)", flush=True)
 
 
 if __name__ == "__main__":

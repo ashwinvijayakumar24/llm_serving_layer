@@ -21,6 +21,6 @@ python -c "import torch; print('torch', torch.__version__, 'nccl', torch.cuda.nc
 for M in global thread_local relaxed; do
     echo ">>> mode $M"
     timeout 180 torchrun --standalone --nproc-per-node 2 scripts/diag_nccl_graph.py $M 2>&1 \
-        | grep -E "rank [01] mode|Error|error" | head -6 || true
+        | grep -E "rank [01] mode|Error|error" | head -12 || true
     echo "exit ${PIPESTATUS[0]}"
 done

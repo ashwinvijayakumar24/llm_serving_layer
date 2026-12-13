@@ -288,6 +288,14 @@ def mode_tp(args, cfg, prompts):
     toks, _ = run.greedy(prompts, args.new_tokens)
     lat = {f"bs{b}_ms": 1e3 * run.decode_latency(prompts[0], b) for b in (1, 16, 64)}
     pc_stats = dict(pc.stats)
+    if run.graphs is not None:
+        # Release captured graphs (they hold NCCL work) before any teardown:
+        # job 17099900 showed teardown hanging while a graph is still alive.
+        graph_stats = dict(run.graphs.stats)
+        run.graphs = None
+        torch.cuda.synchronize()
+    else:
+        graph_stats = None
     if world > 1:
         dist.barrier()
     if rank != 0:
@@ -297,7 +305,7 @@ def mode_tp(args, cfg, prompts):
     ref_path = Path(args.out) / f"tp1_tokens_{Path(args.weights).name}.json"
     payload = {"mode": "tp", "tp": world, "backend": args.backend, "load_seconds": load_s,
                "cuda_graphs": bool(args.graphs), "graph_capture_seconds": capture_s,
-               "graph_stats": dict(run.graphs.stats) if run.graphs else None,
+               "graph_stats": graph_stats,
                "decode_step_latency": lat, "collectives_during_run": pc_stats,
                "weight_bytes_per_rank": model.weight_bytes(), "tokens": toks}
     if world == 1 and not args.graphs:
@@ -317,6 +325,12 @@ def mode_tp(args, cfg, prompts):
     else:
         payload["pass"] = None
         payload["note"] = f"no tp=1 reference at {ref_path}; run tp=1 first"
+    # Write BEFORE teardown: a hang in destroy_process_group must not lose the
+    # measurement (job 17082991 lost both tp=2 graph results that way).
+    tag = Path(args.weights).name
+    write(Path(args.out), f"tp_{tag}_tp{world}{'_graphs' if args.graphs else ''}_"
+                          f"{args.backend}.json", payload)
+    print(json.dumps({k: v for k, v in payload.items() if k != "tokens"}, indent=1), flush=True)
     if world > 1:
         dist.destroy_process_group()
     return payload

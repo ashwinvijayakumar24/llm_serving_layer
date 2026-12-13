@@ -34,10 +34,10 @@ echo "=== job ${SLURM_JOB_ID} node $(hostname) gpu ${GPU} sha $(git rev-parse --
 FAIL=0
 run() { echo; echo ">>> $*"; "$@" || { echo "!!! FAILED: $*"; FAIL=1; }; }
 for W in "$W8B" "$W3B"; do
-    for TP in 1 2; do
-        run torchrun --standalone --nproc-per-node "$TP" scripts/gate_model.py \
+    for TP in ${TPS:-1 2}; do
+        run timeout 1500 torchrun --standalone --nproc-per-node "$TP" scripts/gate_model.py \
             --weights "$W" --mode tp --out "$OUT"
-        run torchrun --standalone --nproc-per-node "$TP" scripts/gate_model.py \
+        run timeout 1500 torchrun --standalone --nproc-per-node "$TP" scripts/gate_model.py \
             --weights "$W" --mode tp --graphs --out "$OUT"
     done
 done
