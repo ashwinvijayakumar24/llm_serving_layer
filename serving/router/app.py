@@ -62,6 +62,7 @@ from pydantic import BaseModel, Field
 from serving.router.health import (
     HealthConfig,
     InFlightRecord,
+    ReplicaLoad,
     ReplicaPool,
     ReplicaStatus,
     ReplicaTarget,
@@ -188,6 +189,24 @@ class HttpxReplicaClient:
         if self._owned and self._client is not None:
             await self._client.aclose()
             self._client = None
+
+    async def probe_health(
+        self, target: ReplicaTarget, timeout_s: float
+    ) -> tuple[bool, dict[str, Any] | None]:
+        """
+        Probe AND read the body: the replica's /health carries its scheduler
+        snapshot (waiting, running, block utilisation), which is the load the
+        router cannot see from its own in-flight count (Phase 2).
+        """
+        client = await self._ensure()
+        try:
+            resp = await client.get(target.health_url, timeout=timeout_s)
+        except Exception:  # noqa: BLE001
+            return False, None
+        body = None
+        with contextlib.suppress(Exception):
+            body = resp.json()
+        return resp.status_code == 200, body
 
     async def probe(self, target: ReplicaTarget, timeout_s: float) -> bool:
         client = await self._ensure()
@@ -761,13 +780,27 @@ class _Prober:
         pool = self.pool
         ids = list(pool.replicas)
         timeout = pool.config.probe_timeout_s
-        results = await asyncio.gather(
-            *(self.client.probe(pool.target(i), timeout) for i in ids),
-            return_exceptions=True,
-        )
+        # A client that can read the health body also reports load. The plain
+        # bool probe stays the contract for clients that cannot (test doubles).
+        detailed = getattr(self.client, "probe_health", None)
+        if detailed is not None:
+            results = await asyncio.gather(
+                *(detailed(pool.target(i), timeout) for i in ids), return_exceptions=True
+            )
+        else:
+            results = await asyncio.gather(
+                *(self.client.probe(pool.target(i), timeout) for i in ids),
+                return_exceptions=True,
+            )
+        now = pool.time_fn()
         for rid, res in zip(ids, results, strict=True):
+            body = None
+            if isinstance(res, tuple):
+                res, body = res
             ok = res is True
             pool.on_probe_result(rid, ok, "" if ok else f"probe: {res!r}")
+            if ok and body is not None:
+                pool.on_load_report(rid, ReplicaLoad.from_health(body, now))
         self.rounds += 1
 
     async def run(self) -> None:

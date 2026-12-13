@@ -228,6 +228,38 @@ class HealthEvent:
 # ---------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class ReplicaLoad:
+    """
+    A replica's own report of its load, read from its /health body.
+
+    Why the router needs this as well as its in-flight count: the in-flight
+    count only sees requests THIS router sent and has not seen finish. It
+    cannot tell a replica holding 4 short requests from one holding 4 requests
+    with 8k-token prompts, and it cannot see KV pressure at all. The replica's
+    own queue depth and KV utilisation can.
+    """
+
+    waiting: int
+    running: int
+    kv_utilization: float
+    at: float
+    """Router clock when this report was read. Policies may ignore stale ones."""
+
+    @classmethod
+    def from_health(cls, body: dict[str, Any], at: float) -> ReplicaLoad | None:
+        sched = body.get("scheduler") if isinstance(body, dict) else None
+        if not isinstance(sched, dict):
+            return None
+        try:
+            return cls(waiting=int(sched.get("waiting", 0)),
+                       running=int(sched.get("running", 0)),
+                       kv_utilization=float(sched.get("block_utilization", 0.0)),
+                       at=at)
+        except (TypeError, ValueError):
+            return None
+
+
 @dataclass
 class ReplicaRuntime:
     target: ReplicaTarget
@@ -239,6 +271,9 @@ class ReplicaRuntime:
     ramp_start: float | None = None
     last_probe_at: float | None = None
     last_error: str | None = None
+    load: ReplicaLoad | None = None
+    """What the replica last REPORTED about itself (Phase 2). None until a probe
+    returns a body; the router's own in-flight count is still the fallback."""
 
     # accounting
     dispatched: int = 0
@@ -368,6 +403,8 @@ class ReplicaPool:
                     eligible=eligible,
                     weight=r.weight(t, cfg),
                     warm=r.is_warm(t, cfg),
+                    queue_depth=(r.load.waiting + r.load.running) if r.load else None,
+                    kv_utilization=r.load.kv_utilization if r.load else None,
                 )
             )
         return out
@@ -401,6 +438,45 @@ class ReplicaPool:
             self._emit(replica_id, "drained", "in-flight reached zero")
 
     # -- STEP 1a: active health checks --------------------------------------
+
+    # -- membership (Phase 2: replicas come and go) --------------------------
+
+    def add_target(self, target: ReplicaTarget, *, ramp: bool = True) -> None:
+        """
+        Admit a new replica. It starts COLD (ramp-in weight), because a replica
+        that has just finished loading weights has an empty KV cache: by every
+        health check it is ready, and it is still the slowest replica in the
+        fleet for any request with a shared prefix.
+        """
+        if target.replica_id in self.replicas:
+            raise ValueError(f"replica {target.replica_id!r} is already in the pool")
+        rt = ReplicaRuntime(target=target)
+        if ramp:
+            rt.ramp_start = self.time_fn()
+        self.replicas[target.replica_id] = rt
+        self._emit(target.replica_id, "added", target.url)
+
+    def remove_target(self, replica_id: str) -> None:
+        """
+        Forget a replica. Refuses one that still has requests in flight: removing
+        it would orphan their accounting, and the caller (a scale-down) is
+        supposed to have drained it first. Purges the policy's hints for it.
+        """
+        r = self.replicas.get(replica_id)
+        if r is None:
+            return
+        if r.inflight:
+            raise RuntimeError(f"replica {replica_id!r} still has {r.inflight} in flight; "
+                               "drain it before removing it")
+        del self.replicas[replica_id]
+        if self.on_quarantine is not None:
+            self.on_quarantine(replica_id)
+        self._emit(replica_id, "removed", "")
+
+    def on_load_report(self, replica_id: str, load: ReplicaLoad | None) -> None:
+        r = self.replicas.get(replica_id)
+        if r is not None and load is not None:
+            r.load = load
 
     def on_probe_result(self, replica_id: str, ok: bool, detail: str = "") -> None:
         """
@@ -612,6 +688,11 @@ class ReplicaPool:
                     "url": r.target.url,
                     "status": r.status.value,
                     "inflight": r.inflight,
+                    "reported_load": (
+                        {"waiting": r.load.waiting, "running": r.load.running,
+                         "kv_utilization": r.load.kv_utilization}
+                        if r.load else None
+                    ),
                     "weight": r.weight(now, cfg),
                     "warm": r.is_warm(now, cfg),
                     "dispatched": r.dispatched,

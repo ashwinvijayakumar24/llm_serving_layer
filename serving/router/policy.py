@@ -60,6 +60,7 @@ All four are behind one interface so the benchmark can swap them by name.
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import math
 import struct
@@ -115,6 +116,10 @@ class ReplicaView:
     """Ramp-in weight in (0, 1]. A capacity multiplier, not a probability."""
     warm: bool = True
     """False while ramping in. Purely informational for policies; `weight` does the work."""
+    queue_depth: int | None = None
+    """Replica-REPORTED waiting + running (Phase 2). None if it never reported."""
+    kv_utilization: float | None = None
+    """Replica-reported fraction of KV blocks in use, in [0, 1]. None if unknown."""
 
     @property
     def effective_load(self) -> float:
@@ -720,6 +725,149 @@ class ConsistentHash(RoutingPolicy):
         }
 
 
+class BoundedLoadHash(ConsistentHash):
+    """
+    Consistent hashing with bounded loads (Mirrokni, Thorup, Zadimoghaddam 2018).
+
+    Walk the ring clockwise from the prefix's point and take the first replica
+    whose load is under a cap of `ceil((1 + epsilon) * (total + 1) / n)`. With
+    no overload this is exactly `ConsistentHash`, so affinity is kept. Under a
+    hot prefix the overflow spills to the NEXT replica on the ring, not a random
+    one, so the spill itself is sticky and that second replica's cache warms too.
+
+    This is the Phase 2 answer to `ConsistentHash`'s known flaw (load-blind by
+    construction) without `PrefixAware`'s hint table: still stateless.
+
+    Load is the router's in-flight count scaled by ramp weight, like every other
+    policy here, so a cold replica is capped lower on purpose.
+    """
+
+    name = "bounded_load_hash"
+
+    def __init__(self, virtual_nodes: int = 128, epsilon: float = 0.25) -> None:
+        super().__init__(virtual_nodes)
+        if epsilon <= 0:
+            raise ValueError("epsilon must be > 0; 0 would make the cap unsatisfiable")
+        self.epsilon = epsilon
+        self.spills = 0
+        self.routed = 0
+
+    def select(self, req: RouteRequest, replicas: Sequence[ReplicaView], now: float) -> str | None:
+        eligible = self._eligible(replicas)
+        if not eligible:
+            return None
+        if req.prefix_key is None:
+            return self._fallback.select(req, replicas, now)
+        self._ensure_ring([r.replica_id for r in eligible])
+        by_id = {r.replica_id: r for r in eligible}
+        total = sum(r.effective_load for r in eligible)
+        cap = math.ceil((1 + self.epsilon) * (total + 1) / len(eligible))
+        point = int(_digest(req.prefix_key.encode()), 16)
+        start = bisect.bisect_left(self._ring, (point, ""))
+        seen: set[str] = set()
+        first: str | None = None
+        for k in range(len(self._ring)):
+            rid = self._ring[(start + k) % len(self._ring)][1]
+            if rid in seen:
+                continue
+            seen.add(rid)
+            first = first or rid
+            if by_id[rid].effective_load < cap:
+                self.routed += 1
+                self.spills += rid != first
+                return rid
+            if len(seen) == len(by_id):
+                break
+        # Unreachable in exact arithmetic (the cap exceeds the mean, so some
+        # replica is under it), kept so a float edge never returns None.
+        self.routed += 1
+        return min(eligible, key=lambda r: r.effective_load).replica_id
+
+    def stats(self) -> dict[str, Any]:
+        return {**super().stats(), "policy": self.name, "epsilon": self.epsilon,
+                "routed": self.routed, "spills": self.spills}
+
+
+@dataclass(frozen=True)
+class LoadScoredConfig:
+    """Weights for `LoadScored`. Defaults follow llm-d's default profile in spirit:
+    prefix affinity weighted above queue depth, KV utilisation as a tiebreaker."""
+
+    w_prefix: float = 2.0
+    w_queue: float = 1.0
+    w_kv: float = 0.5
+    queue_scale: float = 8.0
+    """Queue depth that costs as much as w_queue. Normalises requests to ~[0, 1]."""
+    hint_ttl_s: float = 60.0
+    hint_capacity: int = 100_000
+
+
+class LoadScored(_RotatingPolicy):
+    """
+    Weighted scorers, llm-d style:
+    `score = w_prefix * hint - w_queue * queue/queue_scale - w_kv * kv_util`.
+
+    The difference from `PrefixAware` is the load term. `PrefixAware` uses the
+    router's own in-flight count, which cannot see a replica busy with a few very
+    long requests. This uses what the replica REPORTS (waiting + running, KV
+    utilisation) when it has reported, and falls back to the in-flight count for
+    a replica that has not yet.
+
+    `hint` is 1 for a replica the hint table says recently served this prefix,
+    else 0. That is the approximate prefix index (the router's own past
+    decisions). A precise index would come from replica KV events; see
+    docs/private/EXTENSION_PLAN.md §5.2.
+    """
+
+    name = "load_scored"
+
+    def __init__(self, config: LoadScoredConfig | None = None) -> None:
+        super().__init__()
+        self.config = config or LoadScoredConfig()
+        self.hints = HintTable(ttl_s=self.config.hint_ttl_s,
+                               max_entries=self.config.hint_capacity)
+        self.used_reported_load = 0
+        self.used_router_load = 0
+
+    def _queue(self, r: ReplicaView) -> float:
+        if r.queue_depth is not None:
+            self.used_reported_load += 1
+            q = float(r.queue_depth)
+        else:
+            self.used_router_load += 1
+            q = float(r.inflight)
+        w = r.weight if r.weight > 0 else 1e-9
+        return q / w
+
+    def select(self, req: RouteRequest, replicas: Sequence[ReplicaView], now: float) -> str | None:
+        eligible = self._eligible(replicas)
+        if not eligible:
+            return None
+        c = self.config
+        hinted = set(self.hints.get(req.prefix_key, now))
+        scores = {}
+        for r in eligible:
+            scores[r.replica_id] = (
+                c.w_prefix * (r.replica_id in hinted)
+                - c.w_queue * self._queue(r) / c.queue_scale
+                - c.w_kv * (r.kv_utilization or 0.0)
+            )
+        best = max(scores.values())
+        return self._rotate(eligible, [rid for rid, v in scores.items() if v >= best - 1e-12])
+
+    def on_assign(self, req: RouteRequest, replica_id: str, now: float) -> None:
+        self.hints.put(req.prefix_key, replica_id, now)
+
+    def purge_replica(self, replica_id: str) -> None:
+        self.hints.purge_replica(replica_id)
+
+    def stats(self) -> dict[str, Any]:
+        return {"policy": self.name, "config": self.config.__dict__,
+                "decisions_on_reported_load": self.used_reported_load,
+                "decisions_on_router_load": self.used_router_load,
+                "hints": self.hints.stats()}
+
+
 # ---------------------------------------------------------------------------
 # Registry
 # ---------------------------------------------------------------------------
@@ -729,6 +877,8 @@ POLICIES = {
     LeastOutstanding.name: LeastOutstanding,
     PrefixAware.name: PrefixAware,
     ConsistentHash.name: ConsistentHash,
+    BoundedLoadHash.name: BoundedLoadHash,
+    LoadScored.name: LoadScored,
 }
 
 
@@ -746,4 +896,6 @@ def build_policy(name: str, **kwargs: Any) -> RoutingPolicy:
     cls = POLICIES[name]
     if cls is PrefixAware and kwargs:
         return PrefixAware(PrefixAwareConfig(**kwargs))
+    if cls is LoadScored and kwargs:
+        return LoadScored(LoadScoredConfig(**kwargs))
     return cls(**kwargs)
