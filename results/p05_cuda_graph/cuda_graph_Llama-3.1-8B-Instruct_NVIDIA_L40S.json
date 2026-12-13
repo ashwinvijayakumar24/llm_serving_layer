@@ -1,0 +1,87 @@
+{
+  "correctness": {
+    "requests": 24,
+    "identical": 24,
+    "first_divergence": {},
+    "graph_stats": {
+      "replays": 63,
+      "eager_fallbacks": 6,
+      "padded_rows": 475
+    }
+  },
+  "speed": [
+    {
+      "batch": 1,
+      "ctx": 1024,
+      "eager_step_ms": 25.03131586126983,
+      "eager_tok_per_s": 39.94995730716932,
+      "graph_step_ms": 23.261468624696136,
+      "graph_tok_per_s": 42.98954705457953,
+      "capture_s": 0.5505274031311274,
+      "graph_stats": {
+        "replays": 72,
+        "eager_fallbacks": 1,
+        "padded_rows": 0
+      },
+      "speedup": 1.0760849310561025
+    },
+    {
+      "batch": 8,
+      "ctx": 1024,
+      "eager_step_ms": 27.99055352807045,
+      "eager_tok_per_s": 285.81071081631757,
+      "graph_step_ms": 25.48432443290949,
+      "graph_tok_per_s": 313.9184647040949,
+      "capture_s": 0.5500110480934381,
+      "graph_stats": {
+        "replays": 72,
+        "eager_fallbacks": 4,
+        "padded_rows": 0
+      },
+      "speedup": 1.0983439487187077
+    },
+    {
+      "batch": 32,
+      "ctx": 1024,
+      "eager_step_ms": 35.764692118391395,
+      "eager_tok_per_s": 894.73718644273,
+      "graph_step_ms": 32.160516595467925,
+      "graph_tok_per_s": 995.0088925035941,
+      "capture_s": 0.5511331390589476,
+      "graph_stats": {
+        "replays": 72,
+        "eager_fallbacks": 16,
+        "padded_rows": 0
+      },
+      "speedup": 1.1120683342328952
+    },
+    {
+      "batch": 64,
+      "ctx": 1024,
+      "eager_step_ms": 45.813630102202296,
+      "eager_tok_per_s": 1396.964175447941,
+      "graph_step_ms": 40.64827901311219,
+      "graph_tok_per_s": 1574.4824025478445,
+      "capture_s": 0.5484440797008574,
+      "graph_stats": {
+        "replays": 72,
+        "eager_fallbacks": 32,
+        "padded_rows": 72
+      },
+      "speedup": 1.127074287386777
+    }
+  ],
+  "provenance": {
+    "git_sha": "c70243e13dd6468d52bbac9f52e98a9517a5787a",
+    "git_dirty": true,
+    "slurm_job_id": "17082043",
+    "slurm_qos": "embers",
+    "node": "atl1-1-01-002-4-0.pace.gatech.edu",
+    "gpu": "NVIDIA L40S",
+    "gpu_count": 1,
+    "torch": "2.12.0+cu130",
+    "cuda": "13.0",
+    "weights": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/weights/Llama-3.1-8B-Instruct",
+    "time_utc": "2026-12-13T06:10:29Z"
+  }
+}

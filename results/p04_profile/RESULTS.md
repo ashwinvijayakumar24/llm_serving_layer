@@ -61,3 +61,16 @@ The profiler now sums actual kernel durations with `torch.profiler` (`kernel_ms`
 | 8B | 64 | 25.9 | 8.8 | 66% |
 
 This confirms the run-2 reading with a direct measurement: on H200 the GPU is idle for most of every decode step. Run 3's batch-64 step times are higher than run 2's (25.9 vs 19.8 ms for 8B). It ran on a different node, and run-to-run variance in host speed is exactly what a launch-bound step is sensitive to. CUDA-graph decode (results/p05_cuda_graph) removes most of the gap.
+
+## Run 3 — L40S with the corrected profiler
+
+**Job:** 17081965, 1× L40S, code `76dcd9d`. Artifacts: `*_L40S_run3.json`, `profile_step_17081965.log`. (Job 17081746, the first attempt, landed on a V100 because the GPU type was not specified, and failed with "no kernel image is available". All sbatch files now request typed GPUs.)
+
+| Model | Batch | Step (ms) | Kernel time (ms) | GPU idle share |
+|---|---|---|---|---|
+| 1B | 1 | 9.1 | 4.7 | 48% |
+| 1B | 64 | 17.1 | 6.5 | 62% |
+| 8B | 1 | 25.1 | 23.2 | 7% |
+| 8B | 64 | 46.7 | 30.1 | 36% |
+
+This confirms the earlier L40S reading with a direct measurement: 8B on L40S is GPU-bound at small batch. At batch 64, though, a third of the step is host time (metadata for 64 sequences), so host-side work starts to matter even on the slower GPU.

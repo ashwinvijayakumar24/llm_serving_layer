@@ -40,4 +40,22 @@ At batch 64, the graph step is 12.6 ms against 8.8 ms of kernels. The remaining 
 
 - These are decode-step numbers through the scheduler, not a served workload with arrivals. The serving-level comparison (eager vs graphs, same open-loop sweep) is a separate run.
 - Prefill and mixed steps stay eager by design, so the end-to-end gain depends on how much of the workload is pure decode.
-- L40S numbers are pending (job 17082043). On L40S, 8B is GPU-bound (results/p04_profile), so the 8B gain there should be small.
+
+## L40S: the gain follows the GPU-idle share, as predicted
+
+**Job:** 17082043, 1× L40S, code `c70243e`. Artifacts: `cuda_graph_*_NVIDIA_L40S.json`, `gate_cuda_graph_17082043.log`. Kernel times are from profiler run 3 (job 17081965, `results/p04_profile/*_L40S_run3.json`).
+
+Correctness was the same as on H200: 24/24 requests token-identical for both models.
+
+| Model | Batch | Eager (ms) | Graph (ms) | Speedup | Kernel time (ms) | GPU idle share, eager |
+|---|---|---|---|---|---|---|
+| 1B | 1 | 8.97 | 4.78 | 1.88× | 4.74 | 48% |
+| 1B | 64 | 13.92 | 9.63 | 1.45× | 6.46 | 62% |
+| 8B | 1 | 25.03 | 23.26 | 1.08× | 23.23 | 7% |
+| 8B | 64 | 45.81 | 40.65 | 1.13× | 30.13 | 36% |
+
+This is the prediction from the profile, written down before the run, coming true. The speedup is large where the GPU sat idle and small where it did not:
+- 8B on L40S spends only 7% of a batch-1 step idle, so graphs save little.
+- The graph step at batch 1 (23.26 ms) equals the measured kernel time (23.23 ms). Graphs removed all the launch overhead, and what remains is the GPU's own floor.
+
+The same code gives 2.07× on H200 for 8B and 1.08× on L40S. That difference has nothing to do with the code. The H200 is faster, so it outruns the Python host and waits on it; the L40S is the bottleneck itself.
