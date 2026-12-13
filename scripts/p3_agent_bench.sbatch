@@ -35,11 +35,13 @@ mkdir -p "$OUT" logs
 PORT=6${SLURM_JOB_ID: -3}
 echo "=== job ${SLURM_JOB_ID} node $(hostname) gpu ${GPU} sha $(git rev-parse --short HEAD) kv_blocks ${SERVING_KV_BLOCKS} ==="
 for ARM in $ARMS; do
+    SLAB=""
     case $ARM in
-        pin*) POL=pin; TTL=${ARM#pin} ;;
-        *)    POL=$ARM; TTL=5 ;;
+        pin*)        POL=pin; TTL=${ARM#pin} ;;
+        offloadslab) POL=offload; TTL=5; SLAB=${SLAB_GB:-32} ;;   # pinned host slab
+        *)           POL=$ARM; TTL=5 ;;
     esac
-    SERVING_RETENTION=$POL SERVING_PIN_TTL_S=$TTL python3 -m uvicorn serving.server.app:build_default_app \
+    SERVING_SWAP_SLAB_GB=$SLAB SERVING_RETENTION=$POL SERVING_PIN_TTL_S=$TTL python3 -m uvicorn serving.server.app:build_default_app \
         --factory --host 127.0.0.1 --port "$PORT" --log-level warning \
         > "logs/p3_server_${ARM}_${SLURM_JOB_ID}.log" 2>&1 &
     PID=$!
