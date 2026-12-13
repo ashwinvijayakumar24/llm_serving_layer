@@ -344,7 +344,7 @@ def test_slow_step_trace_records_offload_steps(model, reference):
     assert steps and st.sched.slow_step_count >= len(steps)
     keys = {"total_ms", "schedule_ms", "execute_ms", "swap_out_blocks", "swap_in_blocks",
             "swap_out_ms", "swap_in_ms", "n_prefill", "n_decode", "tokens"}
-    assert keys <= set(steps[0])
+    assert keys | {"gc_ms", "reserved_delta_mb"} <= set(steps[0])
     assert any(s["swap_out_blocks"] > 0 for s in steps), "offload steps were not traced"
     assert any(s["swap_in_blocks"] > 0 for s in steps), "restore steps were not traced"
     snap = st.sched.snapshot()

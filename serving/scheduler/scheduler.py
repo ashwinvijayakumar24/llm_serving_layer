@@ -52,6 +52,7 @@ with none passed every path below behaves exactly as it did in Phase 3.
 from __future__ import annotations
 
 import collections
+import gc as _gc
 import itertools
 import time
 from collections.abc import Callable
@@ -94,6 +95,23 @@ __all__ = [
     "PreemptionPolicy",
     "PreemptionStats",
 ]
+
+
+# Python garbage-collection pause time, accumulated process-wide, so a step can
+# report how much of its wall time was a GC pass (gc.callbacks start/stop).
+_GC_PAUSE = [0.0, 0.0]          # [total seconds, start time of the current pass]
+
+
+def _gc_callback(phase: str, info: dict) -> None:
+    if phase == "start":
+        _GC_PAUSE[1] = time.perf_counter()
+    elif _GC_PAUSE[1]:
+        _GC_PAUSE[0] += time.perf_counter() - _GC_PAUSE[1]
+        _GC_PAUSE[1] = 0.0
+
+
+if _gc_callback not in _gc.callbacks:
+    _gc.callbacks.append(_gc_callback)
 
 EOS_IDS = {128001, 128008, 128009}
 
@@ -853,6 +871,8 @@ class Scheduler:
         self.step_count += 1
         stats = StepStats(step=self.step_count)
         t_start = time.perf_counter()
+        gc0 = _GC_PAUSE[0]
+        mem0 = self._reserved_bytes()
 
         self._admit_blocks_reused = 0
         self._admit_blocks_required = 0
@@ -901,7 +921,9 @@ class Scheduler:
         result = self.executor.execute(out)
         t_done = time.perf_counter()
         self._account_ops(result)
-        self._trace_step(out, result, query_lens, t_start, t_exec, t_done)
+        self._trace_step(out, result, query_lens, t_start, t_exec, t_done,
+                         gc_ms=(_GC_PAUSE[0] - gc0) * 1e3,
+                         reserved_delta=self._reserved_bytes() - mem0)
         for req in self.injected_this_step:
             if req.on_injected is not None:
                 req.on_injected(req)
@@ -927,7 +949,19 @@ class Scheduler:
         self.last_stats = stats
         return stats
 
-    def _trace_step(self, out, result, query_lens, t_start, t_exec, t_done) -> None:
+    def _reserved_bytes(self) -> int:
+        """CUDA caching-allocator reserved bytes (0 off CUDA). A step that grows
+        it called cudaMalloc; one that shrinks it hit an allocation retry,
+        which frees the cache and synchronizes."""
+        dev = getattr(self.executor, "device", None)
+        if dev is None or getattr(dev, "type", str(dev)) != "cuda":
+            return 0
+        import torch
+
+        return torch.cuda.memory_reserved(dev)
+
+    def _trace_step(self, out, result, query_lens, t_start, t_exec, t_done,
+                    gc_ms: float = 0.0, reserved_delta: int = 0) -> None:
         """
         Keep the slowest steps with what was in them (Phase 3). The agent runs
         showed server-wide stalls of 1-3 s in about one run in four; a stall is
@@ -955,6 +989,8 @@ class Scheduler:
             "n_prefill": sum(1 for q in query_lens if q > 1),
             "n_decode": sum(1 for q in query_lens if q == 1),
             "tokens": sum(query_lens),
+            "gc_ms": round(gc_ms, 1),
+            "reserved_delta_mb": round(reserved_delta / 2**20, 1),
         })
         self.slow_step_count += 1
 

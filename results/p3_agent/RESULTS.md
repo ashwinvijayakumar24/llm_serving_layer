@@ -178,6 +178,30 @@ step contained a SwapOut or SwapIn. The executor already records per-op
 swap times in `StepResult`; logging the slowest steps with their op mix
 would name the cause directly instead of testing guesses one at a time.
 
+### Slow-step trace (jobs 17105024–17105025, `trace_test/`)
+
+The scheduler now keeps every step of 250 ms or more, with its contents
+(`slow_steps` in each JSON). Two OFFLOAD runs at medium/24, no slab: seed 4
+(p99 536 ms) and seed 5 (p99 **5,401 ms**, the burst caught on record).
+
+**Finding 1: every offload stalls the server for about a third of a second.**
+29 steps carried a SwapOut. The median offload was 285 blocks (570 MiB for 8B,
+2 MiB per 16-token block) and took 327 ms, which is 1.3–3.0 GB/s. PCIe 5
+carries over 50 GB/s. The copy runs inside the executor before the forward
+pass, so every request in that step waits for it, decode included (those
+steps had 1–9 decoding sequences). This is the steady 500–850 ms tail: a
+decode token that lands behind one offload waits 330 ms. Copying into a
+pre-allocated slab (below) and moving the copy off the critical path are the
+two fixes; the first is being measured next.
+
+**Finding 2: the multi-second stalls are not offload.** The 5,339 ms step had
+NO swap ops: one 64-token prefill and 3 decodes. A 1,359 ms step (seed 5) and
+an 820 ms step (seed 4) were single 512-token prefills, also without swaps.
+Normal prefill of 512 tokens on this model takes tens of milliseconds. The
+server log has no compile messages, so one-time kernel compilation is not
+confirmed. The trace now also records Python GC pause time and CUDA allocator
+growth per step, to separate those two candidates.
+
 **What does hold.** At this point OFFLOAD (and ADAPTIVE, which reduces to
 it) recomputes 45× fewer tokens than DROP, and its median resume TTFT is about
 half of DROP's. That claim rests on medians and token counts, not the tail.
