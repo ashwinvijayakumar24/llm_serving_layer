@@ -303,6 +303,37 @@ def b4_only_warning(cells: list[Cell], scenario: str, loads: list[float]) -> str
     return None
 
 
+def working_set_scenarios(args: argparse.Namespace) -> list[Scenario]:
+    """
+    The Phase 2 hypothesis for the S5 negative result: affinity wins only when
+    the active prefix set is larger than ONE replica's cache but fits across the
+    fleet. Each ratio becomes a scenario whose prefix count makes
+    (prefixes x prefix model tokens) / replica KV tokens equal that ratio.
+    """
+    ratios = [float(x) for x in getattr(args, "ws_ratios", "").split(",") if x.strip()]
+    if not ratios:
+        return []
+    if args.replica_kv_tokens <= 0:
+        raise SystemExit("--ws-ratios needs --replica-kv-tokens")
+    prefix_model_tokens = args.shared_prefix_tokens * args.ws_token_expansion
+    out = []
+    for r in ratios:
+        k = max(1, round(r * args.replica_kv_tokens / prefix_model_tokens))
+        out.append(Scenario(
+            name=f"ws_{r:g}", structure="system", sharing_rate=1.0,
+            n_shared_prefixes=k, prefix_popularity="zipf",
+            losing_case=r < 1.0,
+            methodology_ref=f"Phase 2 §5.3, working-set ratio {r:g} ({k} prefixes)",
+            expected=("B5 (least outstanding) should win or tie: every replica can "
+                      "hold every prefix, so affinity buys nothing and concentrates load."
+                      if r < 1.0 else
+                      "affinity with a load bound should beat B5: load-blind placement "
+                      "makes every replica cache a random subset and miss; affinity "
+                      "partitions the prefixes. Pure affinity may still lose at high load."),
+        ))
+    return out
+
+
 def build_workload(sc: Scenario, n_requests: int, args: argparse.Namespace) -> Workload:
     return generate(WorkloadConfig(
         n_requests=n_requests,
@@ -315,6 +346,7 @@ def build_workload(sc: Scenario, n_requests: int, args: argparse.Namespace) -> W
         n_shared_prefixes=sc.n_shared_prefixes,
         shared_prefix_tokens=args.shared_prefix_tokens,
         prefix_popularity=sc.prefix_popularity,
+        zipf_s=getattr(args, "zipf_s", 1.1),
         name=f"p5_{sc.name}",
     ))
 
@@ -426,6 +458,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--slo-itl-ms", type=float, default=100.0)
     p.add_argument("--timeout", type=float, default=180.0)
     p.add_argument("--seed", type=int, default=20260801)
+    p.add_argument("--ws-ratios", default="",
+                   help="Phase 2 routing crossover: add one scenario ws_<r> per "
+                        "working-set ratio r = distinct prefixes x prefix tokens / "
+                        "ONE replica's KV capacity. Needs --replica-kv-tokens.")
+    p.add_argument("--replica-kv-tokens", type=int, default=0,
+                   help="One replica's KV capacity in MODEL tokens (blocks x block size).")
+    p.add_argument("--ws-token-expansion", type=float, default=1.0,
+                   help="Model tokens per generator token after prompt_text_from_ids "
+                        "and the real tokenizer (measured by the sbatch). The ratio is "
+                        "defined on model tokens, which is what the KV pool holds.")
+    p.add_argument("--zipf-s", type=float, default=1.1)
     p.add_argument("--results-dir", default="results/p5")
     p.add_argument("--label", default="s5")
     return p
@@ -433,6 +476,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 async def _amain(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    for sc in working_set_scenarios(args):
+        SCENARIOS[sc.name] = sc
     routers = parse_routers(args.router)
     loads = [float(x) for x in args.loads.split(",") if x.strip()]
     names = [s.strip() for s in args.scenarios.split(",") if s.strip()]
