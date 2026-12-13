@@ -131,6 +131,7 @@ import asyncio
 import contextlib
 import itertools
 import json
+import math
 import os
 import time
 import uuid
@@ -1015,6 +1016,7 @@ def create_app(
                     else False
                 ),
                 "attention_backend": type(getattr(scheduler, "backend", None)).__name__,
+                "tensor_parallel": getattr(getattr(scheduler, "executor", None), "tp", 1),
                 "attention_backend_fallback": getattr(
                     getattr(scheduler, "backend", None), "fallback_reason", None
                 ),
@@ -1205,8 +1207,29 @@ def build_default_app(
     # four shards), which the engine loader cannot. At tp=1 LlamaServing is
     # bit-identical to the engine's LlamaModelGPU (tests/test_llama_serving.py).
     model_cfg = load_config(weights_path)
-    weights = load_llama_weights(weights_path, model_cfg, device=device)
-    model = LlamaServing(weights, model_cfg, device=device)
+    # SERVING_TP>1 serves one model across that many GPUs (Phase 1A): the
+    # scheduler is unchanged, the executor becomes a TP group whose ranks
+    # 1..N-1 are spawned worker processes. See serving/executor/tp.py.
+    tp = int(os.environ.get("SERVING_TP", "1"))
+    executor = None
+    if tp == 1:
+        weights = load_llama_weights(weights_path, model_cfg, device=device)
+        model = LlamaServing(weights, model_cfg, device=device)
+        weight_bytes = sum(
+            t.numel() * t.element_size()
+            for t in {id(v): v for v in weights.values() if torch.is_tensor(v)}.values()
+        )
+    else:
+        from serving.model.loader import expected_local_shapes
+        from serving.parallel.context import ParallelContext
+
+        model = None
+        # Exact per-rank bytes from the shard shapes (embeddings and norms are
+        # replicated, everything else is 1/tp), known before anything loads.
+        weight_bytes = 2 * sum(
+            math.prod(shape) for shape in
+            expected_local_shapes(model_cfg, ParallelContext(rank=0, world_size=tp)).values()
+        )
     # The id the OpenAI surface reports. Defaults to the 1B id every existing
     # benchmark expects; an 8B run sets SERVING_MODEL_ID so its artifacts name it.
     if config is None and os.environ.get("SERVING_MODEL_ID"):
@@ -1214,8 +1237,8 @@ def build_default_app(
     tokenizer = HFChatTokenizer(AutoTokenizer.from_pretrained(weights_path))
 
     n_layers = model_cfg["num_hidden_layers"]
-    n_kv_heads = model_cfg["num_key_value_heads"]
-    n_heads = model_cfg["num_attention_heads"]
+    n_kv_heads = model_cfg["num_key_value_heads"] // tp      # per rank
+    n_heads = model_cfg["num_attention_heads"] // tp
     head_dim = model_cfg["head_dim"]
 
     # Size the pool from the REAL device capacity when there is one. The nominal
@@ -1224,10 +1247,6 @@ def build_default_app(
     # replica OOMs on its first full batch.
     if total_vram_bytes is None:
         total_vram_bytes = int(torch.cuda.get_device_properties(device).total_memory)
-    weight_bytes = sum(
-        t.numel() * t.element_size()
-        for t in {id(v): v for v in weights.values() if torch.is_tensor(v)}.values()
-    )
     plan = plan_kv_pool(
         total_vram_bytes=total_vram_bytes,
         model_weight_bytes=weight_bytes,
@@ -1249,7 +1268,19 @@ def build_default_app(
 
     backend = None
     fallback_reason: str | None = None
-    if prefer_flashinfer:
+    if tp > 1:
+        import atexit
+
+        from serving.executor.tp import TPExecutor
+
+        executor = TPExecutor(
+            weights_path, tp, backend_kind="flashinfer" if prefer_flashinfer else "paged_torch",
+            num_blocks=n_blocks, block_size=block_size,
+        )
+        atexit.register(executor.shutdown)
+        model, backend = executor.model, executor.backend
+        backend.fallback_reason = None
+    elif prefer_flashinfer:
         try:
             from serving.backends.flashinfer_backend import FlashInferBackend
 
@@ -1322,13 +1353,22 @@ def build_default_app(
     )
     if _preempt_env:
         sched_cfg.preemption_policy = PreemptionPolicy(_preempt_env.lower())
-    scheduler = Scheduler(model, backend, allocator, sched_cfg, prefix_cache=prefix_cache)
+    scheduler = Scheduler(model, backend, allocator, sched_cfg, prefix_cache=prefix_cache,
+                          executor=executor)
+    if executor is not None and prefix_cache is not None:
+        # Under TP a copy-on-write must happen on EVERY rank's shard, so it
+        # becomes a planned op rather than a direct call on rank 0's backend.
+        from serving.scheduler.output import CopyBlock
+
+        prefix_cache._block_copy = lambda src, dst: scheduler._pending_ops.append(
+            CopyBlock(src, dst))
     print(
         f"config: kv_blocks={allocator.num_blocks} "
         f"preemption={sched_cfg.preemption_policy} "
         f"prefix_cache={'on' if prefix_cache else 'OFF'} "
         f"prefix_cache_max_blocks={_cache_max_env or 'none'} "
         f"attention_backend={type(backend).__name__} "
+        f"tp={tp} "
         f"static_batching={_static}",
         flush=True,
     )

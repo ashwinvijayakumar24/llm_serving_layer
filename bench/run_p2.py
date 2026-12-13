@@ -223,6 +223,10 @@ async def main() -> int:
     ap.add_argument("--calibration-requests", type=int, default=10)
     ap.add_argument("--seed", type=int, default=20260801)
     ap.add_argument("--results-dir", default="results/p2")
+    ap.add_argument("--slo-ttft-ms", type=float, default=None,
+                    help="fix the TTFT SLO instead of deriving it from calibration")
+    ap.add_argument("--slo-itl-ms", type=float, default=None,
+                    help="fix the ITL p95 SLO instead of deriving it from calibration")
     ap.add_argument("--label", default="continuous",
                     help="config being measured, e.g. continuous|static")
     args = ap.parse_args()
@@ -270,6 +274,17 @@ async def main() -> int:
     # ---- 2. freeze ----
     _sanity_check(cal)
     slo = freeze_slo(cal)
+    if args.slo_ttft_ms is not None or args.slo_itl_ms is not None:
+        # A comparison ACROSS server configurations (e.g. tp=1 vs tp=4) must
+        # hold the SLO fixed, or each arm is graded against its own unloaded
+        # speed and the faster arm is penalised. The calibration is still run
+        # and recorded; it just does not set the bar.
+        slo["calibrated"] = {"ttft_ms": slo["ttft_ms"], "itl_p95_ms": slo["itl_p95_ms"]}
+        if args.slo_ttft_ms is not None:
+            slo["ttft_ms"] = args.slo_ttft_ms
+        if args.slo_itl_ms is not None:
+            slo["itl_p95_ms"] = args.slo_itl_ms
+        slo["declared"] = "fixed on the command line for a cross-configuration comparison"
     print("\n### SLO — FROZEN. Multipliers were fixed in source before any loaded run.\n")
     print(f"  TTFT      < {slo['ttft_ms']} ms   "
           f"({SLO_TTFT_MULTIPLIER}x unloaded p50 {cal['ttft_ms_p50']:.1f})")
