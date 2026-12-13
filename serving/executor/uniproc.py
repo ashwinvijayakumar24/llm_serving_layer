@@ -60,7 +60,7 @@ class UniprocExecutor:
                 result.swap_out_seconds[op.key] = time.perf_counter() - t0
             elif isinstance(op, SwapIn):
                 t0 = time.perf_counter()
-                self._swap_space().restore(op.key, list(op.block_ids))
+                self._swap_space().restore(op.key, list(op.block_ids), op.first_block)
                 result.swap_in_seconds[op.key] = time.perf_counter() - t0
             elif isinstance(op, ReleaseSwap):
                 if self._swap is not None:

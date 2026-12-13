@@ -151,6 +151,17 @@ class Request:
     """P/D decode side: connector payload to inject as this request's prompt KV."""
     on_injected: Callable[[Request], None] | None = None
     """P/D decode side: called once the pulled KV is in place (time to release the lease)."""
+    session_id: str | None = None
+    """Phase 3: the agent session this call belongs to. Its KV may be retained
+    across the tool wait that follows (serving/scheduler/retention.py)."""
+    session_returns: bool = False
+    """The client says this session will send another turn (it ended on a tool
+    call). Without it a finished session request is ordinary DROP."""
+    expected_wait_s: float | None = None
+    """Optional client hint: how long the tool will take."""
+    tool: str | None = None
+    """Optional tool name; the wait predictor keeps a history per tool."""
+    resume_history_blocks: int = 0
     state: RequestState = RequestState.WAITING
     blocks: SequenceBlocks | None = None
     output_ids: list[int] = field(default_factory=list)
@@ -420,6 +431,7 @@ class Scheduler:
         config: SchedulerConfig | None = None,
         prefix_cache: RadixCache | None = None,
         executor=None,
+        retention=None,
     ):
         # The executor owns everything physical (Phase 0.2). `model`/`backend`
         # are accepted for the uniprocess case and kept reachable as
@@ -434,6 +446,14 @@ class Scheduler:
         self.config = config or SchedulerConfig()
 
         self.prefix_cache = prefix_cache
+        # Phase 3 session KV retention. Accepts a RetentionConfig (built here) or
+        # None. The manager only stores a reference to this scheduler at
+        # construction, so building it before the remaining attributes is safe.
+        if retention is not None:
+            from serving.scheduler.retention import RetentionManager
+
+            retention = RetentionManager(self, retention)
+        self.retention = retention
         """
         Phase 4 radix prefix cache, or None.
 
@@ -525,6 +545,8 @@ class Scheduler:
         # would call it. A request that queues behind a long prefill and is
         # admitted later is still the older request.
         req.arrival_seq = next(self._arrivals)
+        if self.retention is not None:
+            self.retention.on_arrival(req)
         self.waiting.append(req)
         return True
 
@@ -615,6 +637,10 @@ class Scheduler:
             self.waiting.pop(0)
             req.blocks = SequenceBlocks(self.allocator, seq_id=next(self._seq_ids))
             self._reuse_cached_prefix(req)
+            if self.retention is not None:
+                # After the request holds its own references on the history:
+                # only now may a pin let go of them.
+                self.retention.on_admitted(req)
             req.state = RequestState.PREFILL
             self.running.append(req)
             admitted += 1
@@ -796,6 +822,9 @@ class Scheduler:
         stats.retired = self._retire_finished()
         stats.resumed = self._resume_swapped()
         stats.resumed += self._admit_prefilled()
+        if self.retention is not None:
+            self.retention.tick()
+            self.retention.before_admit()
         stats.admitted = self._admit()
         stats.preempted = self._preempt_if_needed()
 
@@ -1339,7 +1368,10 @@ class Scheduler:
         # tokens published here are prompt PLUS generated, so turn n+1, whose
         # prompt contains turn n's full history, walks straight down the trie.
         self._cache_insert(req)
-        if (req.export_kv_s is not None and req.state == RequestState.FINISHED
+        kept_by_retention = self.retention is not None and self.retention.on_retire(req)
+        if kept_by_retention:
+            pass    # PIN: the session's blocks stay referenced through the tool wait
+        elif (req.export_kv_s is not None and req.state == RequestState.FINISHED
                 and req.blocks is not None and not req.blocks.is_freed):
             # P/D prefill: keep the blocks; a decode server will pull them.
             # The prompt's KV is exactly blocks.num_tokens positions (the one
@@ -1489,6 +1521,8 @@ class Scheduler:
             snap.update({f"kv_leases_{k}": v for k, v in self.lease_stats.items()})
         if self.injecting:
             snap["injecting"] = len(self.injecting)
+        if self.retention is not None:
+            snap.update({f"retention_{k}": v for k, v in self.retention.snapshot().items()})
         snap.update(self.preemption.as_dict())
         if self.prefix_cache is not None:
             # Prefixed rather than merged flat: `evictions` means something

@@ -581,20 +581,35 @@ class KVSwapSpace:
             raise RuntimeError(f"swap key {key} stashed twice")
         self._stash[key] = self._to_host(block_ids)
 
-    def restore(self, key: int, block_ids: list[int]) -> None:
-        """Copy host storage `key` back into `block_ids`. Block COUNT must match exactly."""
+    def restore(self, key: int, block_ids: list[int], first_block: int | None = None) -> None:
+        """
+        Copy host storage `key` back into `block_ids`.
+
+        first_block None: block COUNT must match the stash exactly (preemption
+        resume restores the whole sequence, and a mismatch means logical block
+        order would shift). An int: restore the stash's blocks
+        [first_block, first_block + len(block_ids)), which must lie inside it.
+        """
         if key not in self._stash:
             raise RuntimeError(f"restore of unknown or released swap key {key}")
         k, v = self._stash[key]
-        if k.shape[1] != len(block_ids):
+        n = len(block_ids)
+        if first_block is None and k.shape[1] != n:
             raise RuntimeError(
-                f"restore mismatch for key {key}: {len(block_ids)} blocks allocated, "
+                f"restore mismatch for key {key}: {n} blocks allocated, "
                 f"{k.shape[1]} stashed. Logical block order would shift."
             )
+        first_block = first_block or 0
+        if first_block < 0 or first_block + n > k.shape[1]:
+            raise RuntimeError(
+                f"restore range [{first_block}, {first_block + n}) outside the "
+                f"{k.shape[1]} blocks stashed under key {key}"
+            )
+        sl = slice(first_block, first_block + n)
         idx = self._index(block_ids)
         for layer in range(self.backend.num_layers):
-            self.backend.k_pool[layer][idx] = k[layer].to(self.device, non_blocking=False)
-            self.backend.v_pool[layer][idx] = v[layer].to(self.device, non_blocking=False)
+            self.backend.k_pool[layer][idx] = k[layer][sl].to(self.device, non_blocking=False)
+            self.backend.v_pool[layer][idx] = v[layer][sl].to(self.device, non_blocking=False)
         if self.device.type == "cuda":
             torch.cuda.synchronize(self.device)
 

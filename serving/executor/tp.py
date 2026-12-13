@@ -142,7 +142,7 @@ class _RankState:
                 if result is not None:
                     result.swap_out_seconds[op.key] = time.perf_counter() - t0
             elif isinstance(op, SwapIn):
-                self.swap.restore(op.key, list(op.block_ids))
+                self.swap.restore(op.key, list(op.block_ids), getattr(op, "first_block", None))
                 if result is not None:
                     result.swap_in_seconds[op.key] = time.perf_counter() - t0
             elif isinstance(op, ReleaseSwap):

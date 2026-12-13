@@ -72,10 +72,20 @@ class SwapOut:
 
 @dataclass(frozen=True)
 class SwapIn:
-    """Copy host storage `key` back into `block_ids` (same logical order)."""
+    """
+    Copy host storage `key` back into `block_ids` (same logical order).
+
+    `first_block` restores a RANGE of the stash: host blocks
+    [first_block, first_block + len(block_ids)). Phase 3 OFFLOAD uses it when a
+    returning session's leading blocks are still resident in the prefix cache
+    and only the evicted tail needs to cross PCIe, and it may stop short of the
+    stash's trailing partial block. None (the default) is preemption's
+    whole-sequence restore, whose block count must match the stash exactly.
+    """
 
     key: int
     block_ids: tuple[int, ...]
+    first_block: int | None = None
 
 
 @dataclass(frozen=True)
