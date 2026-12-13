@@ -5,15 +5,15 @@
 #   pd_host    1 prefill + 1 decode replica, KV staged through host memory
 # Prompt-heavy by default (2048 in / 128 out), where P/D is supposed to help:
 # long prefills no longer stall the decode batch.
-#   sbatch --partition=gpu-h200 --gres=gpu:h200:2 scripts/pd_bench.sbatch
-#   sbatch --partition=gpu-l40s --gres=gpu:2 scripts/pd_bench.sbatch
+#   sbatch --partition=gpu-h200 --gres=gpu:h200:2 --cpus-per-task=16 scripts/pd_bench.sbatch
+#   sbatch --partition=gpu-l40s --gres=gpu:l40s:2 scripts/pd_bench.sbatch
 #SBATCH --job-name=pd_bench
 #SBATCH --account=paceship-simpliearn
 #SBATCH --qos=embers
 #SBATCH --partition=gpu-l40s
-#SBATCH --gres=gpu:2
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=128G
+#SBATCH --gres=gpu:l40s:2
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=96G
 #SBATCH --time=03:00:00
 #SBATCH --output=logs/pd_bench_%j.out
 #SBATCH --error=logs/pd_bench_%j.out

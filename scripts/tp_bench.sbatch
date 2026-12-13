@@ -3,7 +3,7 @@
 # open-loop sweep, SLO FIXED across arms. Run once on NVLink (H100/H200) and
 # once on PCIe (L40S); results/p1a_tp/serving/<GPU>/.
 #   sbatch --partition=gpu-h200 --gres=gpu:h200:4 scripts/tp_bench.sbatch
-#   sbatch --partition=gpu-l40s --gres=gpu:4 scripts/tp_bench.sbatch
+#   sbatch --partition=gpu-l40s --gres=gpu:l40s:4 --cpus-per-task=16 scripts/tp_bench.sbatch
 #SBATCH --job-name=tp_bench
 #SBATCH --account=paceship-simpliearn
 #SBATCH --qos=embers

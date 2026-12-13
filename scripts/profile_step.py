@@ -111,6 +111,20 @@ def profile_point(model, cfg, kind, batch, ctx, steps, dev):
         rec["step_ms"] = 1e3 * (t1 - t0)
         rec["sched_ms"] = rec["step_ms"] - rec["exec_ms"]
         rows.append(rec)
+    # TRUE device time. CUDA events bracketing the forward include every gap
+    # in which the GPU sat idle waiting for Python to launch the next kernel,
+    # so when the step is launch-bound gpu_ms ~= fwd_cpu_ms and hides exactly
+    # the overhead this profile exists to find (seen in job 17081509, 1B on
+    # L40S). Summing kernel durations from the profiler does not have that gap.
+    from torch.profiler import ProfilerActivity, profile
+
+    prof_steps = 4
+    with profile(activities=[ProfilerActivity.CUDA]) as prof:
+        for _ in range(prof_steps):
+            sched.step()
+        torch.cuda.synchronize()
+    kernel_us = sum(e.self_device_time_total for e in prof.key_averages())
+    kernel_ms = kernel_us / 1e3 / prof_steps
     del sched, be
     torch.cuda.empty_cache()
 
@@ -120,7 +134,12 @@ def profile_point(model, cfg, kind, batch, ctx, steps, dev):
     keys = ["step_ms", "sched_ms", "meta_ms", "fwd_cpu_ms", "gpu_ms", "sample_ms"]
     res = {k: med(k) for k in keys}
     res["p90_step_ms"] = sorted(r["step_ms"] for r in rows)[int(0.9 * (len(rows) - 1))]
-    res["host_fraction"] = max(0.0, 1 - res["gpu_ms"] / res["step_ms"])
+    res["kernel_ms"] = kernel_ms
+    # GPU idle share of the step: what CUDA graphs (or any launch-overhead fix)
+    # could at best recover. The decision input for 0.5.
+    res["host_fraction"] = max(0.0, 1 - kernel_ms / res["step_ms"])
+    res["event_host_fraction"] = max(0.0, 1 - res["gpu_ms"] / res["step_ms"])
+    res["launch_bound"] = res["fwd_cpu_ms"] >= 0.9 * res["gpu_ms"]
     res["decode_tok_per_s"] = batch / (res["step_ms"] / 1e3)
     res.update(batch=batch, ctx=ctx, backend=kind, samples=len(rows))
     return res
