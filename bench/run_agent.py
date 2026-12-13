@@ -43,6 +43,9 @@ from pathlib import Path
 import httpx
 
 REGIMES = {"fast": 0.1, "medium": 2.0, "slow": 20.0}
+# Measured from job 17082777: prompts of ~35,500 chars hit the 8,192-token cap,
+# about 4.3 chars per token; a generated word is ~1.5 tokens, so ~6.5 chars.
+CHARS_PER_WORD = 7
 WORDS = ("alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi "
          "omicron pi rho sigma tau upsilon phi chi psi omega").split()
 
@@ -73,12 +76,14 @@ class SessionRecord:
     finished: float | None = None
     llm_seconds: float = 0.0
     ok: bool = True
+    ended_by_context: bool = False
 
 
 @dataclass
 class Collector:
     turns: list[TurnRecord] = field(default_factory=list)
     sessions: list[SessionRecord] = field(default_factory=list)
+    truncated_results: int = 0
 
 
 async def run_turn(client, url, messages, session_id, returns, tool, max_tokens, timeout):
@@ -123,6 +128,24 @@ async def agent(idx, args, url, deadline, col: Collector, rng: random.Random):
             wait = 0.0
             for t in range(n_turns):
                 returns = t < n_turns - 1
+                result = 0
+                if returns:
+                    # Plan the tool result BEFORE sending, so session_returns is
+                    # truthful. Agents truncate tool output to fit their context
+                    # window; one that cannot fit a minimal result ends here.
+                    # Without this, long sessions were REJECTED by the server's
+                    # prompt cap (job 17082777: 50 of 762 turns), and every arm
+                    # silently lost its longest sessions.
+                    result = int(min(4000, max(200, rng.lognormvariate(math.log(600), 0.8))))
+                    used = sum(len(m["content"]) for m in messages)
+                    room = (args.max_context_chars - used
+                            - args.output_tokens * CHARS_PER_WORD) // CHARS_PER_WORD
+                    if room < 200:
+                        returns = False
+                        rec.ended_by_context = True
+                    elif result > room:
+                        result = int(room)
+                        col.truncated_results += 1
                 sent = time.monotonic()
                 try:
                     ttft, e2e, text, ok = await run_turn(
@@ -139,7 +162,6 @@ async def agent(idx, args, url, deadline, col: Collector, rng: random.Random):
                 if not returns:
                     break
                 wait = rng.lognormvariate(math.log(wait_median), args.wait_sigma)
-                result = int(min(4000, max(200, rng.lognormvariate(math.log(600), 0.8))))
                 await asyncio.sleep(wait)
                 messages = messages + [
                     {"role": "assistant", "content": text},
@@ -200,6 +222,8 @@ async def main_async(args):
         "duration_s": args.duration, "warmup_s": warm,
         "turns_sent": len(col.turns), "turns_failed": sum(not t.ok for t in col.turns),
         "sessions_completed": len(done),
+        "sessions_ended_by_context": sum(s.ended_by_context for s in done),
+        "tool_results_truncated": col.truncated_results,
         "resume_ttft_ms": {"n": len(resume), "p50": pct(resume, 50), "p90": pct(resume, 90),
                            "p99": pct(resume, 99),
                            "mean": statistics.fmean(resume) if resume else None},
@@ -250,6 +274,8 @@ def build_parser():
     p.add_argument("--max-turns", type=int, default=10)
     p.add_argument("--wait-sigma", type=float, default=1.0)
     p.add_argument("--slo-ttft-ms", type=float, default=1000)
+    p.add_argument("--max-context-chars", type=int, default=32000,
+                   help="per-session context budget; keep under the server's prompt cap")
     p.add_argument("--timeout", type=float, default=300)
     p.add_argument("--seed", type=int, default=20261213)
     p.add_argument("--out", required=True)
