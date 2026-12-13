@@ -160,6 +160,19 @@ class _RankState:
         runner.capture()
         self.graph_runner = runner
 
+    def release(self) -> None:
+        """
+        Drop captured graphs before the process group goes away. A live graph
+        that holds NCCL work makes destroy_process_group hang (diagnosis job
+        17099900); releasing it and synchronizing first shuts down in 0.5 s
+        (job 17101839).
+        """
+        if self.graph_runner is not None:
+            import torch
+
+            self.graph_runner = None
+            torch.cuda.synchronize()
+
     def run(self, plan: WirePlan, result: StepResult | None):
         from serving.engine_iface.batch import build_batch_meta, build_token_tensor
 
@@ -262,6 +275,8 @@ def tp_worker_main(rank: int, world: int, port: int, weights_path: str, devices:
             if plan.shutdown:
                 break
             state.run(plan, None)
+        state.release()
+        dist.barrier(group=ctrl)                  # every rank released its graphs
     finally:
         dist.destroy_process_group()
 
@@ -360,6 +375,8 @@ class TPExecutor:
             import torch.distributed as dist
 
             self._broadcast(WirePlan(step=-1, page_size=0, shutdown=True))
+            self._state.release()
+            dist.barrier(group=self._ctrl)        # pairs with the workers' barrier
             self._workers.join()
             dist.destroy_process_group()
             self._workers = None

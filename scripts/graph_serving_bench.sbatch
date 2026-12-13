@@ -2,6 +2,7 @@
 # Phase 0.5 served: eager vs CUDA-graph decode, one GPU, same open-loop sweep and
 # a FIXED SLO, decode-heavy (512 in / 256 out). results/p05_cuda_graph/serving/<GPU>/
 #   sbatch scripts/graph_serving_bench.sbatch                                   (H200)
+#   TP=2 sbatch --gres=gpu:h200:2 scripts/graph_serving_bench.sbatch           (tensor parallel, -> serving_tp2/)
 #   sbatch --partition=gpu-l40s --gres=gpu:l40s:1 --cpus-per-task=4 scripts/graph_serving_bench.sbatch
 #SBATCH --job-name=graph_serving
 #SBATCH --account=paceship-simpliearn
@@ -26,9 +27,12 @@ export LLM_WEIGHTS_PATH="${LLM_WEIGHTS_PATH:-$HOME/ps-simpliearn-0/weights/Llama
 export SERVING_MODEL_ID="${SERVING_MODEL_ID:-llama-3.1-8b-instruct}"
 export SERVING_REQUIRE_FLASHINFER=1
 GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1 | tr ' ' '_')
+TP=${TP:-1}
+export SERVING_TP=$TP
 OUT="results/p05_cuda_graph/serving/${GPU}"
+[ "$TP" -gt 1 ] && OUT="results/p05_cuda_graph/serving_tp${TP}/${GPU}"
 mkdir -p "$OUT" logs
-echo "=== job ${SLURM_JOB_ID} node $(hostname) gpu ${GPU} sha $(git rev-parse --short HEAD) ==="
+echo "=== job ${SLURM_JOB_ID} node $(hostname) gpu ${GPU} sha $(git rev-parse --short HEAD) tp ${TP} ==="
 PORT=7${SLURM_JOB_ID: -3}   # 7000-7999; "97" + 3 digits exceeded 65535 (job 17082202)
 for ARM in eager graphs; do
     CG=0; [ "$ARM" = graphs ] && CG=1
@@ -43,7 +47,11 @@ for ARM in eager graphs; do
         --slo-ttft-ms "${SLO_TTFT_MS:-1000}" --slo-itl-ms "${SLO_ITL_MS:-50}" --seed 20261213 \
         || echo "!!! sweep $ARM failed"
     curl -s "http://127.0.0.1:$PORT/health" > "$OUT/health_${ARM}_${SLURM_JOB_ID}.json"
-    kill $PID; wait $PID 2>/dev/null; sleep 5
+    kill $PID
+    # A TP server that cannot tear down would hang here; cap it (job 17082991).
+    for i in $(seq 1 60); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+    kill -0 $PID 2>/dev/null && { echo "!!! server $ARM did not exit in 60 s"; kill -9 $PID; pkill -9 -P $PID; }
+    wait $PID 2>/dev/null; sleep 5
 done
 ls -1 "$OUT"
 echo "=== graph_serving done ==="
