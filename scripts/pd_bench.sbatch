@@ -43,13 +43,21 @@ start () {   # $1=name $2=port $3..=env
         --host 127.0.0.1 --port "$port" --log-level warning \
         > "logs/pd_${name}_${SLURM_JOB_ID}.log" 2>&1 &
     PIDS+=($!)
-    for i in $(seq 1 600); do
+    for i in $(seq 1 ${HEALTH_TIMEOUT_S:-900}); do
         curl -sf "http://127.0.0.1:${port}/health" >/dev/null 2>&1 && { echo "  $name up :$port (${i}s)"; return 0; }
         sleep 1
     done
-    echo "FATAL: $name not healthy"; tail -30 "logs/pd_${name}_${SLURM_JOB_ID}.log"; return 1
+    # Where is it stuck? The server dumps all thread stacks on SIGUSR1.
+    kill -USR1 "${PIDS[-1]}" 2>/dev/null; sleep 3
+    echo "FATAL: $name not healthy"; tail -60 "logs/pd_${name}_${SLURM_JOB_ID}.log"; return 1
 }
-stop_all () { for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; PIDS=(); sleep 5; }
+stop_all () {
+    for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null; done
+    sleep 10
+    for p in "${PIDS[@]:-}"; do kill -9 "$p" 2>/dev/null; done
+    wait 2>/dev/null; PIDS=(); sleep 5
+    nvidia-smi --query-gpu=index,memory.used --format=csv,noheader
+}
 trap stop_all EXIT
 sweep () {   # $1=label
     python3 -m bench.run_p2 --url "http://127.0.0.1:${FRONT}/v1/chat/completions" --label "$1" \
@@ -66,13 +74,13 @@ snap () {    # $1=label $2..=urls
 for ARM in ${ARMS:-colocated pd_ipc pd_host}; do
     echo; echo "############ ${ARM} ############"
     if [ "$ARM" = colocated ]; then
-        start r0 $R0 SERVING_DEVICE=cuda:0 || continue
+        start r0 $R0 SERVING_DEVICE=cuda:0 || { stop_all; continue; }
         start r1 $R1 SERVING_DEVICE=cuda:1 || { stop_all; continue; }
         APP=scripts._router_entry:app start router $FRONT ROUTER_POLICY=least_outstanding \
             ROUTER_REPLICAS="http://127.0.0.1:$R0,http://127.0.0.1:$R1" || { stop_all; continue; }
     else
         T=cuda_ipc; [ "$ARM" = pd_host ] && T=host
-        start prefill $R0 SERVING_DEVICE=cuda:0 || continue
+        start prefill $R0 SERVING_DEVICE=cuda:0 || { stop_all; continue; }
         start decode $R1 SERVING_DEVICE=cuda:1 || { stop_all; continue; }
         APP=serving.pd.proxy:build_pd_proxy start proxy $FRONT PD_TRANSPORT=$T \
             PD_PREFILL_URLS="http://127.0.0.1:$R0" PD_DECODE_URLS="http://127.0.0.1:$R1" \

@@ -134,6 +134,7 @@ import itertools
 import json
 import math
 import os
+import signal
 import time
 import uuid
 from collections.abc import AsyncGenerator, Sequence
@@ -154,6 +155,12 @@ from serving.scheduler.scheduler import Request as SchedRequest
 # Seconds a single engine step may run before every thread's stack is dumped
 # to stderr (0 = off). Diagnostic for wedged steps; see EngineLoop.run.
 _STEP_WATCHDOG_S = float(os.environ.get("SERVING_STEP_WATCHDOG_S", "0"))
+
+# `kill -USR1 <pid>` prints every thread's stack to stderr without stopping the
+# server. Benchmark scripts send it when a server misses its health deadline
+# (job 17099905: a replica printed its config and then went silent for 600 s).
+if hasattr(signal, "SIGUSR1"):
+    faulthandler.register(signal.SIGUSR1, all_threads=True)
 
 __all__ = [
     "ChatMessage",
