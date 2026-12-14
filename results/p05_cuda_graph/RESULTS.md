@@ -139,3 +139,14 @@ two ranks ran different numbers of forward passes. The earlier eager TP
 serving run on L40S (job 17081960) did not hit this, so the trigger is not
 yet known. Until it is found, the eager tp=2 serving numbers are missing,
 and eager TP serving must be treated as unreliable.
+
+**More evidence (job 17081615, 4×H200, commit c348f23).** The older TP
+serving benchmark, from before any graph or trace code existed, froze the
+same way at tp=2: every request at 2 and 4 req/s timed out. So the freeze
+is not caused by the recent changes. The earlier tp=2/tp=4 eager serving
+run on L40S (job 17081960) completed, so the trigger may be specific to
+the H200 nodes. The saved `/health` of the job 17106105 server shows rank 0
+was blocked, not crashed: 32 running and 1,024 waiting requests, and its
+only error ("gloo connection closed by peer") came after rank 1 was killed
+by the 600 s NCCL timeout. Job 17119079 re-runs it with a step watchdog
+that dumps every thread's stack after 60 s.
