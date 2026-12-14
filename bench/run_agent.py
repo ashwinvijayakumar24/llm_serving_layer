@@ -86,10 +86,17 @@ class Collector:
     truncated_results: int = 0
 
 
-async def run_turn(client, url, messages, session_id, returns, tool, max_tokens, timeout):
+async def run_turn(client, url, messages, session_id, returns, tool, max_tokens, timeout,
+                   model=None, hints=True):
     body = {"messages": messages, "max_tokens": max_tokens, "ignore_eos": True,
-            "stream": True, "session_id": session_id, "session_returns": returns,
-            "tool": tool}
+            "stream": True}
+    if hints:
+        # Our server's retention policies read these. Other engines get the
+        # same trace without them (--no-session-hints): their only lever is
+        # prefix caching, which is the reference the plan asks for (§6.3).
+        body.update(session_id=session_id, session_returns=returns, tool=tool)
+    if model:
+        body["model"] = model
     t0 = time.monotonic()
     ttft = None
     text = []
@@ -97,18 +104,34 @@ async def run_turn(client, url, messages, session_id, returns, tool, max_tokens,
         if r.status_code != 200:
             await r.aread()
             return None, None, "", False
+        finish, failed = None, False
         async for line in r.aiter_lines():
-            if not line.startswith("data:") or line.strip() == "data: [DONE]":
+            if not line.startswith("data:"):
+                continue
+            if line.strip() == "data: [DONE]":
+                finish = finish or "done"
                 continue
             try:
-                delta = json.loads(line[5:])["choices"][0].get("delta", {})
-            except (ValueError, KeyError, IndexError):
+                obj = json.loads(line[5:])
+            except ValueError:
                 continue
+            if "error" in obj:
+                failed = True               # router/proxy error frame: not a completed turn
+                continue
+            try:
+                choice = obj["choices"][0]
+            except (KeyError, IndexError):
+                continue                    # e.g. vLLM's trailing usage-only chunk
+            delta = choice.get("delta") or {}
             if delta.get("content"):
                 if ttft is None:
                     ttft = time.monotonic() - t0
                 text.append(delta["content"])
-    return ttft, time.monotonic() - t0, "".join(text), True
+            if choice.get("finish_reason"):
+                finish = choice["finish_reason"]
+    # A turn counts only if the stream really finished, and not with an error.
+    ok = finish is not None and finish != "error" and not failed
+    return ttft, time.monotonic() - t0, "".join(text), ok
 
 
 async def agent(idx, args, url, deadline, col: Collector, rng: random.Random):
@@ -150,7 +173,8 @@ async def agent(idx, args, url, deadline, col: Collector, rng: random.Random):
                 try:
                     ttft, e2e, text, ok = await run_turn(
                         client, url, messages, sid, returns, "tool", args.output_tokens,
-                        args.timeout)
+                        args.timeout, model=getattr(args, "model", None),
+                        hints=getattr(args, "session_hints", True))
                 except Exception:  # noqa: BLE001 — a failed turn is data
                     ttft, e2e, text, ok = None, None, "", False
                 col.turns.append(TurnRecord(sid, t, sent - args.t0, ttft, e2e,
@@ -186,7 +210,12 @@ async def server_stats(base: str, replicas: list[str]) -> dict:
     """
     async with httpx.AsyncClient() as c:
         if not replicas:
-            return {"scheduler": (await c.get(f"{base}/health")).json().get("scheduler", {})}
+            r = await c.get(f"{base}/health")
+            try:
+                health = r.json()
+            except ValueError:
+                health = {}            # vLLM and SGLang answer /health with no JSON body
+            return {"scheduler": (health or {}).get("scheduler", {})}
         total: dict = {}
         per = []
         for r in replicas:
@@ -251,6 +280,7 @@ async def main_async(args):
                             and "rate" not in k)
     res = {
         "label": args.label, "regime": args.regime, "agents": args.agents,
+        "session_hints": getattr(args, "session_hints", True),
         "duration_s": args.duration, "warmup_s": warm,
         "turns_sent": len(col.turns), "turns_failed": sum(not t.ok for t in col.turns),
         "sessions_completed": len(done),
@@ -323,6 +353,10 @@ def build_parser():
     p.add_argument("--timeout", type=float, default=300)
     p.add_argument("--seed", type=int, default=20261213)
     p.add_argument("--out", required=True)
+    p.add_argument("--model", default=None,
+                   help="model name to send; vLLM/SGLang need their --served-model-name")
+    p.add_argument("--no-session-hints", dest="session_hints", action="store_false",
+                   help="omit session_id/session_returns/tool (for other engines)")
     return p
 
 
