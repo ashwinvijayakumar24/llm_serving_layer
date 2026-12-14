@@ -1,0 +1,13 @@
+config: kv_blocks=264950 preemption=recompute prefix_cache=on prefix_cache_max_blocks=none attention_backend=FlashInferBackend tp=4 cuda_graphs=off static_batching=False
+[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer TokenizersBackend. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+[rank3]:[W1214 12:47:08.430861694 TCPStore.cpp:125] [c10d] recvValue failed on SocketImpl(fd=53, addr=[localhost]:56170, remote=[localhost]:59689): Failed to recv, got 0 bytes. Connection was likely closed. Did the remote server shutdown or crash?
+Exception raised from recvBytes at /pytorch/torch/csrc/distributed/c10d/Utils.hpp:682 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x9d (0x15549ead4fad in /storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/lib/libc10.so)
+frame #1: <unknown function> + 0x68f513d (0x1554bd67d13d in /storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/lib/libtorch_cpu.so)
+frame #2: c10d::TCPStore::check(std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > const&) + 0x383 (0x1554bd676403 in /storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/lib/libtorch_cpu.so)
+frame #3: c10d::ProcessGroupNCCL::HeartbeatMonitor::runLoop() + 0x436 (0x15549fa76c56 in /storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/lib/libtorch_cuda.so)
+frame #4: <unknown function> + 0xe20d3 (0x155523cc80d3 in /usr/local/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/lib64/libstdc++.so.6)
+frame #5: <unknown function> + 0x8b529 (0x15555528b529 in /lib64/libc.so.6)
+frame #6: <unknown function> + 0x110710 (0x155555310710 in /lib64/libc.so.6)
+
+[rank3]:[W1214 12:47:08.439179391 ProcessGroupNCCL.cpp:1899] [PG ID 0 PG GUID 0(default_pg) Rank 3] Failed to check the "should dump" flag on TCPStore, (maybe TCPStore server has shut down too early), with error: Failed to recv, got 0 bytes. Connection was likely closed. Did the remote server shutdown or crash?

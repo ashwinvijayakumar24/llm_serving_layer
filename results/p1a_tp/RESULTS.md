@@ -122,3 +122,68 @@ SLO 2,000 ms TTFT / 150 ms ITL.
    goodput is not a useful comparison here. TTFT p50 and ITL p50 are.
    The driver exits non-zero because it flagged cells as not steady state,
    which is why the log says "sweep failed" for tp=4. The data is complete.
+
+## TP serving curves on H200 (job 17140761, `serving/NVIDIA_H200/run_17140761/`)
+
+8B (`unsloth/Llama-3.1-8B-Instruct` mirror), 4×H200 with all-to-all NVLink
+(NV18), eager (no CUDA graphs), commit 1c447b1 (includes the 4 GB per-rank TP
+headroom). `bench.run_p2` open loop, Poisson arrivals, prompts sized in real
+tokens (`--prompt-unit token`, mean 512), up to 128 output tokens, SLO fixed
+for all arms at 1,000 ms TTFT / 100 ms p95 ITL. embers QOS, so not publishable.
+The per-rate JSONs label the model `llama-3.2-1b`: that is the client's label
+only; the server log confirms `SERVING_MODEL_ID=llama-3.1-8b-instruct`.
+
+The run finished in 28 minutes with no fatal step, no NCCL timeout and no
+memory error at tp=2 or tp=4. That is the first clean tp=4 run on H200.
+
+| Rate (req/s) | tp=1 attainment / goodput | tp=2 attainment / goodput | tp=4 attainment / goodput |
+|---|---|---|---|
+| 1 | 100% / 1.07 | 54% / 0.57 | 54% / 0.57 |
+| 2 | 100% / 2.12 | 31% / 0.65 | 31% / 0.65 |
+| 4 | 99% / 3.95 | 14% / 0.57 | 14% / 0.57 |
+| 8 | 83% / 7.00 | 0% | 0% |
+| 12 | 60% / 7.55 | 0% | 0% |
+| 16 | 23% / 3.80 | 0% | 0% |
+| 24 | 0% | 0% | 0% |
+
+Mean time per output token (TPOT), the metric every miss is on:
+
+| Rate | tp=1 | tp=2 | tp=4 |
+|---|---|---|---|
+| unloaded | 16.5 ms | 22.9 ms | 23.8 ms |
+| 1 | 36 ms | 79 ms | 82 ms |
+| 2 | 61 ms | 99 ms | 99 ms |
+| 4 | 79 ms | 115 ms | 114 ms |
+| 8 | 95 ms | 129 ms | 131 ms |
+
+**Findings.**
+
+1. **On H200, TP makes an 8B model worse, not better.** One H200 holds the
+   whole model with room to spare, so TP buys no memory it needs. What it adds
+   is communication: an 8B forward makes 64 all-reduces, plus a plan broadcast
+   from rank 0 every step. Peak goodput falls from 7.55 req/s at tp=1 to
+   0.65 req/s at tp=2 and tp=4.
+2. **tp=4 is no faster than tp=2.** Unloaded TPOT is 22.9 ms against 23.8 ms,
+   and the loaded rows match to the millisecond. If the step were compute- or
+   bandwidth-bound, splitting the weights four ways would help. It doesn't, so
+   the step is dominated by fixed per-step costs (kernel launches, the
+   all-reduce latency and the plan broadcast), which don't shrink with more
+   GPUs. This is the same launch-bound picture CUDA graphs fixed at tp=2
+   (results/p05_cuda_graph, job 17140760: 23.0 → 8.2 ms).
+3. **The tp=2 and tp=4 attainment rows are identical, and that is real.** With
+   a fixed seed, both runs get the same requests, and the misses are the same
+   long-output requests: a request with few output tokens finishes before the
+   batch grows, so its TPOT stays under 100 ms. TPOT means differ slightly
+   between the two, which confirms they are separate runs.
+4. **Contrast with L40S (job 17081960 above).** There, TP moved the knee from
+   4 to 12 req/s, because an L40S is memory-bandwidth-bound for 8B and TP adds
+   bandwidth and KV pool. TP is a fix for a memory limit; on a GPU without one,
+   it only adds overhead. A fair H200 TP test needs a model that doesn't fit
+   one GPU (70B), which is out of scope here.
+5. TTFT stays low (p50 150–230 ms) at every rate until 16 req/s for tp=2/4 and
+   24 req/s for tp=1. Prefill is not where TP loses.
+
+Not comparable to job 17140760: that run used 1,580-token prompts and a 50 ms
+ITL target, this one 512-token prompts and 100 ms.
+
+Logs: `logs/tp_bench_17140761.out`, `logs/server_tp_tp{1,2,4}_17140761.log`.

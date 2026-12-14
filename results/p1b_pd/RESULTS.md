@@ -176,3 +176,60 @@ Fixes (commit after 1ab0d49):
 
 Follow-up, not built: run the KV pull on a side CUDA stream and admit the
 sequence a step later, so a transfer overlaps decode instead of stalling it.
+
+## Job 17144372 (commit 2eb5ae5: shed before download, gc.freeze)
+
+Same setup as 17138567: 8B on 2×L40S, 2,048-token prompts, 128 output tokens,
+SLO 2,000 ms TTFT / 150 ms p95 ITL for every arm. Data in
+`NVIDIA_L40S/run_17144372/`, logs in `logs/*17144372*`.
+
+### What changed
+
+* **pd_host no longer runs out of memory.** The run finished all three arms.
+  Shedding before the download works.
+* **Colocated and pd_ipc reproduce 17138567** within noise. Colocated: 100%,
+  100%, 91%, 70%, 14%, 0% at 0.5–6 req/s (17138567: 100, 100, 91, 55, 12, 1).
+  pd_ipc: 100%, 88%, 34%, 0% at 0.5–3 req/s, 0 expired leases, the same
+  412 GB over 1,589 pulls at about 47 ms each.
+* **gc.freeze:** decode-side slow steps (over 250 ms) fell from 4 to 1 in
+  pd_ipc. That is a small sample and only suggestive.
+
+### pd_host: the headline numbers are wrong, and why
+
+The summary reports pd_host attainment of 47–65% at 1–3 req/s, which would
+beat pd_ipc. **It does not.** Two bugs made the result look better than it was:
+
+1. **Failures were scored as completions.** The proxy's own counter shows
+   1,034 of 1,589 requests failed at decode. When the decode replica shed a
+   request (429), the proxy streamed the prefill's first token, then
+   `finish_reason: "error"` and `[DONE]`. The load generator saw a token and a
+   finish, and recorded "completed". Counting requests that got only one or two
+   tokens, at least half of all pd_host requests failed at every rate from
+   1 req/s up (30 of 64 at 1 req/s, 310 of 369 at 6 req/s). A one-token
+   request has no inter-token gap, so it passed the SLO.
+2. **The decode replica was starved by its own event loop.** The engine loop
+   runs as a task on the same asyncio loop as the HTTP handlers. Packing the
+   ~250 MB payload (GPU gather + `torch.save` on prefill) and unpacking it
+   (`torch.load` on decode) ran synchronously on that loop, so each transfer
+   froze every running sequence. Requests that did finish averaged 660 ms per
+   token at 0.5 req/s (pd_ipc: 64 ms) and 1.3–2.7 s at higher rates. The
+   stalls kept the decode budget full, which caused the 429s in item 1.
+
+The first 429 was also final: the proxy gave up even though the prefill lease
+still held the KV for another 30 s. 706 leases expired on the prefill side.
+
+### Fixes (commit d25e32d)
+
+* Host KV pack and unpack run in a worker thread (`asyncio.to_thread`).
+* The proxy retries decode 429s with backoff (50 ms doubling to 1 s), up to
+  80% of the lease. Counted as `decode_retries` in the proxy's `/health`.
+* A decode failure after the first token now ends the stream with an error
+  frame and no finish or `[DONE]`, the same convention as the router. The load
+  generator also treats `finish_reason: "error"` as an error.
+* Tests fail without each fix: `test_proxy_retries_decode_429_instead_of_failing`,
+  `test_proxy_decode_failure_mid_stream_is_not_a_completion`,
+  `test_in_band_error_finish_is_an_error_not_a_completion`.
+
+Earlier results are not affected: colocated runs go through the router, which
+already used the error-frame convention, and pd_ipc's proxy reported 0 errors
+in both 17138567 and 17144372. Rerun: job 17157096.
