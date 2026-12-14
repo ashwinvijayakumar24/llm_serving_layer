@@ -26,7 +26,12 @@ likely this same leaked replica, not another user's job. The GPU preflight
 check passed in both jobs, which is consistent with that: the memory was
 taken after the job started.
 
-Fixes (resubmitted as job 17120439):
+**Root cause found (job 17120439).** The replica was not hung. The script
+built its ports as `95${B}1`, where `B` is the job ID's last two digits, so
+the port was 95391 here and 95581 in job 17081958. Ports stop at 65535, so
+no replica could ever bind, and the health check could never pass. Both P/D
+failures came from this single bug. Ports are now `7${B}1`–`7${B}3`, which
+stays in range. The fixes below stay in place as well:
 - a failed start now stops every server already started, with `kill -9`
   and a GPU memory printout;
 - the health deadline is `HEALTH_TIMEOUT_S` (default 900 s);

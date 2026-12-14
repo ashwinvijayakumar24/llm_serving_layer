@@ -35,7 +35,9 @@ mkdir -p "$OUT" logs
 nvidia-smi topo -m | tee "$OUT/topo_${SLURM_JOB_ID}.txt"
 echo "=== job ${SLURM_JOB_ID} node $(hostname) gpu ${GPU} sha $(git rev-parse --short HEAD) ==="
 B=${SLURM_JOB_ID: -2}
-R0=95${B}1; R1=95${B}2; FRONT=96${B}1
+# Ports must stay <= 65535: "95${B}1" was 95391 for job 17120439 and 95581
+# for 17081958, so no replica could ever bind and the health wait timed out.
+R0=7${B}1; R1=7${B}2; FRONT=7${B}3
 PIDS=()
 start () {   # $1=name $2=port $3..=env
     local name=$1 port=$2; shift 2
