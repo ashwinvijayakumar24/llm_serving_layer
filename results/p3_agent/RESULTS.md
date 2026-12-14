@@ -302,5 +302,7 @@ finished in the 160 s measured window.
 - vLLM and SGLang on the same agent trace, KV capped to the same 65,536 tokens,
   no session hints (prefix caching is their only lever): job 17158040,
   `scripts/p3_agent_xengine.sbatch`. Turns now count as ok only if the stream
-  really finishes (commit 2f97349); earlier runs went through our server
-  directly, which never sends error frames mid-stream, so they are unaffected.
+  really finishes (commit 2f97349). Earlier results are unaffected: the
+  single-replica runs talk to our server directly, and in the two-replica
+  session-routing runs (job 17083032) the router recorded
+  `failed_midstream_total` = 0 for every policy and agent count.
