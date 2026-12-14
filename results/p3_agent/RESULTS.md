@@ -296,3 +296,11 @@ finished in the 160 s measured window.
    against 95 for least_outstanding (+24%), with a 33% lower resume p50 and a
    41% lower resume p99. bounded_load_hash completes the most sessions (162)
    but with a worse tail.
+
+## Pending (submitted 2026-12-14)
+
+- vLLM and SGLang on the same agent trace, KV capped to the same 65,536 tokens,
+  no session hints (prefix caching is their only lever): job 17158040,
+  `scripts/p3_agent_xengine.sbatch`. Turns now count as ok only if the stream
+  really finishes (commit 2f97349); earlier runs went through our server
+  directly, which never sends error frames mid-stream, so they are unaffected.

@@ -155,8 +155,11 @@ this project does not do. KEDA was not run: the router already owns
 `.spec.replicas`, and a ScaledObject on the same Deployment would be a second
 controller writing the same field.
 
-## Pending
+## Pending (submitted 2026-12-14)
 
-- The routing sweep with one GPU per replica (4×L40S).
-- A queue-signal arm that counts 429s as demand.
-- Mock-replica fidelity: fit the mock's prefill coefficient to these runs.
+- The routing sweep with one GPU per replica (4×L40S, `SLOTS=0,1,2,3`): job
+  17158146.
+- A queue-signal arm that counts 429s as demand: the `queue_shed` signal
+  (commit 45257b8). Rerun of all six autoscaling arms on one node: job 17158142.
+- Mock-replica fidelity: `scripts/fit_mock.py` fits the prefill coefficient to
+  the real 1B replica on H200 and measures the mock-vs-real gap: job 17158233.
