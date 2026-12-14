@@ -26,6 +26,22 @@ from serving.fleet.orchestrator import ReplicaOrchestrator, ReplicaState
 from serving.router.health import ReplicaPool, ReplicaStatus, ReplicaTarget
 
 
+class _RateEWMA:
+    """Smoothed rate of a monotonically increasing counter."""
+
+    def __init__(self, counter: Callable[[], int], now: float, tau_s: float):
+        self.counter, self.tau_s = counter, tau_s
+        self.last_n, self.last_t, self.rate = counter(), now, 0.0
+
+    def update(self, now: float) -> float:
+        n = self.counter()
+        if now > self.last_t:
+            alpha = min(1.0, (now - self.last_t) / self.tau_s)
+            self.rate = (1 - alpha) * self.rate + alpha * (n - self.last_n) / (now - self.last_t)
+        self.last_n, self.last_t = n, now
+        return self.rate
+
+
 @dataclass
 class FleetEvent:
     at: float
@@ -40,6 +56,7 @@ class FleetController:
     orchestrator: ReplicaOrchestrator
     autoscaler: Autoscaler
     arrival_rps: Callable[[], float] = lambda: 0.0
+    rejected_rps: Callable[[], float] = lambda: 0.0
     time_fn: Callable[[], float] = time.monotonic
     drain_timeout_s: float = 120.0
     ramp_new: bool = True
@@ -72,7 +89,7 @@ class FleetController:
             else:
                 reps.append(ReplicaSample(True, load.waiting, load.running,
                                           load.kv_utilization))
-        return FleetSample(now, tuple(reps), self.arrival_rps())
+        return FleetSample(now, tuple(reps), self.arrival_rps(), self.rejected_rps())
 
     def tick(self, *, poll: bool = True) -> dict[str, Any]:
         """One control step. `poll=False` when the caller already polled the
@@ -153,19 +170,24 @@ class FleetController:
 
 
 async def run_controller(ctl: FleetController, interval_s: float = 1.0,
-                         received: Callable[[], int] | None = None) -> None:
+                         received: Callable[[], int] | None = None,
+                         rejected: Callable[[], int] | None = None) -> None:
     """
     The controller loop for a live router. `orchestrator.poll()` may block on
     health requests, so it runs in a thread; `tick()` mutates the router's pool,
     so it runs on the event loop, where the request handlers also touch the pool.
 
     `received` is the router's request counter; its rate (EWMA, ~10 s) feeds the
-    `rate` signal.
+    `rate` signal. `rejected` counts requests the router turned away; its rate
+    (EWMA, ~3 s, because shedding is the urgent case) feeds `queue_shed`.
     """
     import asyncio
 
     last_n, last_t, rate = (received() if received else 0), ctl.time_fn(), 0.0
     ctl.arrival_rps = lambda: rate
+    ewma = _RateEWMA(rejected, ctl.time_fn(), tau_s=3.0) if rejected else None
+    if ewma is not None:
+        ctl.rejected_rps = lambda: ewma.rate
     while True:
         try:
             await asyncio.to_thread(ctl.orchestrator.poll)
@@ -175,6 +197,8 @@ async def run_controller(ctl: FleetController, interval_s: float = 1.0,
                     alpha = min(1.0, (t - last_t) / 10.0)
                     rate = (1 - alpha) * rate + alpha * (n - last_n) / (t - last_t)
                 last_n, last_t = n, t
+            if ewma is not None:
+                ewma.update(ctl.time_fn())
             ctl.tick(poll=False)
         except Exception as exc:  # noqa: BLE001 — a control loop that dies stops scaling
             ctl.events.append(FleetEvent(ctl.time_fn(), "controller_error", "", repr(exc)))

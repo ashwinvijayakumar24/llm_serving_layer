@@ -32,7 +32,7 @@ export SERVING_REQUIRE_FLASHINFER=1
 export SERVING_KV_BLOCKS="${KV_BLOCKS:-4096}"
 SLOTS="${SLOTS:-0,0,0,0}"
 NMAX=$(echo "$SLOTS" | tr ',' '\n' | wc -l | tr -d ' ')
-ARMS="${ARMS:-static_min static_max rate queue kv}"
+ARMS="${ARMS:-static_min static_max rate queue queue_shed kv}"
 GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1 | tr ' ' '_')
 OUT="results/p2_fleet/autoscale/${GPU}_slots${SLOTS//,/}"
 mkdir -p "$OUT" logs
@@ -48,6 +48,7 @@ for ARM in $ARMS; do
         static_max) SIG=static; MIN=$NMAX; MAX=$NMAX; INIT=$NMAX; TGT=1 ;;
         rate)       SIG=rate;   MIN=1; MAX=$NMAX; INIT=1; TGT=${RATE_TARGET:-5} ;;
         queue)      SIG=queue;  MIN=1; MAX=$NMAX; INIT=1; TGT=${QUEUE_TARGET:-2} ;;
+        queue_shed) SIG=queue_shed; MIN=1; MAX=$NMAX; INIT=1; TGT=${QUEUE_TARGET:-2} ;;
         kv)         SIG=kv;     MIN=1; MAX=$NMAX; INIT=1; TGT=${KV_TARGET:-0.5} ;;
     esac
     FLEET_SIGNAL=$SIG FLEET_MIN=$MIN FLEET_MAX=$MAX FLEET_INITIAL=$INIT FLEET_TARGET=$TGT \

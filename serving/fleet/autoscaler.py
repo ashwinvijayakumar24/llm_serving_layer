@@ -26,6 +26,12 @@ Signals (the experiment is which one leads TTFT p99 by the most time):
             measure of "this replica is behind".
     kv      mean replica-reported KV block utilisation. Rises before the queue
             does when requests are long, because memory fills before slots do.
+    queue_shed
+            queue, plus requests the router TURNED AWAY: each rejection in the
+            last `shed_weight_s` seconds counts as one more waiting request.
+            Job 17082859 showed why: replicas cap their queues and shed the
+            overflow, so plain queue depth plateaus at the cap while hundreds
+            of requests are rejected, and the queue arm scaled up once.
     rate    arrival rate per replica (requests/s). The KEDA-on-request-rate
             baseline: blind to request size.
     static  never changes; the static-min and static-max arms.
@@ -38,7 +44,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Literal
 
-Signal = Literal["queue", "kv", "rate", "static"]
+Signal = Literal["queue", "queue_shed", "kv", "rate", "static"]
 
 
 @dataclass(frozen=True)
@@ -56,6 +62,8 @@ class FleetSample:
     """Every replica that exists, ready or starting. Starting ones count toward
     n (they are already paid for) but contribute no load reading."""
     arrival_rps: float = 0.0
+    rejected_rps: float = 0.0
+    """Requests/s the router turned away (429/503), smoothed. queue_shed only."""
 
 
 @dataclass(frozen=True)
@@ -70,6 +78,8 @@ class AutoscalerConfig:
     up_cooldown_s: float = 15.0
     down_cooldown_s: float = 60.0
     down_window_s: float = 120.0
+    shed_weight_s: float = 1.0
+    """queue_shed: seconds of rejections that count as waiting requests."""
     max_step_up: int = 4
     """Most replicas added in one decision: a guard against a single bad reading."""
 
@@ -109,6 +119,9 @@ class Autoscaler:
             return None
         if cfg.signal == "queue":
             return sum(r.waiting for r in ready) / len(ready)
+        if cfg.signal == "queue_shed":
+            shed = s.rejected_rps * cfg.shed_weight_s
+            return (sum(r.waiting for r in ready) + shed) / len(ready)
         return sum(r.kv_utilization for r in ready) / len(ready)
 
     def decide(self, s: FleetSample) -> Decision:

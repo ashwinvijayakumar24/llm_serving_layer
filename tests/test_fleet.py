@@ -73,6 +73,36 @@ def test_static_and_rate_signals():
     assert r.decide(sample(0, [0, 0], rps=30)).desired == 6   # 15 rps/replica vs 5
 
 
+def test_queue_shed_sees_demand_that_queue_depth_hides():
+    # Job 17082859: replicas cap their queue at ~2 and shed the rest, so the
+    # queue signal reads "on target" while requests are being turned away.
+    capped = FleetSample(0, (ReplicaSample(True, 2), ReplicaSample(True, 2)), 0.0, 10.0)
+    q = Autoscaler(AutoscalerConfig(signal="queue", target=2, max_replicas=8))
+    assert q.decide(capped).desired == 2                      # blind: holds
+    qs = Autoscaler(AutoscalerConfig(signal="queue_shed", target=2, max_replicas=8))
+    d = qs.decide(capped)                                     # (4 + 10) / 2 = 7 per replica
+    assert d.signal_value == 7.0 and d.desired == 6           # ceil(2*3.5)=7, capped by step 4
+    calm = FleetSample(0, (ReplicaSample(True, 2), ReplicaSample(True, 2)), 0.0, 0.0)
+    assert Autoscaler(AutoscalerConfig(signal="queue_shed", target=2)).decide(calm).desired == 2
+
+
+def test_rejected_rate_reaches_the_sample_and_is_smoothed():
+    from serving.fleet.controller import _RateEWMA
+
+    clock, n = Clock(), [0]
+    e = _RateEWMA(lambda: n[0], clock(), tau_s=3.0)
+    clock.t += 3.0
+    n[0] = 30
+    assert e.update(clock()) == pytest.approx(10.0)           # full step after tau
+    clock.t += 1.0
+    assert e.update(clock()) == pytest.approx(10.0 * 2 / 3)   # no new rejections: decays
+    pool = ReplicaPool([], HealthConfig())
+    ctl = FleetController(pool, InMemoryOrchestrator(max_replicas=2),
+                          Autoscaler(AutoscalerConfig(signal="queue_shed")),
+                          rejected_rps=lambda: 4.0)
+    assert ctl.sample(0.0).rejected_rps == 4.0
+
+
 def test_starting_replicas_count_but_report_nothing():
     a = Autoscaler(AutoscalerConfig(signal="queue", target=4, up_cooldown_s=0))
     # one ready replica at 2x target, one starting: n=2 -> desired 4

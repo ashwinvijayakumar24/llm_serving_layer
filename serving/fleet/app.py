@@ -71,6 +71,7 @@ def build_fleet_router(orchestrator=None) -> FastAPI:
         up_cooldown_s=_f("FLEET_UP_COOLDOWN_S", 15.0),
         down_cooldown_s=_f("FLEET_DOWN_COOLDOWN_S", 60.0),
         down_window_s=_f("FLEET_DOWN_WINDOW_S", 120.0),
+        shed_weight_s=_f("FLEET_SHED_WEIGHT_S", 1.0),
     )
     orch = orchestrator or build_orchestrator()
     health = HealthConfig(probe_interval_s=_f("FLEET_PROBE_S", 0.25))
@@ -92,7 +93,9 @@ def build_fleet_router(orchestrator=None) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(a: FastAPI) -> AsyncGenerator[None, None]:
         task = asyncio.create_task(run_controller(
-            ctl, _f("FLEET_TICK_S", 1.0), received=lambda: a.state.metrics.received))
+            ctl, _f("FLEET_TICK_S", 1.0), received=lambda: a.state.metrics.received,
+            rejected=lambda: (a.state.metrics.shed_429 + a.state.metrics.unavailable_503
+                              + a.state.metrics.failed)))
         async with inner(a):
             try:
                 yield
