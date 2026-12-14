@@ -104,7 +104,7 @@ class MockFleet:
             raise ReplicaUnavailable(f"{r.replica_id} is down (mock transport error)")
         if r.status is not None:
             raise ReplicaUnavailable(f"HTTP {r.status}", status=r.status,
-                                     quarantine=r.status != 429)
+                                     quarantine=r.status >= 500)
         # Role chunk: NO content. The client has still seen nothing.
         yield _sse({"choices": [{"index": 0, "delta": {"role": "assistant"},
                                  "finish_reason": None}]})
@@ -124,6 +124,9 @@ class MockFleet:
         self.dispatch_log.append(r.replica_id)
         if not r.healthy:
             raise ReplicaUnavailable(f"{r.replica_id} is down")
+        if r.status is not None:
+            raise ReplicaUnavailable(f"HTTP {r.status}", status=r.status,
+                                     quarantine=r.status >= 500)
         return {"id": "x", "object": "chat.completion", "model": payload["model"],
                 "choices": [{"index": 0, "message": {"role": "assistant", "content": "hi"},
                              "finish_reason": "stop"}],
@@ -331,6 +334,30 @@ def test_a_replica_that_sheds_429_is_retried_elsewhere_but_not_quarantined():
     pool = app.state.pool
     assert all(r.status is ReplicaStatus.HEALTHY for r in pool.replicas.values())
     assert app.state.metrics.retried == 2
+
+
+def test_a_client_4xx_is_returned_without_quarantine_or_retry():
+    """
+    A 413 (prompt over the replica's cap) is the client's error: every replica
+    would refuse it. Job 17123536 quarantined each replica ~143 times on 413s
+    and the router then shed hundreds of requests that would have fit.
+    """
+    from serving.router.policy import RoundRobin
+
+    app, fleet, mocks, _ = make_router(n=2, policy=RoundRobin())
+    mocks["r0"].status = 413
+    resp = run(post(app, "/v1/chat/completions", body()))      # streaming
+    assert "event: error" in resp.text and "413" in resp.text
+    assert fleet.dispatch_log == ["r0"]                  # not retried elsewhere
+    pool = app.state.pool
+    assert all(r.status is ReplicaStatus.HEALTHY for r in pool.replicas.values())
+    assert app.state.metrics.client_errors == 1
+    assert app.state.metrics.retried == 0
+
+    mocks["r1"].status = 413
+    resp = run(post(app, "/v1/chat/completions", body(stream=False)))
+    assert resp.status_code == 413                       # status passed through
+    assert all(r.status is ReplicaStatus.HEALTHY for r in pool.replicas.values())
 
 
 def test_active_probes_quarantine_only_after_N_consecutive_failures():

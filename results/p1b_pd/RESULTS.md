@@ -37,3 +37,28 @@ stays in range. The fixes below stay in place as well:
 - the health deadline is `HEALTH_TIMEOUT_S` (default 900 s);
 - a missed deadline sends `SIGUSR1`, and the server answers with every
   thread's stack, so the log will show where startup hangs.
+
+
+## Job 17123536 (2×L40S): ports fixed, three new problems found
+
+The replicas started this time (26 s), and all three arms ran. None of
+them produced usable numbers. The colocated arm's router dispatched 974
+requests, retried 308 and shed 753. Both P/D arms ended mostly in errors,
+and Slurm killed the job for host memory (100 GB peak RSS, 96 GB limit).
+
+1. **The prompts were ~3× larger than labeled.** `--prompt-tokens 2048`
+   produced ~6,200-token prompts, and some were up to 24,600 tokens, so
+   about 1 in 5 requests were over the 8,192-token cap (HTTP 413). See
+   `results/PROMPT_LENGTH_CORRECTION.md`, which covers every benchmark built
+   on the same generator.
+2. **The router quarantined a replica on each 413.** It treated every
+   non-429 status as a replica fault, so it quarantined each replica about
+   143 times and then shed requests while both were out. Fixed: 4xx client
+   errors are returned to the client without quarantine or retry (new test).
+3. **The P/D prefill replica ran out of GPU memory** on full-prompt logits
+   (422–512 MiB allocations, 105 MiB free). Fixed: `SERVING_EXTRA_HEADROOM_GB`
+   (6 GB for the prefill replica in `pd_bench`), plus `--mem=180G` for the
+   host-staging arm.
+
+`pd_bench` now uses `--prompt-unit token`, so the 2,048-token label is real.
+Raw files are in `NVIDIA_L40S/run_17123536/`.

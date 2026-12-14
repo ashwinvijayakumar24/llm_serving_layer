@@ -403,6 +403,15 @@ class LoadGenConfig:
     prompt_prefix: str = "You are a helpful assistant. Answer concisely."
     prompt_mean_tokens: int = 256
     prompt_sigma: float = 0.8
+    prompt_unit: str = "word"
+    """
+    What `prompt_mean_tokens` counts. "word" (the default, kept so every
+    earlier result stays reproducible) means synthetic words like `w12345`,
+    and each is ~3.0 Llama-3 tokens (measured: 2,048 words -> 6,184 tokens with
+    the chat template). "token" converts with TOKENS_PER_SYNTH_WORD and caps
+    the sample at `prompt_cap_tokens`, so the label means what it says.
+    """
+    prompt_cap_tokens: int = 8000
     output_mean_tokens: int = 128
     output_sigma: float = 1.0
     output_max_tokens: int = 2048
@@ -447,6 +456,11 @@ class LoadGenConfig:
 # ---------------------------------------------------------------------------
 
 
+TOKENS_PER_SYNTH_WORD = 3.0
+"""Llama-3.1 tokens per synthetic prompt word, measured with the chat template
+(128 words -> 424 tokens, 2,048 -> 6,184, 8,192 -> 24,616)."""
+
+
 def _lognormal_int(rng: random.Random, mean: int, sigma: float, cap: int) -> int:
     """Lognormal with the requested MEAN (not median), clipped to [1, cap]."""
     if sigma <= 0:
@@ -482,7 +496,14 @@ def build_schedule(cfg: LoadGenConfig) -> list[RequestSpec]:
             phase = Phase.STEADY
         else:
             phase = Phase.DRAIN
-        n_prompt = _lognormal_int(rng, cfg.prompt_mean_tokens, cfg.prompt_sigma, 8192)
+        if cfg.prompt_unit == "token":
+            n_tok = _lognormal_int(rng, cfg.prompt_mean_tokens, cfg.prompt_sigma,
+                                   cfg.prompt_cap_tokens)
+            n_prompt = max(1, int(round(n_tok / TOKENS_PER_SYNTH_WORD)))
+        elif cfg.prompt_unit == "word":
+            n_prompt = _lognormal_int(rng, cfg.prompt_mean_tokens, cfg.prompt_sigma, 8192)
+        else:
+            raise ValueError(f"prompt_unit must be 'word' or 'token', not {cfg.prompt_unit!r}")
         n_out = _lognormal_int(rng, cfg.output_mean_tokens, cfg.output_sigma, cfg.output_max_tokens)
         # Synthetic prompt, and SAID SO in the artifact rather than implied to be
         # a dataset (§4; the engine shipped a `wikitext_sample.txt` that was not

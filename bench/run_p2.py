@@ -76,6 +76,9 @@ SLO_TTFT_MULTIPLIER = 10.0
 SLO_ITL_MULTIPLIER = 3.0
 
 
+PROMPT_UNIT = ["word"]   # set from --prompt-unit before calibration runs
+
+
 async def calibrate(url: str, prompt_tokens: int, max_tokens: int, n: int) -> dict:
     """
     Unloaded batch-1 reference. CLOSED LOOP, and labelled as such.
@@ -90,7 +93,7 @@ async def calibrate(url: str, prompt_tokens: int, max_tokens: int, n: int) -> di
     # here would calibrate against a different workload than the one measured.
     cfg = LoadGenConfig(
         url=url, rate_rps=float(n), duration_s=float(n), warmup_s=0.0, drain_s=0.0,
-        prompt_mean_tokens=prompt_tokens, prompt_sigma=0.0,
+        prompt_mean_tokens=prompt_tokens, prompt_sigma=0.0, prompt_unit=PROMPT_UNIT[0],
         output_mean_tokens=max_tokens, output_sigma=0.0,
         output_max_tokens=max_tokens, process="deterministic", name="calibration",
     )
@@ -219,6 +222,8 @@ async def main() -> int:
     ap.add_argument("--warmup", type=float, default=15.0)
     ap.add_argument("--drain", type=float, default=10.0)
     ap.add_argument("--prompt-tokens", type=int, default=128)
+    ap.add_argument("--prompt-unit", choices=["word", "token"], default="word",
+                    help="'word' (legacy: ~3 real tokens each) or 'token' (converted)")
     ap.add_argument("--max-tokens", type=int, default=64)
     ap.add_argument("--calibration-requests", type=int, default=10)
     ap.add_argument("--seed", type=int, default=20260801)
@@ -267,6 +272,7 @@ async def main() -> int:
 
     # ---- 1. calibrate ----
     print("\n### CALIBRATION — unloaded batch-1, closed loop (deliberate)\n")
+    PROMPT_UNIT[0] = args.prompt_unit
     cal = await calibrate(args.url, args.prompt_tokens, args.max_tokens, args.calibration_requests)
     for k, v in cal.items():
         print(f"  {k:20} {v}")
@@ -302,6 +308,7 @@ async def main() -> int:
             url=args.url, rate_rps=rate, duration_s=args.duration,
             warmup_s=args.warmup, drain_s=args.drain, seed=args.seed,
             prompt_mean_tokens=args.prompt_tokens, output_mean_tokens=args.max_tokens,
+            prompt_unit=args.prompt_unit,
             output_max_tokens=args.max_tokens,
             slo_ttft_ms=slo["ttft_ms"], slo_itl_ms=slo["itl_p95_ms"],
             slo_itl_percentile=95.0, process="poisson",

@@ -139,7 +139,17 @@ class ReplicaUnavailable(Exception):
     should go somewhere else, and taking a working replica out of service for
     correctly shedding would remove capacity at exactly the moment capacity is
     scarce. Transport errors, timeouts, and 5xx mean broken.
+
+    A 4xx other than 429 is the CLIENT's error (a 413 for a prompt over the
+    replica's cap, a 400 for a malformed body). The replica is fine and every
+    other replica would answer the same, so it is neither quarantined nor
+    retried. Job 17123536 quarantined each replica ~143 times on 413s, and with
+    two replicas the router then shed 753 requests that would have fit.
     """
+
+    @property
+    def client_error(self) -> bool:
+        return self.status is not None and 400 <= self.status < 500 and self.status != 429
 
     def __init__(self, message: str, *, status: int | None = None, quarantine: bool = True):
         super().__init__(message)
@@ -238,7 +248,7 @@ class HttpxReplicaClient:
                     raise ReplicaUnavailable(
                         f"HTTP {resp.status_code}: {body[:200]!r}",
                         status=resp.status_code,
-                        quarantine=resp.status_code != 429,
+                        quarantine=resp.status_code >= 500,
                     )
                 async for line in resp.aiter_lines():
                     line = line.strip()
@@ -260,7 +270,7 @@ class HttpxReplicaClient:
         if resp.status_code != 200:
             raise ReplicaUnavailable(
                 f"HTTP {resp.status_code}", status=resp.status_code,
-                quarantine=resp.status_code != 429,
+                quarantine=resp.status_code >= 500,
             )
         return resp.json()
 
@@ -298,6 +308,7 @@ class RouterMetrics:
     completed: int = 0
     retried: int = 0
     shed_429: int = 0
+    client_errors: int = 0
     unavailable_503: int = 0
     failed: int = 0
     failed_midstream: int = 0
@@ -314,6 +325,7 @@ class RouterMetrics:
             "requests_completed": self.completed,
             "requests_retried": self.retried,
             "requests_shed_429": self.shed_429,
+            "requests_client_error_4xx": self.client_errors,
             "requests_unavailable_503": self.unavailable_503,
             "requests_failed": self.failed,
             "requests_failed_midstream": self.failed_midstream,
@@ -481,6 +493,12 @@ def create_router_app(
                 pol.on_complete(req, replica_id, time.monotonic(), ok=failure is None)
 
             # -- failure path ---------------------------------------------
+            if failure is not None and failure.client_error:
+                # The request itself is bad; another replica would refuse it too.
+                metrics.client_errors += 1
+                async for f in _terminate_with_error(req, record, str(failure), metrics):
+                    yield f
+                return
             if failure is not None and failure.quarantine:
                 replicas.on_request_failure(replica_id, str(failure))
 
@@ -634,6 +652,12 @@ def create_router_app(
                                     headers={"x-router-replica": replica_id})
             except ReplicaUnavailable as exc:
                 last = str(exc)
+                if exc.client_error:
+                    # The client's own error: pass its status through, untouched.
+                    metrics.client_errors += 1
+                    return JSONResponse(status_code=exc.status,
+                                        content={"error": {"type": "client_error",
+                                                           "message": last}})
                 if exc.quarantine:
                     replicas.on_request_failure(replica_id, last)
             finally:

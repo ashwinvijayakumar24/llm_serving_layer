@@ -763,3 +763,19 @@ def test_artifact_writes_to_disk_with_window_and_provenance(tmp_path):
     assert blob["provenance"]["seed"] == 1234
     assert blob["config"]["latency_origin"].startswith("INTENDED")
     assert "publishable" in blob
+
+
+def test_prompt_unit_token_converts_and_caps():
+    """--prompt-unit token: the mean is in real tokens (3.0 per synthetic word)
+    and no prompt exceeds the token cap. 'word' stays the legacy default."""
+    from bench.loadgen import TOKENS_PER_SYNTH_WORD, LoadGenConfig, build_schedule
+
+    base = dict(url="http://x", rate_rps=50.0, duration_s=20.0, warmup_s=0.0,
+                drain_s=0.0, prompt_mean_tokens=2048, output_mean_tokens=8, seed=1)
+    words = [len(s.prompt.split()) for s in build_schedule(LoadGenConfig(**base))]
+    toks = [len(s.prompt.split()) for s in
+            build_schedule(LoadGenConfig(**base, prompt_unit="token", prompt_cap_tokens=8000))]
+    assert LoadGenConfig(**base).prompt_unit == "word"
+    mean_w, mean_t = sum(words) / len(words), sum(toks) / len(toks)
+    assert 0.25 < mean_t / mean_w < 0.45                       # about 1 / 3.0
+    assert max(toks) * TOKENS_PER_SYNTH_WORD <= 8000 + 30        # +prefix words

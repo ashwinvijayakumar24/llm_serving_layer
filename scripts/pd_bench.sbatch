@@ -13,7 +13,7 @@
 #SBATCH --partition=gpu-l40s
 #SBATCH --gres=gpu:l40s:2
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=96G
+#SBATCH --mem=180G
 #SBATCH --time=03:00:00
 #SBATCH --output=logs/pd_bench_%j.out
 #SBATCH --error=logs/pd_bench_%j.out
@@ -65,6 +65,7 @@ sweep () {   # $1=label
     python3 -m bench.run_p2 --url "http://127.0.0.1:${FRONT}/v1/chat/completions" --label "$1" \
         --results-dir "$OUT" --rates "${RATES:-0.5,1,2,3,4,6}" --duration "${DURATION:-60}" \
         --warmup 15 --drain 15 --prompt-tokens "${PROMPT_TOKENS:-2048}" \
+        --prompt-unit "${PROMPT_UNIT:-token}" \
         --max-tokens "${MAX_TOKENS:-128}" --slo-ttft-ms "${SLO_TTFT_MS:-2000}" \
         --slo-itl-ms "${SLO_ITL_MS:-150}" --seed 20261213 || echo "!!! sweep $1 failed"
 }
@@ -82,7 +83,7 @@ for ARM in ${ARMS:-colocated pd_ipc pd_host}; do
             ROUTER_REPLICAS="http://127.0.0.1:$R0,http://127.0.0.1:$R1" || { stop_all; continue; }
     else
         T=cuda_ipc; [ "$ARM" = pd_host ] && T=host
-        start prefill $R0 SERVING_DEVICE=cuda:0 || { stop_all; continue; }
+        start prefill $R0 SERVING_DEVICE=cuda:0 SERVING_EXTRA_HEADROOM_GB=${PREFILL_HEADROOM_GB:-6} || { stop_all; continue; }
         start decode $R1 SERVING_DEVICE=cuda:1 || { stop_all; continue; }
         APP=serving.pd.proxy:build_pd_proxy start proxy $FRONT PD_TRANSPORT=$T \
             PD_PREFILL_URLS="http://127.0.0.1:$R0" PD_DECODE_URLS="http://127.0.0.1:$R1" \

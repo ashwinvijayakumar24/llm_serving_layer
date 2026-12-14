@@ -1529,7 +1529,11 @@ def build_default_app(
         activation_headroom_bytes=(
             DEFAULT_ACTIVATION_HEADROOM_BYTES
             + (int(float(os.environ.get("SERVING_GRAPH_HEADROOM_GB", "4")) * 2**30)
-               if os.environ.get("SERVING_CUDA_GRAPHS") == "1" else 0)),
+               if os.environ.get("SERVING_CUDA_GRAPHS") == "1" else 0)
+            # Extra activation room for replicas that run whole prompts at once:
+            # a P/D prefill replica OOMed on full-prompt logits (~500 MiB each,
+            # job 17123536) with the default headroom.
+            + int(float(os.environ.get("SERVING_EXTRA_HEADROOM_GB", "0")) * 2**30)),
     )
 
     # ONE source of truth for the pool size. The env override exists so a
