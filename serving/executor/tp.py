@@ -231,12 +231,23 @@ class _Heartbeat:
         self.limit = float(os.environ.get("SERVING_STEP_WATCHDOG_S", "0"))
         self.phase, self.step, self.since = "init", -1, time.monotonic()
         self._reported: tuple | None = None
+        # The last plans this rank executed: (step, n_seqs, all_reduce after).
+        # Printed on a stall, it shows whether one rank skipped a forward or
+        # the other ran a plan twice (job 17125877 could not tell).
+        import collections
+
+        self.history: collections.deque = collections.deque(maxlen=8)
+        self.dupes = 0
         if self.limit > 0:
             threading.Thread(target=self._watch, name=f"tp-heartbeat-{rank}",
                              daemon=True).start()
 
     def mark(self, phase: str, step: int) -> None:
         self.phase, self.step, self.since = phase, step, time.monotonic()
+
+    def done(self, step: int, n_seqs: int) -> None:
+        n_ar = self.parallel.stats.get("all_reduce") if self.parallel else None
+        self.history.append((step, n_seqs, n_ar))
 
     def _watch(self) -> None:
         while True:
@@ -250,7 +261,8 @@ class _Heartbeat:
             n_ar = self.parallel.stats.get("all_reduce") if self.parallel else None
             n_ag = self.parallel.stats.get("all_gather") if self.parallel else None
             print(f"[tp-watchdog] rank {self.rank} held phase={phase} step={step} "
-                  f"for {held:.0f}s; all_reduce={n_ar} all_gather={n_ag}",
+                  f"for {held:.0f}s; all_reduce={n_ar} all_gather={n_ag}; "
+                  f"last plans (step, n_seqs, all_reduce after)={list(self.history)}",
                   file=sys.stderr, flush=True)
             faulthandler.dump_traceback(file=sys.stderr, all_threads=True)
 
@@ -333,9 +345,17 @@ def tp_worker_main(rank: int, world: int, port: int, weights_path: str, devices:
             plan: WirePlan = box[0]
             if plan.shutdown:
                 break
+            if 0 <= plan.step <= last:
+                # Step numbers only increase. Running a plan twice issues
+                # collectives rank 0 never matches, which deadlocks the group.
+                print(f"[tp] rank {rank} got plan step {plan.step} again (last ran "
+                      f"{last}); NOT re-running it", file=sys.stderr, flush=True)
+                beat.dupes += 1
+                continue
             last = plan.step
             beat.mark("run", plan.step)
             state.run(plan, None)
+            beat.done(plan.step, len(plan.seqs))
         state.release()
         dist.barrier(group=ctrl)                  # every rank released its graphs
     finally:
@@ -434,6 +454,7 @@ class TPExecutor:
             beat.mark("sample", plan.step)
             result.next_token_ids = sample(logits, out.sampling or None,
                                            out.token_index or None, self.generator)
+        beat.done(plan.step, len(plan.seqs))
         beat.mark("idle", plan.step)
         return result
 

@@ -172,3 +172,22 @@ completed at 2 and 4 req/s, p50 TTFT 130 and 112 ms. So the interface was
 not the cause. Next diagnostic: a heartbeat on BOTH ranks that records the
 phase (recv / run / broadcast / sample) and the plan step, and dumps each
 rank's stack and all-reduce count when a phase stalls.
+
+**Heartbeat result (job 17125877).** The two ranks disagree by exactly one
+forward pass on plan step 2638:
+
+| Rank | Phase held 62 s | All-reduces issued | Logit all-gathers |
+|---|---|---|---|
+| 0 | broadcasting plan 2639 | 168,128 = 64 × 2,627 | 2,627 |
+| 1 | running plan 2638 (layer 0 FFN) | 168,129 = 64 × 2,627 + 1 | 2,627 |
+
+There is no exception and no retry on rank 0, and `Scheduler.step` is the
+only caller of `execute`. So rank 0 cannot have skipped a forward for a plan
+that contained sequences. The explanation that fits every number is that
+rank 1 ran plan 2638 twice. Its loop reuses one `box` list for every
+receive, so a receive that left `box[0]` unchanged would re-run the old
+plan. That would start a forward rank 0 never matches, while rank 0 waits
+to send plan 2639. **Next run:** each rank keeps its last 8 plans (step,
+number of sequences, all-reduce count) and prints them on a stall, and the
+worker refuses any plan whose step it has already run, with a loud log
+line. That both proves and prevents the duplicate.
