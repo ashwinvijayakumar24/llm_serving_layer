@@ -26,6 +26,9 @@ export LLM_WEIGHTS_PATH="${LLM_WEIGHTS_PATH:-$HOME/ps-simpliearn-0/weights/Llama
 export SERVING_MODEL_ID=llama-3.1-8b-instruct
 export SERVING_REQUIRE_FLASHINFER=1
 export SERVING_KV_BLOCKS="${KV_BLOCKS:-4096}"          # 65,536 tokens
+# CUDA_GRAPHS=1 LABEL_SUFFIX=_cg: graph decode, for a fair comparison with vLLM
+# and SGLang (both capture graphs by default); separate labels keep eager files.
+export SERVING_CUDA_GRAPHS="${CUDA_GRAPHS:-0}"
 ARMS="${ARMS:-drop pin1 pin5 pin30 offload adaptive}"
 REGIMES="${REGIMES:-fast medium slow}"
 AGENTS="${AGENTS:-8 24}"
@@ -33,7 +36,7 @@ GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1 | tr ' ' '_')
 OUT="results/p3_agent/${GPU}"
 mkdir -p "$OUT" logs
 PORT=6${SLURM_JOB_ID: -3}
-echo "=== job ${SLURM_JOB_ID} node $(hostname) gpu ${GPU} sha $(git rev-parse --short HEAD) kv_blocks ${SERVING_KV_BLOCKS} ==="
+echo "=== job ${SLURM_JOB_ID} node $(hostname) gpu ${GPU} sha $(git rev-parse --short HEAD) kv_blocks ${SERVING_KV_BLOCKS} cuda_graphs ${SERVING_CUDA_GRAPHS} ==="
 for ARM in $ARMS; do
     SLAB=""
     case $ARM in
@@ -50,7 +53,7 @@ for ARM in $ARMS; do
     for R in $REGIMES; do
         DUR=150; [ "$R" = slow ] && DUR=240
         for N in $AGENTS; do
-            python3 -m bench.run_agent --url "http://127.0.0.1:$PORT" --label "$ARM${SEED:+_s$SEED}" \
+            python3 -m bench.run_agent --url "http://127.0.0.1:$PORT" --label "$ARM${SEED:+_s$SEED}${LABEL_SUFFIX:-}" \
                 --seed "${SEED:-20261213}" \
                 --regime "$R" --agents "$N" --duration "$DUR" --warmup 20 --out "$OUT" \
                 || echo "!!! $ARM $R $N failed"
