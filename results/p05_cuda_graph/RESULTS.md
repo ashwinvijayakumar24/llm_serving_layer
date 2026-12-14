@@ -191,3 +191,49 @@ to send plan 2639. **Next run:** each rank keeps its last 8 plans (step,
 number of sequences, all-reduce count) and prints them on a stall, and the
 worker refuses any plan whose step it has already run, with a loud log
 line. That both proves and prevents the duplicate.
+
+### Job 17127052: root cause found — the engine loop was restarted after a fatal step
+
+The duplicate-plan guard never fired (zero "got plan step ... again" lines), so
+gloo was not redelivering plans. The heartbeat history from this run is what
+cracked it:
+
+| | phase / step held | all-reduces done | last completed plan |
+|---|---|---|---|
+| rank 0 | broadcast, plan **2640** | 168192 (= 64 × 2628) | 2638 |
+| rank 1 | run, plan **2639** (layer 0) | 168193 | 2638 |
+
+Rank 0 broadcast plan 2639 but never ran a single collective for it, then
+started broadcasting 2640. Rank 1 ran 2639 and waited in its first all-reduce.
+The health file finished the story: the scheduler's step counter reached 3077
+while the engine loop counted only 2638 successful steps, and `last_error` was a
+gloo "connection closed by peer" from 600 s later (when NCCL's timeout killed
+rank 1).
+
+What happened:
+
+1. Plan 2639 raised an exception on rank 0 after the broadcast and before the
+   first all-reduce. The engine loop recorded it, marked the replica unhealthy
+   and stopped, as designed.
+2. The next HTTP request called `SchedulerLoop.ensure_started()`, which sees a
+   finished task and **starts a new loop**. Under tp=1 that only re-runs a broken
+   replica; under TP it broadcasts plan 2640 to a worker still inside 2639's
+   all-reduce, and both ranks wait forever. That is the "freeze".
+3. Every later failure overwrote `last_error`, so the first exception was lost.
+
+This is why the freeze always appeared around step ~2640 at 4 req/s: it is the
+point where some exception fires on rank 0, not a communication fault. The
+loopback and duplicate-guard changes were chasing the symptom.
+
+Fix (commit after 844c89b):
+
+* `ensure_started()` does nothing once `fatal_kind` is set: a stopped loop stays
+  stopped.
+* Requests to a stopped replica get an immediate 503 (so the router quarantines
+  it) instead of being queued with nothing to step them.
+* The fatal path prints the full traceback and keeps the **first** error.
+* Tests: `test_a_fatal_loop_is_not_restarted_and_keeps_its_first_error`,
+  `test_requests_to_a_stopped_replica_get_503_not_a_hang`.
+
+Still open: what the rank-0 exception at plan ~2639 actually is. The re-run
+prints its traceback.

@@ -339,3 +339,54 @@ def test_ordinary_step_failure_is_labelled_differently():
 
 def test_server_health_endpoint_reports_cuda_fatal_and_503():
     run(_test_server_health_endpoint_reports_cuda_fatal_and_503())
+
+
+async def _test_a_fatal_loop_is_not_restarted_and_keeps_its_first_error():
+    """Job 17127052: a request restarted the loop after a fatal step, and under
+    TP the restarted loop froze both ranks. A stopped loop stays stopped, and
+    the error it reports is the one that stopped it."""
+
+    class FailsOnce(OkScheduler):
+        def step(self):
+            self.steps += 1
+            raise ValueError("first failure" if self.steps == 1 else "later failure")
+
+    sched = FailsOnce()
+    loop = SchedulerLoop(sched, ServerMetrics(), cuda_guard=_guard(sync_fn=lambda: None))
+    await _drive(loop)
+    assert loop.fatal_kind == "step" and not loop.running
+    loop.ensure_started()                      # what every request does
+    await asyncio.sleep(0.02)
+    assert not loop.running
+    assert sched.steps == 1
+    assert "first failure" in (loop.last_error or "")
+
+
+async def _test_requests_to_a_stopped_replica_get_503_not_a_hang():
+    import httpx
+
+    from serving.server.app import create_app
+
+    class Exploding(OkScheduler):
+        def step(self):
+            raise ValueError("bad batch")
+
+    app = create_app(Exploding(), _NullTokenizer(), config=ServerConfig())
+    loop = app.state.scheduler_loop
+    loop.cuda_guard = _guard(sync_fn=lambda: None)
+    await _drive(loop)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+        r = await client.post("/v1/chat/completions", json={
+            "model": "m", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 4})
+    assert r.status_code == 503
+    assert "bad batch" in r.text
+    assert not loop.running
+
+
+def test_a_fatal_loop_is_not_restarted_and_keeps_its_first_error():
+    run(_test_a_fatal_loop_is_not_restarted_and_keeps_its_first_error())
+
+
+def test_requests_to_a_stopped_replica_get_503_not_a_hang():
+    run(_test_requests_to_a_stopped_replica_get_503_not_a_hang())

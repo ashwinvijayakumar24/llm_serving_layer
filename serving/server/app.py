@@ -504,6 +504,14 @@ class SchedulerLoop:
         running = asyncio.get_running_loop()
         if self._task is not None and not self._task.done() and self._loop is running:
             return
+        if self.fatal_kind is not None:
+            # A loop that stopped on a fatal error stays stopped. Restarting it
+            # from the request path is how the eager tp=2 freeze happened (job
+            # 17127052): rank 0 raised after broadcasting plan 2639, the next
+            # request started a fresh loop, and its broadcast of plan 2640 met
+            # a worker still waiting in plan 2639's all-reduce. Under TP the
+            # ranks are out of step after a failed step; only a restart fixes it.
+            return
         self._loop = running
         self._task = running.create_task(self.run(), name="scheduler-loop")
 
@@ -518,6 +526,21 @@ class SchedulerLoop:
     @property
     def running(self) -> bool:
         return self._task is not None and not self._task.done()
+
+    def _record_fatal(self, kind: str, message: str) -> None:
+        """Keep the FIRST fatal error and print its traceback. A later error
+        is usually a consequence of the first (job 17127052: the gloo
+        'connection closed' that replaced the real error 600 s later)."""
+        import sys
+        import traceback
+
+        print(f"[engine] fatal {kind} error at step {self.steps}: {message}",
+              file=sys.stderr, flush=True)
+        traceback.print_exc(file=sys.stderr)
+        if self.fatal_kind is None:
+            self.last_error = message
+            self.fatal_kind = kind
+        self.healthy = False
 
     # -- stream registry ----------------------------------------------------
 
@@ -560,8 +583,7 @@ class SchedulerLoop:
                 # a correct answer. Continuing would convert a detected fault
                 # back into the silent-wrong-output mode the check exists to
                 # prevent, so this replica stops serving and says so.
-                self.last_error = str(exc)
-                self.fatal_kind = "cuda"
+                self._record_fatal("cuda", str(exc))
                 self.healthy = False
                 for stream in list(self._streams.values()):
                     stream.fail(self.last_error)
@@ -575,8 +597,7 @@ class SchedulerLoop:
                 # stream is terminated with an error and /health starts returning
                 # 503, so an orchestrator sees a dead replica rather than a
                 # silently wedged one (docs/ARCHITECTURE.md §8.2).
-                self.last_error = f"{type(exc).__name__}: {exc}"
-                self.fatal_kind = "step"
+                self._record_fatal("step", f"{type(exc).__name__}: {exc}")
                 self.healthy = False
                 for stream in list(self._streams.values()):
                     stream.fail(self.last_error)
@@ -760,6 +781,14 @@ def create_app(
     # -- admission ----------------------------------------------------------
 
     def _admit(body: ChatCompletionRequest) -> tuple[SchedRequest, _Stream] | JSONResponse:
+        if loop.fatal_kind is not None:
+            # Nothing will ever step this request: answer now, so the router
+            # quarantines this replica instead of the client timing out.
+            return JSONResponse(
+                status_code=503,
+                content={"error": {"type": "replica_unavailable",
+                                   "message": f"replica stopped: {loop.last_error}"}},
+            )
         prompt_ids = tokenizer.encode_chat(
             [{"role": msg.role, "content": msg.content} for msg in body.messages]
         )
