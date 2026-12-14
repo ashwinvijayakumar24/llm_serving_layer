@@ -584,6 +584,18 @@ def test_truncated_stream_is_incomplete_and_malformed_payload_is_an_error():
     assert empty_only.ttft_ms is None
 
 
+def test_in_band_error_finish_is_an_error_not_a_completion():
+    # Job 17144372: the P/D proxy streamed one token, then finish_reason=error
+    # and [DONE]; the harness scored 1,034 such failures as completed.
+    async def go(script):
+        async with client_for(ScriptedSSE(script)) as client:
+            return await stream_one(client, spec_at(0.0), cfg_for(), time.perf_counter())
+
+    r = asyncio.run(go([(0.0, sse("a")), (0.0, sse(None, finish="error")), (0.0, DONE)]))
+    assert r.outcome == Outcome.ERROR
+    assert "finish_reason=error" in r.error
+
+
 def test_failed_requests_appear_in_the_artifact_counts():
     cfg = cfg_for(rate_rps=40.0, warmup_s=0.0, duration_s=0.25, drain_s=0.0,
                   process=ArrivalProcess.DETERMINISTIC)

@@ -21,6 +21,7 @@ model; it is stateless apart from in-flight counters, so it can be replicated.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import time
@@ -58,7 +59,7 @@ def create_pd_proxy(prefill_urls: list[str], decode_urls: list[str], *,
                     client_factory: Callable[[], httpx.AsyncClient] | None = None) -> FastAPI:
     app = FastAPI(title="llm serving layer — P/D proxy")
     prefill, decode = _Pool(prefill_urls), _Pool(decode_urls)
-    stats = {"requests": 0, "prefill_only": 0, "errors": 0,
+    stats = {"requests": 0, "prefill_only": 0, "errors": 0, "decode_retries": 0,
              "prefill_ms_total": 0.0, "decode_handoff_ms_total": 0.0}
     make_client = client_factory or (lambda: httpx.AsyncClient(timeout=httpx.Timeout(600.0)))
 
@@ -87,6 +88,34 @@ def create_pd_proxy(prefill_urls: list[str], decode_urls: list[str], *,
             except httpx.HTTPError:
                 pass                     # the lease still expires on its own
 
+    async def _open_decode(client, body: dict, pre: dict, stream: bool):
+        """POST /v1/pd/decode, retrying while decode sheds with 429.
+
+        A 429 here means the decode replica's KV intake is full, not that the
+        request is bad: the prefill lease still holds the KV, so waiting and
+        retrying loses nothing. Job 17144372 failed 1,034 of 1,589 pd_host
+        requests because the first 429 was final. Retries stop at 80% of the
+        lease so a retry never races the lease's expiry. Returns (url, response);
+        the response is open (streaming) and the caller must close it.
+        """
+        deadline = time.monotonic() + 0.8 * lease_s
+        delay = 0.05
+        while True:
+            url = decode.pick()
+            decode.inflight[url] += 1
+            try:
+                req = client.build_request("POST", f"{url}/v1/pd/decode",
+                                           json=_decode_body(body, pre, stream))
+                r = await client.send(req, stream=True)
+            finally:
+                decode.inflight[url] -= 1
+            if r.status_code != 429 or time.monotonic() + delay > deadline:
+                return url, r
+            await r.aclose()
+            stats["decode_retries"] += 1
+            await asyncio.sleep(delay)
+            delay = min(2 * delay, 1.0)
+
     def _decode_body(body: dict, pre: dict, stream: bool) -> dict:
         keep = ("ignore_eos", "temperature", "top_p", "top_k", "seed")
         return {**{k: body[k] for k in keep if k in body},
@@ -107,13 +136,11 @@ def create_pd_proxy(prefill_urls: list[str], decode_urls: list[str], *,
             try:
                 text, reason, n_out = pre["first_text"], pre["finish_reason"], 1
                 if not pre["finished"]:
-                    url = decode.pick()
-                    decode.inflight[url] += 1
+                    _, r = await _open_decode(client, body, pre, False)
                     try:
-                        r = await client.post(f"{url}/v1/pd/decode",
-                                              json=_decode_body(body, pre, False))
+                        await r.aread()
                     finally:
-                        decode.inflight[url] -= 1
+                        await r.aclose()
                     if r.status_code != 200:
                         stats["errors"] += 1
                         await _release_on_failure(client, pre)
@@ -145,21 +172,24 @@ def create_pd_proxy(prefill_urls: list[str], decode_urls: list[str], *,
                     yield _chunk(cid, created, model_id, {}, pre["finish_reason"])
                     yield "data: [DONE]\n\n"
                     return
-                url = decode.pick()
-                decode.inflight[url] += 1
                 t0 = time.perf_counter()
                 first_decode = True
+                url, r = await _open_decode(client, body, pre, True)
+                decode.inflight[url] += 1
                 try:
-                    async with client.stream("POST", f"{url}/v1/pd/decode",
-                                             json=_decode_body(body, pre, True)) as r:
-                        if r.status_code != 200:
-                            stats["errors"] += 1
-                            await _release_on_failure(client, pre)
-                            yield "data: " + json.dumps({"error": {
-                                "type": "decode_failed", "status": r.status_code}}) + "\n\n"
-                            yield _chunk(cid, created, model_id, {}, "error")
-                            yield "data: [DONE]\n\n"
-                            return
+                    if r.status_code != 200:
+                        stats["errors"] += 1
+                        await r.aclose()
+                        await _release_on_failure(client, pre)
+                        # A failure after tokens reached the client. Same
+                        # convention as the router: an error frame and NO
+                        # finish_reason or [DONE], so a client (and the
+                        # benchmark) cannot mistake it for a completion.
+                        yield "event: error\n"
+                        yield "data: " + json.dumps({"object": "error", "error": {
+                            "type": "decode_failed", "status": r.status_code}}) + "\n\n"
+                        return
+                    try:
                         async for line in r.aiter_lines():
                             if not line.startswith("data: "):
                                 continue
@@ -178,6 +208,8 @@ def create_pd_proxy(prefill_urls: list[str], decode_urls: list[str], *,
                                 first_decode = False
                             yield _chunk(cid, created, model_id, ch["delta"],
                                          ch.get("finish_reason"))
+                    finally:
+                        await r.aclose()
                 finally:
                     decode.inflight[url] -= 1
                 yield "data: [DONE]\n\n"

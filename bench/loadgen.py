@@ -919,6 +919,12 @@ async def stream_one(
     if not (saw_done or res.finish_reason):
         res.outcome = Outcome.INCOMPLETE
         res.error = res.error or "stream ended without [DONE] or finish_reason"
+    elif res.finish_reason == "error":
+        # A server that reports failure in-band is not a completion, however
+        # many tokens came first. Job 17144372: the P/D proxy ended 1,034 failed
+        # requests this way and every one was scored as completed.
+        res.outcome = Outcome.ERROR
+        res.error = res.error or "stream finished with finish_reason=error"
     elif not res.token_times:
         res.outcome = Outcome.NO_CONTENT
         res.error = res.error or "stream completed but emitted no non-empty content"

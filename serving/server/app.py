@@ -1145,7 +1145,12 @@ def create_app(
         if lease is None:
             return JSONResponse(status_code=410, content={"error": {
                 "type": "lease_gone", "message": f"{lease_id} released or expired"}})
-        data = pack_host_kv(gather_to_host(scheduler.backend, list(lease.blocks.block_ids)))
+        # Off the event loop: the engine loop is a task on this same loop, so a
+        # ~250 MB gather + torch.save here stalled every decode step (job
+        # 17144372: pd_host TPOT 660 ms against 27 ms for pd_ipc).
+        block_ids = list(lease.blocks.block_ids)
+        data = await asyncio.to_thread(
+            lambda: pack_host_kv(gather_to_host(scheduler.backend, block_ids)))
         return Response(content=data, media_type="application/octet-stream")
 
     @app.post("/v1/pd/release/{lease_id}")
@@ -1175,8 +1180,10 @@ def create_app(
             async with pd_host_fetches:
                 r = await client.get(f"{desc.endpoint}/v1/pd/kv/{desc.lease_id}")
                 r.raise_for_status()
-                kv = unpack_host_kv(r.content)
+                payload = r.content
                 del r
+                kv = await asyncio.to_thread(unpack_host_kv, payload)   # off the engine's loop
+                del payload
             return kv, True                                   # bytes in hand: release now
         if desc.transport == "cuda_ipc":
             if desc.peer_id not in pd_peer_handles:
@@ -1234,6 +1241,8 @@ def create_app(
         async def _release():
             try:
                 await client.post(f"{desc.endpoint}/v1/pd/release/{desc.lease_id}")
+            except httpx.HTTPError:
+                pass            # prefill gone (e.g. arm shutdown): the lease expires anyway
             finally:
                 await client.aclose()
 

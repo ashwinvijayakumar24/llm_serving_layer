@@ -13,6 +13,7 @@ endpoint.
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import httpx
@@ -144,3 +145,87 @@ def test_ipc_transport_refused_on_cpu_pool(ckpt):  # noqa: F811
     assert r.json()["error"]["type"] == "kv_transfer_failed"
     # The proxy releases the lease on decode failure instead of waiting 30 s.
     assert not pre_sched.leases and pre_sched.lease_stats["released"] == 1
+
+
+# --- proxy behaviour when decode sheds (job 17144372) -----------------------
+
+def _stub_pd_apps(decode_429s: int):
+    """Prefill/decode stubs: no model, only the wire protocol the proxy speaks."""
+    from fastapi import FastAPI
+    from fastapi.responses import JSONResponse, StreamingResponse
+
+    pre_app, dec_app = FastAPI(), FastAPI()
+    state = {"decode_calls": 0, "released": 0}
+
+    @pre_app.post("/v1/pd/prefill")
+    async def prefill(body: dict):
+        return {"id": "p1", "first_text": "A", "first_token": 65, "finished": False,
+                "finish_reason": None, "prompt_ids": [1, 2, 3],
+                "kv": {"endpoint": "http://prefill", "lease_id": "L1"}}
+
+    @pre_app.post("/v1/pd/release/{lease_id}")
+    async def release(lease_id: str):
+        state["released"] += 1
+        return {"released": True}
+
+    @dec_app.post("/v1/pd/decode")
+    async def decode(body: dict):
+        state["decode_calls"] += 1
+        if state["decode_calls"] <= decode_429s:
+            return JSONResponse(status_code=429, content={"error": {"type": "queue_full"}})
+        if not body.get("stream"):
+            return {"choices": [{"message": {"content": "BC"}, "finish_reason": "length"}],
+                    "usage": {"completion_tokens": 2}}
+
+        async def gen():
+            for t in ("B", "C"):
+                yield "data: " + json.dumps({"choices": [{"delta": {"content": t},
+                                                          "finish_reason": None}]}) + "\n\n"
+            yield "data: " + json.dumps({"choices": [{"delta": {},
+                                                      "finish_reason": "length"}]}) + "\n\n"
+            yield "data: [DONE]\n\n"
+        return StreamingResponse(gen(), media_type="text/event-stream")
+
+    return pre_app, dec_app, state
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_proxy_retries_decode_429_instead_of_failing(stream):
+    pre_app, dec_app, state = _stub_pd_apps(decode_429s=2)
+    apps: dict[str, object] = {"prefill": pre_app, "decode": dec_app}
+    client = lambda: httpx.AsyncClient(transport=Router(apps))  # noqa: E731
+    proxy = create_pd_proxy(["http://prefill"], ["http://decode"], transport="host",
+                            lease_s=30.0, client_factory=client)
+    apps["proxy"] = proxy
+
+    async def go():
+        async with client() as c:
+            r = await c.post("http://proxy/v1/chat/completions", json=_body(stream))
+            h = (await c.get("http://proxy/health")).json()
+            return r, h
+
+    r, h = asyncio.run(go())
+    assert r.status_code == 200
+    text = _sse_text(r.text) if stream else r.json()["choices"][0]["message"]["content"]
+    assert text == "ABC"
+    assert state["decode_calls"] == 3
+    assert h["stats"]["decode_retries"] == 2 and h["stats"]["errors"] == 0
+
+
+def test_proxy_decode_failure_mid_stream_is_not_a_completion():
+    # lease_s=0 leaves no retry budget: the first 429 is final.
+    pre_app, dec_app, state = _stub_pd_apps(decode_429s=99)
+    apps: dict[str, object] = {"prefill": pre_app, "decode": dec_app}
+    client = lambda: httpx.AsyncClient(transport=Router(apps))  # noqa: E731
+    proxy = create_pd_proxy(["http://prefill"], ["http://decode"], transport="host",
+                            lease_s=0.0, client_factory=client)
+    apps["proxy"] = proxy
+
+    async def go():
+        async with client() as c:
+            return await c.post("http://proxy/v1/chat/completions", json=_body(True))
+
+    r = asyncio.run(go())
+    assert "decode_failed" in r.text
+    assert "[DONE]" not in r.text and '"finish_reason": "error"' not in r.text
+    assert state["released"] == 1            # the lease is handed back, not left to expire
