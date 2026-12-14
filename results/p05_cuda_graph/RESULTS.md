@@ -291,3 +291,39 @@ The investigation found four things, and only the last was the real cause:
 3. the engine-loop restart bug (real, and it turned a clean failure into a
    10-minute freeze);
 4. the missing TP headroom (the root cause).
+
+## Served at tp=2 on 2×H200, full sweep (job 17140760, commit 1c447b1)
+
+The first complete tp=2 serving sweep, with the TP headroom fix. Both arms ran
+all seven rates; no freeze, no fatal step. Same workload as the tp=1 table
+above: 512 synthetic **words** (≈1,580 real tokens, see
+`results/PROMPT_LENGTH_CORRECTION.md`), 256 output tokens, SLO TTFT < 1 s and
+p95 per-request ITL < 50 ms. Data: `serving_tp2/NVIDIA_H200/run_17140760/`.
+
+| Rate | tp2 eager attainment | tp2 graphs attainment | tp2 graphs goodput | tp2 eager / graphs TTFT p50 | tp1 graphs attainment (17099904) |
+|---|---|---|---|---|---|
+| 2 | 0% | **96%** | 1.96 req/s | 210 / 125 ms | 93.5% |
+| 4 | 0% | **62%** | 2.49 req/s | 215 / 110 ms | 62.8% |
+| 8 | 0% | 1% | 0.04 | 2.6 s / 143 ms | 0.5% |
+| 16 | 0% | 0% | 0 | 40.5 s / 7.6 s | 0% (9.0 s) |
+
+What it shows:
+
+* **Eager tp=2 misses every request on ITL, even at 2 req/s.** All 92 misses
+  at rate 2 are `tpot`. Unloaded eager tp=2 decode is 23.0 ms per token
+  against 15.3 ms at tp=1 (the graph gate measured 21.7 vs 15.3 ms): on an 8B
+  model at small batch, the 65 collectives per step cost more than halving the
+  matmuls saves. Interleaved prefill steps then push each request's p95 gap
+  over 50 ms.
+* **Graphs make tp=2 viable**: unloaded TPOT falls from 23.0 to 8.2 ms, and
+  attainment at 2 and 4 req/s matches tp=1 with graphs.
+* **tp=2 helps where prefill dominates.** At 8 req/s, TTFT p50 is 143 ms (eager
+  is 2.6 s), and at 16 req/s it is 7.6 s against 9.0 s for tp=1 graphs. The
+  knee does not move, though: both tp=1 and tp=2 lose the ITL SLO between 4 and
+  8 req/s, because decode steps wait behind other requests' prefill steps (the
+  open "five steps per token" question above).
+
+Takeaway for the write-up: for an 8B model that fits on one H200, tp=2 buys
+lower prefill latency under load but no extra goodput at this SLO, and without
+CUDA graphs it is strictly worse than tp=1. The 4×H200 `tp_bench` (tp 1/2/4,
+token-sized prompts) is queued to measure the full curve.
