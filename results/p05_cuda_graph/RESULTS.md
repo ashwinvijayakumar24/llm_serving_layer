@@ -237,3 +237,27 @@ Fix (commit after 844c89b):
 
 Still open: what the rank-0 exception at plan ~2639 actually is. The re-run
 prints its traceback.
+
+### Job 17132269 (commit 8a47b3c): the original exception, finally
+
+With the loop no longer restarted, the replica stopped cleanly (every request
+got an error instead of a hang) and printed the first error:
+
+```
+[engine] fatal step error at step 2637: RuntimeError: CUDA error:
+CUBLAS_STATUS_EXECUTION_FAILED when calling cublasGemmEx(...)
+  tp.py:214 run -> llama.py:86 forward_varlen -> components_gpu.py:140
+  gqa_attention_gpu -> q = linear(x, q_w)
+```
+
+So rank 0 fails on the **first GEMM of plan 2638** (the Q projection of layer
+0), and the CUDA guard's device sync after plan 2637 had found no error. This
+run died at 2 req/s; the earlier ones died at 4 req/s; all at step 2638–2639.
+A failure pinned to a step count rather than a load points at something that
+accumulates per step. Leading hypothesis: device memory leaking outside the
+PyTorch caching allocator (the KV pool is sized to leave little headroom, and a
+kernel launch that cannot get memory surfaces as a cuBLAS execution failure).
+
+Next run logs `torch.cuda.mem_get_info()` per rank every 250 steps
+(`SERVING_TP_MEMLOG_EVERY`) and adds 4 GB of headroom. A leak shows as falling
+free memory, and the extra headroom should move the failure later.

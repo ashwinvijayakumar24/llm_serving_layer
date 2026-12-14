@@ -248,6 +248,19 @@ class _Heartbeat:
     def done(self, step: int, n_seqs: int) -> None:
         n_ar = self.parallel.stats.get("all_reduce") if self.parallel else None
         self.history.append((step, n_seqs, n_ar))
+        every = int(os.environ.get("SERVING_TP_MEMLOG_EVERY", "0"))
+        if every > 0 and step > 0 and step % every == 0:
+            # The eager tp=2 failure (job 17132269) is a cuBLAS launch failing
+            # on rank 0 at the same step (~2638) whatever the load: something
+            # accumulates per step. Free device memory as the DRIVER sees it
+            # catches a leak the caching allocator's counters cannot.
+            import torch
+
+            free, total = torch.cuda.mem_get_info()
+            print(f"[tp-mem] rank {self.rank} step {step} free_mib={free >> 20} "
+                  f"reserved_mib={torch.cuda.memory_reserved() >> 20} "
+                  f"allocated_mib={torch.cuda.memory_allocated() >> 20}",
+                  file=sys.stderr, flush=True)
 
     def _watch(self) -> None:
         while True:
