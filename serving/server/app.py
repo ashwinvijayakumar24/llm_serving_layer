@@ -129,6 +129,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import faulthandler
 import itertools
 import json
 import math
@@ -149,6 +150,10 @@ from serving.metrics.cuda_guard import CudaFatalError, CudaGuard
 from serving.sampling import SamplingParams
 from serving.scheduler.scheduler import EOS_IDS
 from serving.scheduler.scheduler import Request as SchedRequest
+
+# Seconds a single engine step may run before every thread's stack is dumped
+# to stderr (0 = off). Diagnostic for wedged steps; see EngineLoop.run.
+_STEP_WATCHDOG_S = float(os.environ.get("SERVING_STEP_WATCHDOG_S", "0"))
 
 __all__ = [
     "ChatMessage",
@@ -525,6 +530,11 @@ class SchedulerLoop:
                 continue
 
             t0 = time.perf_counter()
+            if _STEP_WATCHDOG_S > 0:
+                # Dump every thread's stack if this step runs too long. A wedged
+                # TP rank 0 (job 17106105) blocks this loop without raising, so
+                # nothing else would say WHERE it is stuck.
+                faulthandler.dump_traceback_later(_STEP_WATCHDOG_S, repeat=True)
             try:
                 self.scheduler.step()
                 # THE DECLARED CUDA CHECK POINT (R10). Inside the try, so a
@@ -565,6 +575,9 @@ class SchedulerLoop:
                     stream.fail(self.last_error)
                 self._streams.clear()
                 return
+            finally:
+                if _STEP_WATCHDOG_S > 0:
+                    faulthandler.cancel_dump_traceback_later()
             dt = time.perf_counter() - t0
 
             self.steps += 1

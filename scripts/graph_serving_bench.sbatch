@@ -34,7 +34,8 @@ OUT="results/p05_cuda_graph/serving/${GPU}"
 mkdir -p "$OUT" logs
 echo "=== job ${SLURM_JOB_ID} node $(hostname) gpu ${GPU} sha $(git rev-parse --short HEAD) tp ${TP} ==="
 PORT=7${SLURM_JOB_ID: -3}   # 7000-7999; "97" + 3 digits exceeded 65535 (job 17082202)
-for ARM in eager graphs; do
+export SERVING_STEP_WATCHDOG_S=${SERVING_STEP_WATCHDOG_S:-60}
+for ARM in ${ARMS:-eager graphs}; do
     CG=0; [ "$ARM" = graphs ] && CG=1
     SERVING_CUDA_GRAPHS=$CG python3 -m uvicorn serving.server.app:build_default_app --factory \
         --host 127.0.0.1 --port "$PORT" --log-level warning > "logs/server_cg_${ARM}_${SLURM_JOB_ID}.log" 2>&1 &
