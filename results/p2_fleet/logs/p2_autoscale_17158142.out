@@ -1,0 +1,41 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-14-2026 14:52:02
+Job ID:    17158142
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  p2_autoscale
+Partition: gpu-h200
+QOS:       embers
+---------------------------------------
+=== job 17158142 node atl1-1-02-014-16-0.pace.gatech.edu gpu NVIDIA_H200 sha 45257b8 slots 0,0,0,0 policy load_scored ===
+--- arm static_min signal=static target=1 min=1 max=1 (ready after 17s) ---
+{"label": "static_min", "requests": 3446, "failed": 798, "slo_attainment": 0.7684271619268718, "slo_attainment_spike": 1.0, "ttft_p99_ms": 218.7825907021761, "gpu_seconds": 539.5751696173102, "dollars_per_million_output_tokens": 1.0101362166922585, "max_replicas": 1, "cut_by_drain_timeout": 0}
+--- arm static_max signal=static target=1 min=4 max=4 (ready after 16s) ---
+{"label": "static_max", "requests": 3446, "failed": 126, "slo_attainment": 0.8041207196749854, "slo_attainment_spike": 0.9803921568627451, "ttft_p99_ms": 2527.217600028962, "gpu_seconds": 2158.9736357871443, "dollars_per_million_output_tokens": 3.2237450247661656, "max_replicas": 4, "cut_by_drain_timeout": 0}
+--- arm rate signal=rate target=5 min=1 max=4 (ready after 12s) ---
+{"label": "rate", "requests": 3446, "failed": 41, "slo_attainment": 0.8920487521764364, "slo_attainment_spike": 0.9019607843137255, "ttft_p99_ms": 3298.9798057824373, "gpu_seconds": 1386.02309617633, "dollars_per_million_output_tokens": 2.0188585281169145, "max_replicas": 5, "cut_by_drain_timeout": 0}
+--- arm queue signal=queue target=2 min=1 max=4 (ready after 13s) ---
+{"label": "queue", "requests": 3446, "failed": 535, "slo_attainment": 0.834300638421358, "slo_attainment_spike": 1.0, "ttft_p99_ms": 1066.715749911964, "gpu_seconds": 643.9894126052968, "dollars_per_million_output_tokens": 1.096608754223966, "max_replicas": 3, "cut_by_drain_timeout": 0}
+--- arm queue_shed signal=queue_shed target=2 min=1 max=4 (ready after 12s) ---
+{"label": "queue_shed", "requests": 3446, "failed": 260, "slo_attainment": 0.9193267556587348, "slo_attainment_spike": 1.0, "ttft_p99_ms": 834.4655609689653, "gpu_seconds": 1092.8509198920801, "dollars_per_million_output_tokens": 1.698985879380235, "max_replicas": 6, "cut_by_drain_timeout": 0}
+--- arm kv signal=kv target=0.5 min=1 max=4 (ready after 12s) ---
+{"label": "kv", "requests": 3446, "failed": 26, "slo_attainment": 0.9085896691816598, "slo_attainment_spike": 1.0, "ttft_p99_ms": 3125.9936750866473, "gpu_seconds": 1858.7543142880313, "dollars_per_million_output_tokens": 2.6947489873972756, "max_replicas": 4, "cut_by_drain_timeout": 0}
+autoscale_kv.json
+autoscale_queue.json
+autoscale_queue_shed.json
+autoscale_rate.json
+autoscale_static_max.json
+autoscale_static_min.json
+=== p2_autoscale done ===
+---------------------------------------
+Begin Slurm Epilog: Dec-14-2026 15:48:09
+Job ID:        17158142
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      p2_autoscale
+Resources:     cpu=8,gres/gpu:h200=1,mem=96G,node=1
+Rsrc Used:     cput=07:29:04,vmem=0,walltime=00:56:08,mem=7191920K,energy_used=0
+Partition:     gpu-h200
+QOS:           embers
+Nodes:         atl1-1-02-014-16-0
+---------------------------------------

@@ -155,6 +155,52 @@ this project does not do. KEDA was not run: the router already owns
 `.spec.replicas`, and a ScaledObject on the same Deployment would be a second
 controller writing the same field.
 
+## Autoscaling rerun with `queue_shed` (H200, job 17158142, `autoscale/NVIDIA_H200_slots0000/run_17158142/`)
+
+Same setup and load profile as job 17082859 above (4 slots on one H200, real
+Llama 3.2 1B replicas, 3,446 requests, SLO 1,000 ms TTFT, a rejection is a
+miss). All six arms ran on one node on one day. The new arm, `queue_shed`,
+adds the router's rejection rate (smoothed over ~3 s) to the waiting count,
+so one rejection per second counts as one waiting request.
+
+| Arm | SLO attainment | Rejected | TTFT p99 (served) | Replica-s | $/M output tok | Job 17082859 attainment |
+|---|---|---|---|---|---|---|
+| static_min (1) | 76.8% | 798 | 219 ms | 540 | 1.01 | 74.9% |
+| static_max (4) | 80.4% | 126 | 2,527 ms | 2,159 | 3.22 | 83.8% |
+| rate (5 rps/replica) | 89.2% | 41 | 3,299 ms | 1,386 | 2.02 | 96.1% |
+| queue (2 waiting) | 83.4% | 535 | 1,067 ms | 644 | 1.10 | 80.5% |
+| **queue_shed** (2 waiting) | **91.9%** | 260 | **834 ms** | 1,093 | 1.70 | (new) |
+| kv (0.5 utilization) | 90.9% | 26 | 3,126 ms | 1,859 | 2.69 | 80.8% |
+
+**Findings.**
+
+1. **Counting rejections fixes the queue signal's blind spot.** On the same
+   target, `queue_shed` rejected half as many requests as `queue` (260 against
+   535) and reached 91.9% against 83.4%. It scaled up three times, to four
+   replicas at the peak, where `queue` stopped at three.
+2. **It is the best arm in this run, and the cheapest of the good ones.** Its
+   attainment is the highest, its served p99 (834 ms) is the only one among the
+   adaptive arms under the SLO, and it used 79% of `rate`'s replica-seconds and
+   51% of `static_max`'s.
+3. **Run-to-run variation is large, so the ranking above the top two is not
+   settled.** The `rate` arm, identical in both runs, went from 96.1% to 89.2%.
+   A difference of a few points between arms is inside that spread. The gap
+   between `queue_shed` and `queue` (8.5 points, half the rejections) is
+   larger than it, but one run per arm is still one run.
+4. **The earlier `kv` result was mostly slow cold starts.** In job 17082859
+   three of its scale-ups took 129–143 s; here all took 10–11 s, and `kv`
+   rose from 80.8% to 90.9%. Its rejections fell from 371 to 26. What still
+   hurts it is latency, not rejections: it holds more replicas on a shared GPU
+   (1,859 replica-seconds), so served p99 is 3.1 s.
+5. **The 60 s scale-down window is short for this profile.** `queue_shed`
+   dropped a replica in the middle of the plateau (t ≈ 390 s, "window max 2 <
+   3"), then had to add three at once 60 s later. A longer window would trade
+   a few replica-seconds for fewer rejections.
+
+`max_replicas` in these JSONs counts replica processes in the timeline,
+including ones still shutting down, so it can exceed the 4 slots. Live
+replicas never exceeded 4.
+
 ## Mock replica fit (H200, job 17159263, `mock_fit/NVIDIA_H200/`)
 
 **What this is.** `scripts/fit_mock.py` sends one request at a time to an
@@ -190,8 +236,8 @@ timing plausible; it does not make it a source of performance numbers.
 
 - The routing sweep with one GPU per replica (4×L40S, `SLOTS=0,1,2,3`): job
   17158146.
-- A queue-signal arm that counts 429s as demand: the `queue_shed` signal
-  (commit 45257b8). Rerun of all six autoscaling arms on one node: job 17158142.
+- A queue-signal arm that counts 429s as demand: done (job 17158142, section
+  above).
 - Mock-replica fidelity: done (job 17159263, section above). The first attempt,
   job 17158233, sent a 7,000-word prompt (~8,230 tokens) and got a 413 from the
   8,192-token cap.
