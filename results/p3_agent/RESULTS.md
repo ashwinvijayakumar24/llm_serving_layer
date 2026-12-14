@@ -297,12 +297,70 @@ finished in the 160 s measured window.
    41% lower resume p99. bounded_load_hash completes the most sessions (162)
    but with a worse tail.
 
-## Pending (submitted 2026-12-14)
+## Reference engines and CUDA graphs (jobs 17158040 and 17158659)
 
-- vLLM and SGLang on the same agent trace, KV capped to the same 65,536 tokens,
-  no session hints (prefix caching is their only lever): job 17158040,
-  `scripts/p3_agent_xengine.sbatch`. Turns now count as ok only if the stream
-  really finishes (commit 2f97349). Earlier results are unaffected: the
-  single-replica runs talk to our server directly, and in the two-replica
-  session-routing runs (job 17083032) the router recorded
-  `failed_midstream_total` = 0 for every policy and agent count.
+**Setup.** The same seeded agent trace as above, on 1×H200, 8B, with every
+engine's KV cache capped at 65,536 tokens so memory pressure binds at the same
+point:
+
+* **vLLM 0.31.0 and SGLang 0.5.21** (job 17158040,
+  `scripts/p3_agent_xengine.sbatch`, data in `NVIDIA_H200/xengine/`). Both
+  capture CUDA graphs by default. They get no session hints, so prefix caching
+  is their only lever.
+* **Our four main policies with CUDA-graph decode** (job 17158659, files with
+  the `_cg` suffix). The eager rows are the earlier runs (jobs 17083020 and
+  17099755).
+
+Both jobs ran at the same time on the same node, each on its own GPU, so they
+may have competed for CPU. One run per cell.
+
+**Sessions completed, and sessions meeting the 1,000 ms resume-TTFT SLO,** in
+the regime where memory pressure binds (medium tool waits, 24 agents):
+
+| Engine / policy | Sessions | Meeting SLO | Resume TTFT p50 | Resume TTFT p99 |
+|---|---|---|---|---|
+| ours, DROP, eager | 72 | 56 | 396 ms | 1,552 ms |
+| ours, OFFLOAD, eager | 65 | 57 | 224 ms | 1,756 ms |
+| ours, ADAPTIVE, eager | 62 | 62 | 183 ms | 498 ms |
+| ours, DROP, graphs | 93 | 59 | 411 ms | 1,361 ms |
+| ours, PIN 5 s, graphs | 86 | 65 | 374 ms | 1,340 ms |
+| **ours, OFFLOAD, graphs** | 99 | **99** | 144 ms | **422 ms** |
+| **ours, ADAPTIVE, graphs** | 100 | **100** | 151 ms | 563 ms |
+| vLLM | **140** | **140** | 129 ms | 557 ms |
+| SGLang | 135 | 135 | 138 ms | 572 ms |
+
+**At light load** (fast tool waits, 8 agents), resume TTFT p50 is 230–250 ms
+for every one of our policies with graphs, against 79 ms for vLLM and 70 ms for
+SGLang; sessions completed are 131–136 for ours, 229 for vLLM and 138 for
+SGLang. **In overload** (fast waits, 24 agents) no engine meets the SLO; vLLM's
+p99 is 2.1 s, SGLang's 3.1 s, ours 4.5–5.0 s.
+
+**Findings.**
+
+1. **With CUDA graphs, our retention policies match the reference engines on
+   latency where retention matters.** Under memory pressure, OFFLOAD and
+   ADAPTIVE keep every session inside the SLO, as vLLM and SGLang do, with a
+   p99 of 422–563 ms against 557–572 ms. DROP and PIN do not: 59 and 65 of 93
+   and 86 sessions.
+2. **Retention policy matters more than graphs for the tail; graphs matter more
+   for throughput.** Graphs raised sessions completed by 20–60% in every
+   regime. Only OFFLOAD and ADAPTIVE turned that into SLO attainment.
+3. **vLLM still completes about 40% more sessions under pressure** (140 against
+   100) and about 70% more at light load. Its resume TTFT at light load is a
+   third of ours. That gap is the same for every one of our policies, so it is
+   an engine-speed gap, not a retention gap. At light load each resume is a
+   prefill of a ~600-token tool result while other agents decode; vLLM and
+   SGLang overlap scheduling with GPU work and schedule mixed prefill/decode
+   batches more efficiently. This is the plan's top item in §7 (asynchronous
+   scheduling), and our own Phase 0.4 profile already shows host time
+   dominating small decode steps.
+4. **The earlier eager comparison of policies still holds in shape.** ADAPTIVE
+   and OFFLOAD lead under pressure in both modes; with graphs the lead becomes
+   all-sessions-in-SLO instead of a better tail.
+
+## Note on turn outcomes
+
+Turns now count as ok only if the stream really finishes (commit 2f97349).
+Earlier results are unaffected: the single-replica runs talk to our server
+directly, and in the two-replica session-routing runs (job 17083032) the
+router recorded `failed_midstream_total` = 0 for every policy and agent count.
