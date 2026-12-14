@@ -56,7 +56,7 @@ for TP in ${TPS:-1 2 4}; do
     curl -s "http://127.0.0.1:${PORT}/health" | python -c "import json,sys; d=json.load(sys.stdin); print('capabilities', json.dumps(d['capabilities']))"
     python3 -m bench.run_p2 --url "$URL" --label "tp${TP}" --results-dir "$OUT" \
         --rates "${RATES:-1,2,4,8,12,16,24}" --duration "${DURATION:-40}" --warmup 10 --drain 10 \
-        --prompt-tokens "${PROMPT_TOKENS:-512}" --max-tokens "${MAX_TOKENS:-128}" \
+        --prompt-tokens "${PROMPT_TOKENS:-512}" --prompt-unit "${PROMPT_UNIT:-token}" --max-tokens "${MAX_TOKENS:-128}" \
         --slo-ttft-ms "${SLO_TTFT_MS:-1000}" --slo-itl-ms "${SLO_ITL_MS:-100}" \
         --seed 20261213 || echo "!!! sweep failed tp=${TP}"
     grep -E "config:|WARNING" "logs/server_tp_tp${TP}_${SLURM_JOB_ID}.log" | head -5

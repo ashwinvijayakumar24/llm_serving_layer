@@ -1562,7 +1562,15 @@ def build_default_app(
             # Extra activation room for replicas that run whole prompts at once:
             # a P/D prefill replica OOMed on full-prompt logits (~500 MiB each,
             # job 17123536) with the default headroom.
-            + int(float(os.environ.get("SERVING_EXTRA_HEADROOM_GB", "0")) * 2**30)),
+            + int(float(os.environ.get("SERVING_EXTRA_HEADROOM_GB", "0")) * 2**30)
+            # Tensor parallelism needs device memory the caching allocator never
+            # sees (NCCL communicator buffers, per-stream cuBLAS workspace). With
+            # the default headroom an eager tp=2 replica on H200 ran with ~0 MiB
+            # free and failed a layer-0 GEMM with CUBLAS_STATUS_EXECUTION_FAILED
+            # at the same step every run (jobs 17106105–17132269); with 4 GB more
+            # it served 11750 steps and free memory never moved (job 17139673).
+            + (int(float(os.environ.get("SERVING_TP_HEADROOM_GB", "4")) * 2**30)
+               if tp > 1 else 0)),
     )
 
     # ONE source of truth for the pool size. The env override exists so a

@@ -44,7 +44,7 @@ for ARM in ${ARMS:-eager graphs}; do
     curl -s "http://127.0.0.1:$PORT/health" | python -c "import json,sys; print('capabilities', json.dumps(json.load(sys.stdin)['capabilities']))"
     python3 -m bench.run_p2 --url "http://127.0.0.1:$PORT/v1/chat/completions" --label "$ARM" \
         --results-dir "$OUT" --rates "${RATES:-2,4,8,16,24,32,48}" --duration "${DURATION:-45}" \
-        --warmup 10 --drain 15 --prompt-tokens 512 --max-tokens 256 \
+        --warmup 10 --drain 15 --prompt-tokens 512 --prompt-unit "${PROMPT_UNIT:-word}" --max-tokens 256 \
         --slo-ttft-ms "${SLO_TTFT_MS:-1000}" --slo-itl-ms "${SLO_ITL_MS:-50}" --seed 20261213 \
         || echo "!!! sweep $ARM failed"
     curl -s "http://127.0.0.1:$PORT/health" > "$OUT/health_${ARM}_${SLURM_JOB_ID}.json"

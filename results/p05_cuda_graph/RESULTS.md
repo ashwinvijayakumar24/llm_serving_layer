@@ -261,3 +261,33 @@ kernel launch that cannot get memory surfaces as a cuBLAS execution failure).
 Next run logs `torch.cuda.mem_get_info()` per rank every 250 steps
 (`SERVING_TP_MEMLOG_EVERY`) and adds 4 GB of headroom. A leak shows as falling
 free memory, and the extra headroom should move the failure later.
+
+### Job 17139673: not a leak — the replica was sized with no room to spare. FIXED
+
+Same workload, plus `SERVING_EXTRA_HEADROOM_GB=4` and a free-memory log every
+250 steps on both ranks:
+
+* Free device memory sat at 4095 MiB at step 250 and 4089 MiB at step 11750:
+  6 MiB over 11,500 steps. **No leak.**
+* The run went 4.4× past the old failure point. Rates 2 and 4 completed every
+  request (92/92, 180/180); rate 8 had 2 errors out of 370.
+* KV pool: 128,896 blocks (was 132,992), about 3% smaller.
+
+So with default sizing, an eager tp=2 rank ran with essentially zero free
+device memory. Tensor parallelism uses memory the caching allocator does not
+manage (NCCL communicator buffers, cuBLAS workspace per stream), and the
+sizing never counted it. The fixed seed replays the same batches in the same
+order, so the step whose GEMM needed a little extra always came at ~2638. The
+graphs arm never hit it because its decode steps replay pre-captured graphs
+with their memory already reserved.
+
+Fix: `SERVING_TP_HEADROOM_GB` (default 4) is added to the activation headroom
+whenever tp > 1.
+
+The investigation found four things, and only the last was the real cause:
+
+1. the gloo loopback pin (no effect);
+2. the duplicate-plan guard (never fired);
+3. the engine-loop restart bug (real, and it turned a clean failure into a
+   10-minute freeze);
+4. the missing TP headroom (the root cause).
