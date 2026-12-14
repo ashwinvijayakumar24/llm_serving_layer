@@ -106,11 +106,18 @@ def test_proxy_output_matches_single_replica(ckpt, stream):  # noqa: F811
                                else r.json()["choices"][0]["message"]["content"])
                 outs[host] = res
             h = (await c.get("http://proxy/health")).json()
+            dh = (await c.get("http://decode/health")).json()
+            ph = (await c.get("http://prefill/health")).json()
         for a in (single, pre_app, dec_app):
             await shutdown(a)
-        return outs, h
+        return outs, h, dh, ph
 
-    outs, health = run(go())
+    outs, health, dec_health, pre_health = run(go())
+    # Every stage of the host handoff is timed, on the side where it happens.
+    dt = dec_health["pd"]["host_timing"]
+    for k in ("fetch_slot_wait", "download", "unpack", "inject_wait"):
+        assert dt[f"{k}_n"] == 3 and dt[f"{k}_ms"] >= 0, k
+    assert pre_health["pd"]["host_timing"]["pack_n"] == 3
     assert outs["proxy"] == outs["single"]
     assert all(len(t) > 0 for t in outs["single"])
     assert health["stats"]["errors"] == 0

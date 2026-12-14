@@ -1149,8 +1149,10 @@ def create_app(
         # ~250 MB gather + torch.save here stalled every decode step (job
         # 17144372: pd_host TPOT 660 ms against 27 ms for pd_ipc).
         block_ids = list(lease.blocks.block_ids)
+        t0 = time.perf_counter()
         data = await asyncio.to_thread(
             lambda: pack_host_kv(gather_to_host(scheduler.backend, block_ids)))
+        _pd_time("pack_ms", t0)
         return Response(content=data, media_type="application/octet-stream")
 
     @app.post("/v1/pd/release/{lease_id}")
@@ -1163,6 +1165,13 @@ def create_app(
     # budget was checked. Now the budget is checked on the descriptor, bytes
     # in flight are counted, and only a few downloads run at once.
     pd_host_state = {"inflight_bytes": 0}
+    # Where a host handoff spends its time (job 17157096: 38 s per handoff on
+    # average, with healthy 26 ms decode steps, so the time is outside the step).
+    pd_timing: dict[str, float] = {}
+
+    def _pd_time(key: str, t0: float) -> None:
+        pd_timing[key] = pd_timing.get(key, 0.0) + 1e3 * (time.perf_counter() - t0)
+        pd_timing[key.replace("_ms", "_n")] = pd_timing.get(key.replace("_ms", "_n"), 0) + 1
     pd_host_fetches = asyncio.Semaphore(int(os.environ.get("SERVING_PD_HOST_FETCHES", "4")))
 
     def _pd_host_bytes(desc) -> int:
@@ -1177,13 +1186,19 @@ def create_app(
 
         check_compatible(desc.layout, _pd_layout(), desc.num_tokens, len(desc.block_ids))
         if desc.transport == "host":
+            t0 = time.perf_counter()
             async with pd_host_fetches:
+                _pd_time("fetch_slot_wait_ms", t0)
+                t1 = time.perf_counter()
                 r = await client.get(f"{desc.endpoint}/v1/pd/kv/{desc.lease_id}")
                 r.raise_for_status()
                 payload = r.content
                 del r
+                _pd_time("download_ms", t1)
+                t2 = time.perf_counter()
                 kv = await asyncio.to_thread(unpack_host_kv, payload)   # off the engine's loop
                 del payload
+                _pd_time("unpack_ms", t2)
             return kv, True                                   # bytes in hand: release now
         if desc.transport == "cuda_ipc":
             if desc.peer_id not in pd_peer_handles:
@@ -1259,8 +1274,13 @@ def create_app(
             arrival_time=time.perf_counter(), on_token=stream.on_token,
             on_finish=stream.on_finish, kv_source=source,
         )
-        if not release_now:
-            req.on_injected = lambda _r: asyncio.get_running_loop().create_task(_release())
+        t_queued = time.perf_counter()
+
+        def _on_injected(_r) -> None:
+            _pd_time("inject_wait_ms", t_queued)
+            if not release_now:
+                asyncio.get_running_loop().create_task(_release())
+        req.on_injected = _on_injected
         m.requests_received += 1
         if not scheduler.add_prefilled(req, body.first_token):
             m.requests_shed_429 += 1
@@ -1315,6 +1335,9 @@ def create_app(
                                              "kv_connector", None).stats)
                 if getattr(getattr(scheduler, "executor", None), "kv_connector", None)
                 else None,
+                "host_timing": dict(pd_timing),
+                "host_inflight_bytes": pd_host_state["inflight_bytes"],
+                "shed_429": m.requests_shed_429,
             },
             "capabilities": {
                 "streaming": True,
