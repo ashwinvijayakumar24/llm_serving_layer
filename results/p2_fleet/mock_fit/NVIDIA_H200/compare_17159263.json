@@ -1,0 +1,63 @@
+{
+ "real": {
+  "ttft_intercept_ms": 20.07687944735286,
+  "prefill_ms_per_token": 0.019599854636181527,
+  "ttft_r2": 0.9893981041689235,
+  "tpot_batch1_ms_median": 2.7171044530405197,
+  "n": 30,
+  "env": {
+   "MOCK_PREFILL_MS_PER_TOKEN": 0.0196
+  },
+  "note": "Only the prefill coefficient is taken from this fit. base_ms and per_seq_ms need a batch sweep (results/p05_cuda_graph); at batch 1 their sum should match tpot_batch1_ms_median."
+ },
+ "mock": {
+  "ttft_intercept_ms": 2.64786903464789,
+  "prefill_ms_per_token": 0.020841263547062516,
+  "ttft_r2": 0.9998688439087178,
+  "tpot_batch1_ms_median": 3.0776421845075674,
+  "n": 30,
+  "env": {
+   "MOCK_PREFILL_MS_PER_TOKEN": 0.020841
+  },
+  "note": "Only the prefill coefficient is taken from this fit. base_ms and per_seq_ms need a batch sweep (results/p05_cuda_graph); at batch 1 their sum should match tpot_batch1_ms_median."
+ },
+ "ttft_by_length": [
+  {
+   "prompt_tokens": 189,
+   "real_ttft_ms": 23.781251973591168,
+   "mock_ttft_ms": 6.586867845042706,
+   "gap_pct": -72.30226628792566
+  },
+  {
+   "prompt_tokens": 628,
+   "real_ttft_ms": 32.38558815887486,
+   "mock_ttft_ms": 15.73618254220315,
+   "gap_pct": -51.40992201529356
+  },
+  {
+   "prompt_tokens": 1216,
+   "real_ttft_ms": 43.9103026849496,
+   "mock_ttft_ms": 27.99084550787591,
+   "gap_pct": -36.25449200679306
+  },
+  {
+   "prompt_tokens": 2430,
+   "real_ttft_ms": 67.70452621327397,
+   "mock_ttft_ms": 53.2921394540098,
+   "gap_pct": -21.28718353905047
+  },
+  {
+   "prompt_tokens": 4818,
+   "real_ttft_ms": 114.50897908447547,
+   "mock_ttft_ms": 103.0610768043951,
+   "gap_pct": -9.997383935835314
+  },
+  {
+   "prompt_tokens": 6999,
+   "real_ttft_ms": 157.25626204598737,
+   "mock_ttft_ms": 148.51587260053844,
+   "gap_pct": -5.558054942761467
+  }
+ ],
+ "tpot_gap_pct": 13.269189230601548
+}

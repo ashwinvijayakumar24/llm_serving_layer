@@ -1,0 +1,134 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-14-2026 15:21:32
+Job ID:    17159263
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  fit_mock
+Partition: gpu-h200
+QOS:       embers
+---------------------------------------
+=== job 17159263 node atl1-1-03-019-2-0.pace.gatech.edu gpu NVIDIA_H200 sha 5422607 ===
+words=128 tokens=189 ttft=27.6ms tpot=2.61ms
+words=128 tokens=189 ttft=25.6ms tpot=2.53ms
+words=128 tokens=189 ttft=22.7ms tpot=2.60ms
+words=128 tokens=189 ttft=25.9ms tpot=2.50ms
+words=128 tokens=189 ttft=21.2ms tpot=2.70ms
+words=512 tokens=628 ttft=37.4ms tpot=2.61ms
+words=512 tokens=628 ttft=34.7ms tpot=2.61ms
+words=512 tokens=628 ttft=35.5ms tpot=2.70ms
+words=512 tokens=628 ttft=32.6ms tpot=2.62ms
+words=512 tokens=628 ttft=30.2ms tpot=2.70ms
+words=1024 tokens=1216 ttft=47.9ms tpot=2.72ms
+words=1024 tokens=1216 ttft=42.3ms tpot=2.72ms
+words=1024 tokens=1216 ttft=39.4ms tpot=2.72ms
+words=1024 tokens=1216 ttft=45.2ms tpot=2.72ms
+words=1024 tokens=1216 ttft=39.9ms tpot=2.71ms
+words=2048 tokens=2430 ttft=62.4ms tpot=2.74ms
+words=2048 tokens=2430 ttft=59.7ms tpot=2.74ms
+words=2048 tokens=2430 ttft=66.6ms tpot=2.74ms
+words=2048 tokens=2430 ttft=59.9ms tpot=2.74ms
+words=2048 tokens=2430 ttft=59.5ms tpot=2.73ms
+words=4096 tokens=4818 ttft=120.8ms tpot=2.67ms
+words=4096 tokens=4818 ttft=126.9ms tpot=2.95ms
+words=4096 tokens=4818 ttft=120.8ms tpot=2.40ms
+words=4096 tokens=4818 ttft=121.3ms tpot=2.95ms
+words=4096 tokens=4818 ttft=121.6ms tpot=2.40ms
+words=6000 tokens=6999 ttft=153.8ms tpot=2.82ms
+words=6000 tokens=6999 ttft=155.2ms tpot=2.82ms
+words=6000 tokens=6999 ttft=154.2ms tpot=2.81ms
+words=6000 tokens=6999 ttft=152.7ms tpot=2.83ms
+words=6000 tokens=6999 ttft=154.2ms tpot=2.81ms
+{
+ "ttft_intercept_ms": 20.07687944735286,
+ "prefill_ms_per_token": 0.019599854636181527,
+ "ttft_r2": 0.9893981041689235,
+ "tpot_batch1_ms_median": 2.7171044530405197,
+ "n": 30,
+ "env": {
+  "MOCK_PREFILL_MS_PER_TOKEN": 0.0196
+ },
+ "note": "Only the prefill coefficient is taken from this fit. base_ms and per_seq_ms need a batch sweep (results/p05_cuda_graph); at batch 1 their sum should match tpot_batch1_ms_median."
+}
+words=128 tokens=162 ttft=6.8ms tpot=3.08ms
+words=128 tokens=162 ttft=6.7ms tpot=3.08ms
+words=128 tokens=162 ttft=6.6ms tpot=3.08ms
+words=128 tokens=162 ttft=6.6ms tpot=3.07ms
+words=128 tokens=162 ttft=6.6ms tpot=3.05ms
+words=512 tokens=661 ttft=16.6ms tpot=3.08ms
+words=512 tokens=661 ttft=15.7ms tpot=3.09ms
+words=512 tokens=661 ttft=16.7ms tpot=3.08ms
+words=512 tokens=661 ttft=16.7ms tpot=3.08ms
+words=512 tokens=661 ttft=16.6ms tpot=3.08ms
+words=1024 tokens=1322 ttft=29.8ms tpot=3.08ms
+words=1024 tokens=1322 ttft=28.7ms tpot=3.07ms
+words=1024 tokens=1322 ttft=30.6ms tpot=3.07ms
+words=1024 tokens=1322 ttft=29.7ms tpot=3.08ms
+words=1024 tokens=1322 ttft=28.7ms tpot=3.08ms
+words=2048 tokens=2665 ttft=57.9ms tpot=3.08ms
+words=2048 tokens=2665 ttft=58.9ms tpot=3.08ms
+words=2048 tokens=2665 ttft=57.9ms tpot=3.08ms
+words=2048 tokens=2665 ttft=57.9ms tpot=3.05ms
+words=2048 tokens=2665 ttft=57.8ms tpot=3.08ms
+words=4096 tokens=5299 ttft=114.2ms tpot=3.08ms
+words=4096 tokens=5299 ttft=113.2ms tpot=3.09ms
+words=4096 tokens=5299 ttft=112.2ms tpot=3.08ms
+words=4096 tokens=5299 ttft=112.3ms tpot=3.08ms
+words=4096 tokens=5299 ttft=113.3ms tpot=3.08ms
+words=6000 tokens=7752 ttft=164.5ms tpot=3.05ms
+words=6000 tokens=7752 ttft=163.7ms tpot=3.08ms
+words=6000 tokens=7752 ttft=164.6ms tpot=3.08ms
+words=6000 tokens=7752 ttft=164.5ms tpot=3.09ms
+words=6000 tokens=7752 ttft=164.6ms tpot=3.08ms
+ "ttft_by_length": [
+  {
+   "prompt_tokens": 189,
+   "real_ttft_ms": 23.781251973591168,
+   "mock_ttft_ms": 6.586867845042706,
+   "gap_pct": -72.30226628792566
+  },
+  {
+   "prompt_tokens": 628,
+   "real_ttft_ms": 32.38558815887486,
+   "mock_ttft_ms": 15.73618254220315,
+   "gap_pct": -51.40992201529356
+  },
+  {
+   "prompt_tokens": 1216,
+   "real_ttft_ms": 43.9103026849496,
+   "mock_ttft_ms": 27.99084550787591,
+   "gap_pct": -36.25449200679306
+  },
+  {
+   "prompt_tokens": 2430,
+   "real_ttft_ms": 67.70452621327397,
+   "mock_ttft_ms": 53.2921394540098,
+   "gap_pct": -21.28718353905047
+  },
+  {
+   "prompt_tokens": 4818,
+   "real_ttft_ms": 114.50897908447547,
+   "mock_ttft_ms": 103.0610768043951,
+   "gap_pct": -9.997383935835314
+  },
+  {
+   "prompt_tokens": 6999,
+   "real_ttft_ms": 157.25626204598737,
+   "mock_ttft_ms": 148.51587260053844,
+   "gap_pct": -5.558054942761467
+  }
+ ],
+ "tpot_gap_pct": 13.269189230601548
+}
+=== fit_mock done ===
+---------------------------------------
+Begin Slurm Epilog: Dec-14-2026 15:22:04
+Job ID:        17159263
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      fit_mock
+Resources:     cpu=4,gres/gpu:h200=1,mem=48G,node=1
+Rsrc Used:     cput=00:02:16,vmem=0,walltime=00:00:34,mem=1263500K,energy_used=0
+Partition:     gpu-h200
+QOS:           embers
+Nodes:         atl1-1-03-019-2-0
+---------------------------------------

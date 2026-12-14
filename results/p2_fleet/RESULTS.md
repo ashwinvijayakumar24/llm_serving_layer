@@ -155,11 +155,43 @@ this project does not do. KEDA was not run: the router already owns
 `.spec.replicas`, and a ScaledObject on the same Deployment would be a second
 controller writing the same field.
 
+## Mock replica fit (H200, job 17159263, `mock_fit/NVIDIA_H200/`)
+
+**What this is.** `scripts/fit_mock.py` sends one request at a time to an
+unloaded server, at six prompt lengths (5 repeats each, fresh random text so
+nothing hits the prefix cache), and fits time to first token (TTFT) as a
+straight line in prompt tokens. The real server was Llama 3.2 1B on one H200
+with CUDA-graph decode, the configuration the mock's decode defaults came from.
+The mock then ran on the same node with the fitted prefill value.
+
+| | Fixed part of TTFT | Prefill per token | Time per output token, batch 1 |
+|---|---|---|---|
+| Real replica | 20.1 ms | 0.0196 ms (R² 0.989) | 2.72 ms |
+| Mock, fitted prefill only | 2.6 ms | 0.0208 ms | 3.08 ms |
+
+**Findings.**
+
+1. **The placeholder prefill coefficient was already right** (0.02 against a
+   fitted 0.0196 ms per token).
+2. **The mock was missing a fixed cost per request.** The real server spends
+   about 17.5 ms before prefill starts (HTTP, tokenisation, admission). Without
+   it the mock's TTFT was 72% low at 190 tokens, 36% low at 1,200 and 6% low
+   at 7,000. The mock now has `request_overhead_ms` = 17.5 (commit after
+   b08c89b).
+3. **Re-measured on the laptop with the new term,** the mock sits 10–15% above
+   the real line at every length, and its per-token time is 28% high. The
+   laptop's event loop is slower than a PACE node's, so this residual is
+   machine-dependent; on the PACE node the mock's per-token time was 13% high.
+
+The mock is still a mechanics tool for the Kubernetes demo. This fit makes its
+timing plausible; it does not make it a source of performance numbers.
+
 ## Pending (submitted 2026-12-14)
 
 - The routing sweep with one GPU per replica (4×L40S, `SLOTS=0,1,2,3`): job
   17158146.
 - A queue-signal arm that counts 429s as demand: the `queue_shed` signal
   (commit 45257b8). Rerun of all six autoscaling arms on one node: job 17158142.
-- Mock-replica fidelity: `scripts/fit_mock.py` fits the prefill coefficient to
-  the real 1B replica on H200 and measures the mock-vs-real gap: job 17158233.
+- Mock-replica fidelity: done (job 17159263, section above). The first attempt,
+  job 17158233, sent a 7,000-word prompt (~8,230 tokens) and got a 413 from the
+  8,192-token cap.

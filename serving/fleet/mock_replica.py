@@ -11,11 +11,15 @@ Step-time model (one scheduler step):
 
     step_ms = base_ms + per_seq_ms * n_decoding + prefill_ms_per_token * prefill_tokens
 
+plus a fixed `request_overhead_ms` before a request reaches the scheduler
+(tokenisation, HTTP, admission on the real server).
+
 Defaults are from Llama 3.2 1B on H200 with CUDA-graph decode
 (results/p05_cuda_graph: 2.61 ms at batch 1, 4.38 ms at batch 64 -> base 2.58,
-per-seq 0.028). The prefill coefficient is a placeholder until
-scripts/fit_mock.py fits it from a PACE sweep; the fitted values and the
-mock-vs-real gap are recorded in results/p2_fleet/.
+per-seq 0.028). The prefill coefficient and the per-request overhead are fitted
+by scripts/fit_mock.py (job 17159263, 1B on H200 with graphs: TTFT = 20.1 ms +
+0.0196 ms/token, R^2 0.989). Before the overhead term the mock's TTFT was 72%
+low at 190 tokens and 6% low at 7,000; results/p2_fleet/RESULTS.md has the gap.
 
 Text is tokenised as 4 characters per token, and a block is 16 tokens (64
 characters), so the router's character-based prefix keyer and this cache agree
@@ -49,7 +53,8 @@ BLOCK_TOKENS = 16
 class MockTiming:
     base_ms: float = 2.58
     per_seq_ms: float = 0.028
-    prefill_ms_per_token: float = 0.02
+    prefill_ms_per_token: float = 0.0196
+    request_overhead_ms: float = 17.5
     prefill_chunk_tokens: int = 2048
     max_batch: int = 64
     kv_tokens: int = 65_536
@@ -234,6 +239,8 @@ def create_mock_app(timing: MockTiming | None = None, replica_id: str | None = N
         if state["draining"]:
             return JSONResponse({"error": "draining"}, status_code=503)
         text = "".join(m.get("content", "") for m in body["messages"])
+        if eng.timing.request_overhead_ms > 0:
+            await asyncio.sleep(eng.timing.request_overhead_ms / 1e3)
         req = SimRequest(uuid.uuid4().hex[:8], max(1, len(text) // CHARS_PER_TOKEN),
                          int(body.get("max_tokens", 128)), block_hashes(text),
                          time.monotonic(), queue=asyncio.Queue())
