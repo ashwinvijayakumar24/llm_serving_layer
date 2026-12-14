@@ -233,3 +233,46 @@ still held the KV for another 30 s. 706 leases expired on the prefill side.
 Earlier results are not affected: colocated runs go through the router, which
 already used the error-frame convention, and pd_ipc's proxy reported 0 errors
 in both 17138567 and 17144372. Rerun: job 17157096.
+
+## Job 17157096 (commit d25e32d: off-loop pack/unpack, 429 retries, honest accounting)
+
+Same setup as 17144372. Data in `NVIDIA_L40S/run_17157096/`.
+
+### The accounting is now honest
+
+pd_host attainment is **0% from 1 req/s up**, not the 47–65% that 17144372
+reported. Failed requests now show as failures: at 2 req/s, 68 of 117 are
+`incomplete` (the proxy's error frame, no finish), and at 6 req/s 310 of 369
+fail. Colocated and pd_ipc reproduce the two earlier runs within a few points
+(colocated 100/100/91/68/12 %, pd_ipc 100/86/35/0 % at 0.5–3 req/s), and their
+proxy and router report 0 errors, as before.
+
+### pd_host is still slow, and not for the reason fixed
+
+* **Requests still take ~625 ms per token at 0.5 req/s**, where there is no
+  load to speak of.
+* **The decode replica is not the bottleneck.** Its steps average 26 ms, it
+  logged no errors, and the KV copy into the GPU takes 25 ms per transfer
+  (11.5 s over 468 transfers).
+* **The handoff is.** The proxy's counters give 22,624 s of handoff time
+  (decode request to first decode token) for 589 successful decodes: **38 s
+  per handoff**, against 0.41 s for pd_ipc. Spread over 127 tokens, 38 s is
+  300 ms per token, so the handoff explains most of the per-token time.
+* **The 429 retry loop is working but cannot keep up.** The proxy retried 9,208
+  times and still failed 1,000 requests; 834 leases expired on prefill.
+* **Python HTTP is a slow pipe for this.** Measured on the laptop, one 255 MB
+  KV payload through uvicorn and httpx moves at 0.35–0.5 GB/s (545–757 ms) and
+  stalls the receiving event loop for up to 160 ms. CUDA IPC moves the same
+  bytes at 5.7 GB/s. At ~0.5 s per transfer the decode replica can take about
+  2 host transfers per second at most, which is roughly where pd_host fails.
+
+The 38 s handoff is still larger than download time alone explains, so a
+diagnostic rerun (pd_host only, 0.5–2 req/s, job 17164653, commit 46d4063)
+times each stage: waiting for a fetch slot, download, unpack, waiting for
+injection on decode, and pack time on prefill.
+
+**What this means for the P/D result.** pd_ipc is the P/D arm that answers the
+plan's question on this hardware, and its conclusion stands: at a 1:1 split on
+two PCIe L40S GPUs, colocated wins at every rate. pd_host exists for prefill and
+decode on different machines; on one node, sending KV through Python HTTP is
+the wrong transport, and a shared-memory or raw-socket path would be the fix.

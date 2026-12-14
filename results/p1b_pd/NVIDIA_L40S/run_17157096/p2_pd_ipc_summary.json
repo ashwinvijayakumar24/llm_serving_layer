@@ -1,0 +1,130 @@
+{
+  "allocation_id": "17157096@atl1-1-03-007-31-0",
+  "blockers": [
+    "QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).",
+    "Working tree is dirty \u2014 the measured code is not any commit."
+  ],
+  "calibration": {
+    "itl_bursty": true,
+    "itl_ms_mean": 27.510124100124667,
+    "itl_ms_p50": 0.08580763824284077,
+    "itl_note": "client-observed ITL is bursty/bimodal; the SLO is anchored on TPOT. See the comment in bench/run_p2.py:calibrate.",
+    "loop": "closed (deliberate: unloaded service time needs exactly one in flight)",
+    "n_itl_samples": 1204,
+    "n_requests": 10,
+    "n_tpot_samples": 10,
+    "tpot_ms_mean": 27.527739787166063,
+    "tpot_ms_p50": 27.388856951218415,
+    "ttft_ms_mean": 299.51799553819,
+    "ttft_ms_p50": 259.90116437897086
+  },
+  "publishable": false,
+  "rows": [
+    {
+      "rate": 0.5,
+      "scalars": {
+        "completed_rps": 0.5833333333333334,
+        "drift_p99": 2.034643168917327,
+        "goodput_rps": 0.5833333333333334,
+        "n_ttft": 35,
+        "offered_load_rps": 0.5,
+        "output_tok_s": 39.166666666666664,
+        "slo_attainment": 1.0,
+        "ttft_p50": 429.7313730113466,
+        "ttft_p99": 1120.2760866214555
+      },
+      "valid": false
+    },
+    {
+      "rate": 1.0,
+      "scalars": {
+        "completed_rps": 1.0666666666666667,
+        "drift_p99": 1.9568549744590769,
+        "goodput_rps": 0.9166666666666666,
+        "n_ttft": 64,
+        "offered_load_rps": 1.0,
+        "output_tok_s": 72.93333333333334,
+        "slo_attainment": 0.859375,
+        "ttft_p50": 66.09567933811356,
+        "ttft_p99": 780.5605764968491
+      },
+      "valid": true
+    },
+    {
+      "rate": 2.0,
+      "scalars": {
+        "completed_rps": 1.95,
+        "drift_p99": 2.024886073295633,
+        "goodput_rps": 0.6833333333333333,
+        "n_ttft": 117,
+        "offered_load_rps": 2.0,
+        "output_tok_s": 139.0,
+        "slo_attainment": 0.3504273504273504,
+        "ttft_p50": 351.3090060743025,
+        "ttft_p99": 1351.006182753535
+      },
+      "valid": false
+    },
+    {
+      "rate": 3.0,
+      "scalars": {
+        "completed_rps": 2.9833333333333334,
+        "drift_p99": 2.006493912175174,
+        "goodput_rps": 0.0,
+        "n_ttft": 179,
+        "offered_load_rps": 3.0,
+        "output_tok_s": 205.45,
+        "slo_attainment": 0.0,
+        "ttft_p50": 528.6702361647926,
+        "ttft_p99": 3629.731280980413
+      },
+      "valid": true
+    },
+    {
+      "rate": 4.0,
+      "scalars": {
+        "completed_rps": 4.133333333333334,
+        "drift_p99": 2.038716765952398,
+        "goodput_rps": 0.0,
+        "n_ttft": 248,
+        "offered_load_rps": 4.0,
+        "output_tok_s": 296.9,
+        "slo_attainment": 0.0,
+        "ttft_p50": 1143.5632456340254,
+        "ttft_p99": 3888.787385470501
+      },
+      "valid": false
+    },
+    {
+      "rate": 6.0,
+      "scalars": {
+        "completed_rps": 6.15,
+        "drift_p99": 2.113234897153262,
+        "goodput_rps": 0.0,
+        "n_ttft": 369,
+        "offered_load_rps": 6.0,
+        "output_tok_s": 447.28333333333336,
+        "slo_attainment": 0.0,
+        "ttft_p50": 21100.46796768392,
+        "ttft_p99": 31777.818826880688
+      },
+      "valid": false
+    }
+  ],
+  "slo": {
+    "anchored_to": {
+      "unloaded_itl_p50_ms_bursty": 0.08580763824284077,
+      "unloaded_tpot_p50_ms": 27.388856951218415,
+      "unloaded_ttft_p50_ms": 259.90116437897086
+    },
+    "calibrated": {
+      "itl_p95_ms": 82.167,
+      "ttft_ms": 2599.012
+    },
+    "declared": "fixed on the command line for a cross-configuration comparison",
+    "itl_multiplier": 3.0,
+    "itl_p95_ms": 150.0,
+    "ttft_ms": 2000.0,
+    "ttft_multiplier": 10.0
+  }
+}
