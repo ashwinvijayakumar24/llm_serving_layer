@@ -164,3 +164,11 @@ loopback interface (`GLOO_SOCKET_IFNAME=lo`, or `lo0` on macOS). Whether
 that cures it is tested by the next run. If it does not, the fallback is to
 move the plan broadcast onto NCCL, so that plans and all-reduces share one
 ordered channel.
+
+**Loopback did not fix it (job 17123737).** With gloo on `lo`, the eager
+arm froze again in the same place (11 watchdog dumps, all in the gloo plan
+broadcast), and the graphs arm again served normally: 92/92 and 180/180
+completed at 2 and 4 req/s, p50 TTFT 130 and 112 ms. So the interface was
+not the cause. Next diagnostic: a heartbeat on BOTH ranks that records the
+phase (recv / run / broadcast / sample) and the plan step, and dumps each
+rank's stack and all-reduce count when a phase stalls.

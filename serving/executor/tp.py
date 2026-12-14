@@ -39,7 +39,10 @@ production engines do too (a TP group is restarted, not healed).
 
 from __future__ import annotations
 
+import faulthandler
 import os
+import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -211,6 +214,47 @@ class _RankState:
         return self.model.forward_varlen(tokens, meta, self.backend)
 
 
+class _Heartbeat:
+    """
+    Per-rank progress marker with a watchdog thread (Phase 1A diagnosis).
+
+    Eager TP serving on H200 wedged with rank 0 inside the gloo plan
+    broadcast and rank 1 inside an NCCL all-reduce, one forward ahead
+    (jobs 17106105, 17119079). Each rank marks its phase and plan step; if
+    a phase outlasts SERVING_STEP_WATCHDOG_S, the rank prints where it is,
+    how many all-reduces it has issued, and every thread's stack, once per
+    (phase, step). Phase "idle" (rank 0 between steps) never reports.
+    """
+
+    def __init__(self, rank: int, parallel=None):
+        self.rank, self.parallel = rank, parallel
+        self.limit = float(os.environ.get("SERVING_STEP_WATCHDOG_S", "0"))
+        self.phase, self.step, self.since = "init", -1, time.monotonic()
+        self._reported: tuple | None = None
+        if self.limit > 0:
+            threading.Thread(target=self._watch, name=f"tp-heartbeat-{rank}",
+                             daemon=True).start()
+
+    def mark(self, phase: str, step: int) -> None:
+        self.phase, self.step, self.since = phase, step, time.monotonic()
+
+    def _watch(self) -> None:
+        while True:
+            time.sleep(max(1.0, min(5.0, self.limit / 4)))
+            phase, step, since = self.phase, self.step, self.since
+            held = time.monotonic() - since
+            key = (phase, step, since)
+            if phase == "idle" or held < self.limit or key == self._reported:
+                continue
+            self._reported = key
+            n_ar = self.parallel.stats.get("all_reduce") if self.parallel else None
+            n_ag = self.parallel.stats.get("all_gather") if self.parallel else None
+            print(f"[tp-watchdog] rank {self.rank} held phase={phase} step={step} "
+                  f"for {held:.0f}s; all_reduce={n_ar} all_gather={n_ag}",
+                  file=sys.stderr, flush=True)
+            faulthandler.dump_traceback(file=sys.stderr, all_threads=True)
+
+
 def _build_rank(weights_path: str, rank: int, world: int, device: str, backend_kind: str,
                 num_blocks: int, block_size: int, reduce_in_fp32: bool, group=None):
     from serving.model.llama import LlamaServing
@@ -275,17 +319,22 @@ def tp_worker_main(rank: int, world: int, port: int, weights_path: str, devices:
     rank = rank + 1
     device = devices[rank]
     ctrl = _init_groups(rank, world, port, device)
-    model, backend, _, _ = _build_rank(weights_path, rank, world, device, backend_kind,
-                                       num_blocks, block_size, reduce_in_fp32)
+    model, backend, pc, _ = _build_rank(weights_path, rank, world, device, backend_kind,
+                                        num_blocks, block_size, reduce_in_fp32)
     state = _RankState(model, backend)
+    beat = _Heartbeat(rank, pc)
     dist.barrier(group=ctrl)                      # ready
     box: list[Any] = [None]
+    last = -1
     try:
         while True:
+            beat.mark("recv", last)
             dist.broadcast_object_list(box, src=0, group=ctrl)
             plan: WirePlan = box[0]
             if plan.shutdown:
                 break
+            last = plan.step
+            beat.mark("run", plan.step)
             state.run(plan, None)
         state.release()
         dist.barrier(group=ctrl)                  # every rank released its graphs
@@ -332,6 +381,7 @@ class TPExecutor:
             weights_path, 0, tp, devices[0], backend_kind, num_blocks, block_size,
             reduce_in_fp32)
         self._state = _RankState(self.model, self.backend)
+        self._beat = _Heartbeat(0, self.parallel)
         self.generator: torch.Generator | None = None
         if tp > 1:
             dist.barrier(group=self._ctrl)
@@ -372,14 +422,19 @@ class TPExecutor:
                 plan.graph = True
             elif out.seqs:
                 runner.stats["eager_fallbacks"] += 1
+        beat = self._beat
         if self.tp > 1:
+            beat.mark("broadcast", plan.step)
             self._broadcast(plan)
+        beat.mark("run", plan.step)
         result = StepResult()
         logits = self._state.run(plan, result)
         self.stats["steps"] += 1
         if logits is not None:
+            beat.mark("sample", plan.step)
             result.next_token_ids = sample(logits, out.sampling or None,
                                            out.token_index or None, self.generator)
+        beat.mark("idle", plan.step)
         return result
 
     def shutdown(self) -> None:
