@@ -1152,15 +1152,32 @@ def create_app(
     async def pd_release(lease_id: str):
         return {"released": scheduler.release_lease(lease_id)}
 
+    # Host-staged transfers cost host RAM three times over while in flight (HTTP
+    # body, torch.load buffer, tensors). Job 17138567 was OOM-killed at 180 GB
+    # because every /pd/decode downloaded its payload BEFORE the queue's byte
+    # budget was checked. Now the budget is checked on the descriptor, bytes
+    # in flight are counted, and only a few downloads run at once.
+    pd_host_state = {"inflight_bytes": 0}
+    pd_host_fetches = asyncio.Semaphore(int(os.environ.get("SERVING_PD_HOST_FETCHES", "4")))
+
+    def _pd_host_bytes(desc) -> int:
+        lay = desc.layout
+        itemsize = {"float16": 2, "bfloat16": 2, "float32": 4}.get(str(lay.get("dtype")), 2)
+        return (2 * int(lay["num_layers"]) * len(desc.block_ids) * int(lay["block_size"])
+                * int(lay["n_kv_heads"]) * int(lay["head_dim"]) * itemsize)
+
     async def _pd_fetch_source(desc, client):
         """Resolve a KVSourceDesc into a connector payload this replica can inject."""
         from serving.pd.connector import IpcKV, check_compatible, unpack_host_kv
 
         check_compatible(desc.layout, _pd_layout(), desc.num_tokens, len(desc.block_ids))
         if desc.transport == "host":
-            r = await client.get(f"{desc.endpoint}/v1/pd/kv/{desc.lease_id}")
-            r.raise_for_status()
-            return unpack_host_kv(r.content), True          # bytes in hand: release now
+            async with pd_host_fetches:
+                r = await client.get(f"{desc.endpoint}/v1/pd/kv/{desc.lease_id}")
+                r.raise_for_status()
+                kv = unpack_host_kv(r.content)
+                del r
+            return kv, True                                   # bytes in hand: release now
         if desc.transport == "cuda_ipc":
             if desc.peer_id not in pd_peer_handles:
                 import base64
@@ -1189,12 +1206,30 @@ def create_app(
         desc = KVSourceDesc.from_dict(body.kv)
         factory = getattr(app.state, "pd_client_factory", None)
         client = factory() if factory else httpx.AsyncClient(timeout=30.0)
+        reserved = 0
+        if desc.transport == "host":
+            need = _pd_host_bytes(desc)
+            budget = scheduler.config.max_injecting_host_bytes
+            if (scheduler.injecting_host_bytes + pd_host_state["inflight_bytes"] + need
+                    > budget):
+                # Shed BEFORE downloading. The lease is left to expire on the
+                # prefill side; a 429 tells the proxy to back off.
+                await client.aclose()
+                m.requests_shed_429 += 1
+                return JSONResponse(status_code=429, headers={"retry-after": "1"},
+                                    content={"error": {"type": "queue_full",
+                                                       "message": "decode host budget full"}})
+            reserved = need
+            pd_host_state["inflight_bytes"] += need
         try:
             source, release_now = await _pd_fetch_source(desc, client)
         except Exception as exc:  # noqa: BLE001 — every failure here is the client's 4xx/5xx
+            pd_host_state["inflight_bytes"] -= reserved
             await client.aclose()
             return JSONResponse(status_code=502, content={"error": {
                 "type": "kv_transfer_failed", "message": f"{type(exc).__name__}: {exc}"}})
+        # From here the bytes are counted by the scheduler's injecting queue.
+        pd_host_state["inflight_bytes"] -= reserved
 
         async def _release():
             try:
@@ -1761,4 +1796,15 @@ def build_default_app(
             "not the system under test.",
             flush=True,
         )
-    return create_app(scheduler, tokenizer, config=config)
+    app = create_app(scheduler, tokenizer, config=config)
+    if os.environ.get("SERVING_GC_FREEZE", "1") == "1":
+        # Move everything alive after model load (weights' Python wrappers,
+        # tokenizer tables, the radix tree root, ...) into the permanent
+        # generation, so a full collection no longer walks it. The slow-step
+        # trace showed 205-240 ms GC pauses inside single decode steps (Phase 3
+        # trace runs; P/D decode replica, job 17138567).
+        import gc
+
+        gc.collect()
+        gc.freeze()
+    return app

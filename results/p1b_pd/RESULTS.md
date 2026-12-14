@@ -115,3 +115,64 @@ Fixes:
 * New `SchedulerConfig.max_injecting_host_bytes` (16 GiB): host-staged payloads
   beyond it are shed with 429 instead of queued. Test
   `test_host_payload_queue_is_bounded_in_bytes`.
+
+## Job 17138567 (2×L40S, commit 1ab0d49): pd_ipc now works; pd_host still OOMs
+
+Same workload and fixed SLO as 17129719 (2048-token prompts via
+`--prompt-unit token`, 128 output tokens, TTFT < 2 s, p95 ITL < 150 ms, the
+same for every arm). Data: `NVIDIA_L40S/run_17138567/`.
+
+| rate | colocated attain / goodput | pd_ipc attain / goodput | pd_ipc misses | pd_host |
+|---|---|---|---|---|
+| 0.5 | 100% / 0.58 | 100% / 0.58 | none | 14% |
+| 1 | 100% / 1.07 | 89% / 0.95 | 7 ITL | 3% |
+| 2 | **91% / 1.78** | 35% / 0.68 | 76 ITL | 0% |
+| 3 | 55% / 1.65 | 0% | 163 ITL, 16 TTFT | 0% |
+| 4 | 12% / 0.52 | 0% | 202 ITL, 46 TTFT | 0% |
+| 6 | 1% / 0.08 | 0% | 369 TTFT | 0% |
+
+### pd_ipc: the decode-side fix worked; the transfer is on the critical path
+
+* Every request completed at every rate (369/369 at 6 req/s). Prefill leases:
+  1589 granted, 1589 released, **0 expired** (17129719: 1141 expired). The decode
+  replica reclaimed 168,149 cached blocks to admit transfers.
+* It still loses to colocated, and the misses are on **ITL**, not TTFT. The
+  decode replica's connector pulled 412 GB in 1589 pulls over 72.5 s: 259 MB per
+  6k-token prompt at **5.7 GB/s, 46 ms per pull**. That rate means the copy is
+  not a direct GPU-to-GPU transfer over PCIe; it is staged.
+* The pull runs inside the decode step, so every sequence decoding on that
+  replica waits for it. Steps with an injection took 72–93 ms against ~29 ms for
+  plain decode. At 2 req/s, each request sees roughly a dozen of these stalls
+  over its 128 tokens; at 3 req/s two or more land in the same step, and p95
+  ITL crosses 150 ms.
+* Three of the four steps over 250 ms were **GC pauses** (205–236 ms inside one
+  step), the same pathology as Phase 3.
+
+So at a 1:1 split on two PCIe GPUs, P/D halves the decode capacity (one GPU
+decodes everything) and adds a blocking transfer, while colocated decodes on
+both GPUs. Colocated wins at every rate. This is the expected result for this
+hardware; P/D pays off when prefill interference is the bottleneck and the
+transfer is cheap (NVLink, or overlapped with decode).
+
+### pd_host: OOM-killed again (MaxRSS 188 GB)
+
+The prefill side shows the 17129719 pattern (1170 of 1527 leases expired), and
+the decode server's log ends with no traceback: the kernel killed it. The new
+16 GiB queue budget never got a chance to act. `/v1/pd/decode` downloaded the
+~260 MB payload, then `torch.load` made more copies, and only then did
+`add_prefilled` check the budget. Hundreds of concurrent requests each held
+several hundred MB before any could be refused.
+
+Fixes (commit after 1ab0d49):
+
+* The decode endpoint estimates the payload size from the descriptor and sheds
+  with 429 **before** downloading. Bytes being downloaded are counted against the
+  same budget.
+* At most `SERVING_PD_HOST_FETCHES` (default 4) host downloads run at once.
+* Test `test_pd_decode_sheds_host_payload_before_downloading` fails without the
+  fix.
+* `gc.freeze()` after model load (`SERVING_GC_FREEZE=1` by default), aimed at
+  the 200+ ms collection pauses.
+
+Follow-up, not built: run the KV pull on a side CUDA stream and admit the
+sequence a step later, so a transfer overlaps decode instead of stalling it.

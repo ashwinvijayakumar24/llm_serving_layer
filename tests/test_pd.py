@@ -201,3 +201,64 @@ def test_host_payload_queue_is_bounded_in_bytes(model):
                                        kv_source=small()), 7)
     assert s.add_prefilled(Request(request_id="d", prompt_ids=[1], max_tokens=1,
                                    kv_source=IpcKV("p", [0])), 7), "device pulls are not host bytes"
+
+
+def test_pd_decode_sheds_host_payload_before_downloading():
+    """Job 17138567: payloads were downloaded before the byte budget was
+    checked, so the decode server was OOM-killed. The budget must be checked on
+    the descriptor, with no fetch at all."""
+    import asyncio
+
+    import httpx
+
+    from serving.scheduler.scheduler import SchedulerConfig
+    from serving.server.app import ServerConfig, create_app
+
+    class Stub:
+        has_work = False
+        config = SchedulerConfig(max_injecting_host_bytes=1000)
+        injecting_host_bytes = 0
+
+        def step(self):
+            pass
+
+        def snapshot(self):
+            return {"step": 0, "running": 0, "waiting": 0, "blocks_free": 1,
+                    "blocks_used": 0, "block_utilization": 0.0}
+
+    class Tok:
+        def encode_chat(self, msgs):
+            return [1]
+
+        def decode(self, ids):
+            return ""
+
+    fetched = []
+
+    class NoFetch:
+        async def get(self, url):
+            fetched.append(url)
+            raise AssertionError("downloaded before the budget check")
+
+        async def post(self, url):
+            return None
+
+        async def aclose(self):
+            pass
+
+    app = create_app(Stub(), Tok(), config=ServerConfig())
+    app.state.pd_client_factory = NoFetch
+    desc = {"lease_id": "l", "block_ids": list(range(4)), "num_tokens": 16,
+            "layout": {"block_size": 4, "num_layers": 2, "n_kv_heads": 2, "head_dim": 8,
+                       "dtype": "float16"},
+            "transport": "host", "endpoint": "http://p"}
+
+    async def go():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            return await c.post("/v1/pd/decode", json={"prompt_ids": [1, 2], "first_token": 3,
+                                                       "kv": desc})
+
+    r = asyncio.run(go())
+    assert r.status_code == 429 and "host budget" in r.text
+    assert fetched == []
