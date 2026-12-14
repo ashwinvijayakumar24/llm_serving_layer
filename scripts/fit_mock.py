@@ -152,7 +152,8 @@ def main(argv=None) -> int:
     m.add_argument("--url", required=True)
     m.add_argument("--label", default="real")
     m.add_argument("--words", type=lambda s: [int(x) for x in s.split(",")],
-                   default=[128, 512, 1024, 2048, 4096, 6000])   # 6000 words ~ 7,100 tokens, under the 8,192 cap
+                   # 6000 words ~ 7,100 tokens, under the server's 8,192-token cap
+                   default=[128, 512, 1024, 2048, 4096, 6000])
     m.add_argument("--reps", type=int, default=5)
     m.add_argument("--output-tokens", type=int, default=33)
     m.add_argument("--seed", type=int, default=20261214)
