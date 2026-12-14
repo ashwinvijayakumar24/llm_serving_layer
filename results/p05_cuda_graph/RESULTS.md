@@ -150,3 +150,17 @@ was blocked, not crashed: 32 running and 1,024 waiting requests, and its
 only error ("gloo connection closed by peer") came after rank 1 was killed
 by the 600 s NCCL timeout. Job 17119079 re-runs it with a step watchdog
 that dumps every thread's stack after 60 s.
+
+**Where it was stuck (job 17119079, `serving_tp2/server_cg_eager_17119079.log`).**
+The watchdog dumped rank 0's stack four times, a minute apart, always at
+the same line: `TPExecutor._broadcast` → `broadcast_object_list` → gloo
+`broadcast`. Rank 0 was sending a step plan over the gloo control group,
+while rank 1 waited in an NCCL all-reduce. The gloo connection ran over the
+node's network address (172.27.150.137 in the 17106105 error), not over
+loopback, although both ranks are on one node. The likely cause is a
+stalled TCP send on that interface, and that would also explain why only
+the H200 nodes are affected. **Fix:** single-node TP now pins gloo to the
+loopback interface (`GLOO_SOCKET_IFNAME=lo`, or `lo0` on macOS). Whether
+that cures it is tested by the next run. If it does not, the fallback is to
+move the plan broadcast onto NCCL, so that plans and all-reduces share one
+ordered channel.

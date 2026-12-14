@@ -1,0 +1,134 @@
+config: kv_blocks=132992 preemption=recompute prefix_cache=on prefix_cache_max_blocks=none attention_backend=FlashInferBackend tp=2 cuda_graphs=off static_batching=False
+[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer TokenizersBackend. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+Timeout (0:01:00)!
+Thread 0x00001555553dc740 (most recent call first):
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3080 in broadcast
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3955 in broadcast_object_list
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 339 in _broadcast
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 364 in execute
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/scheduler/scheduler.py", line 921 in step
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/server/app.py", line 539 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/asyncio/runners.py", line 118 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/_compat.py", line 30 in asyncio_run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/server.py", line 75 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 620 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 441 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 877 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1308 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1445 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1524 in __call__
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/__main__.py", line 4 in <module>
+  File "<frozen runpy>", line 88 in _run_code
+  File "<frozen runpy>", line 198 in _run_module_as_main
+Timeout (0:01:00)!
+Thread 0x00001555553dc740 (most recent call first):
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3080 in broadcast
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3955 in broadcast_object_list
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 339 in _broadcast
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 364 in execute
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/scheduler/scheduler.py", line 921 in step
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/server/app.py", line 539 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/asyncio/runners.py", line 118 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/_compat.py", line 30 in asyncio_run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/server.py", line 75 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 620 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 441 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 877 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1308 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1445 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1524 in __call__
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/__main__.py", line 4 in <module>
+  File "<frozen runpy>", line 88 in _run_code
+  File "<frozen runpy>", line 198 in _run_module_as_main
+Timeout (0:01:00)!
+Thread 0x00001555553dc740 (most recent call first):
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3080 in broadcast
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3955 in broadcast_object_list
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 339 in _broadcast
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 364 in execute
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/scheduler/scheduler.py", line 921 in step
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/server/app.py", line 539 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/asyncio/runners.py", line 118 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/_compat.py", line 30 in asyncio_run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/server.py", line 75 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 620 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 441 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 877 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1308 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1445 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1524 in __call__
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/__main__.py", line 4 in <module>
+  File "<frozen runpy>", line 88 in _run_code
+  File "<frozen runpy>", line 198 in _run_module_as_main
+Timeout (0:01:00)!
+Thread 0x00001555553dc740 (most recent call first):
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3080 in broadcast
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3955 in broadcast_object_list
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 339 in _broadcast
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 364 in execute
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/scheduler/scheduler.py", line 921 in step
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/server/app.py", line 539 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/asyncio/runners.py", line 118 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/_compat.py", line 30 in asyncio_run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/server.py", line 75 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 620 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 441 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 877 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1308 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1445 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1524 in __call__
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/__main__.py", line 4 in <module>
+  File "<frozen runpy>", line 88 in _run_code
+  File "<frozen runpy>", line 198 in _run_module_as_main
+Timeout (0:01:00)!
+Thread 0x00001555553dc740 (most recent call first):
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3080 in broadcast
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3955 in broadcast_object_list
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 339 in _broadcast
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 364 in execute
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/scheduler/scheduler.py", line 921 in step
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/server/app.py", line 539 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/asyncio/runners.py", line 118 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/_compat.py", line 30 in asyncio_run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/server.py", line 75 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 620 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 441 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 877 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1308 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1445 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1524 in __call__
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/__main__.py", line 4 in <module>
+  File "<frozen runpy>", line 88 in _run_code
+  File "<frozen runpy>", line 198 in _run_module_as_main
+Timeout (0:01:00)!
+Thread 0x00001555553dc740 (most recent call first):
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3080 in broadcast
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py", line 3955 in broadcast_object_list
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 339 in _broadcast
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/executor/tp.py", line 364 in execute
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/scheduler/scheduler.py", line 921 in step
+  File "/storage/project/ps-simpliearn-0/avijayakumar41/runs/537cc58/serving/server/app.py", line 539 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/asyncio/runners.py", line 118 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/_compat.py", line 30 in asyncio_run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/server.py", line 75 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 620 in run
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/main.py", line 441 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 877 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1308 in invoke
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1445 in main
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/click/core.py", line 1524 in __call__
+  File "/storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/lib/python3.11/site-packages/uvicorn/__main__.py", line 4 in <module>
+  File "<frozen runpy>", line 88 in _run_code
+  File "<frozen runpy>", line 198 in _run_module_as_main
