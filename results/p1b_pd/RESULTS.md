@@ -62,3 +62,56 @@ and Slurm killed the job for host memory (100 GB peak RSS, 96 GB limit).
 
 `pd_bench` now uses `--prompt-unit token`, so the 2,048-token label is real.
 Raw files are in `NVIDIA_L40S/run_17123536/`.
+
+## Job 17129719 (2×L40S, commit 844c89b): first full run; P/D starves on its decode side
+
+All three arms ran end to end with the port fix, the router 4xx fix, real
+token-sized prompts (`--prompt-unit token`, mean 2048 tokens) and 6 GB of extra
+prefill headroom. Raw data: `NVIDIA_L40S/run_17129719/` (the proxy log is
+trimmed to its last 3000 non-traceback lines; it was 86k lines).
+
+Goodput (req/s inside the SLO: TTFT ≤ 1 s, ITL ≤ 50 ms) and TTFT in ms.
+`valid` is the harness's own check (dispatch drift, enough samples); several
+low-rate cells are flagged only for too few samples.
+
+| rate | colocated goodput / attain / TTFT p50 | pd_ipc | pd_host |
+|---|---|---|---|
+| 0.5 | 0.58 / 100% / 291 | 0.58 / 100% / 440 | 0.18 / 31% / 506 |
+| 1 | 1.07 / 100% / 233 | 0.93 / 88% / 67 | 0.02 / 2% / 90 |
+| 2 | **1.77 / 91% / 268** | 0.10 / 5% / 343 | 0.00 / 0% / 1592 |
+| 3 | 1.77 / 59% / 297 | 0.02 / 1% / 532 | 0.00 |
+| 4 | 0.52 / 12% / 621 | 0.00 / 0% / 10429 | 0.00 |
+| 6 | 0.02 / 0% / 1273 | 0.00 / 0% / 36755 | 0.00 |
+
+**Colocated (two ordinary replicas behind the router) is now a clean
+baseline:** the knee is between 2 and 3 req/s at 2048-token prompts on L40S.
+
+**P/D's numbers are not a measurement of P/D; they are a bug.** The health
+snapshots show the chain:
+
+* Prefill replica: 1495 KV leases granted, only 268 released by a decode pull,
+  1141 expired. The 86 leases still held pinned 10859 of 11015 blocks, so the
+  prefill pool was full of KV that nobody would ever read.
+* Decode replica: 14059 of 14087 blocks sat in the prefix cache with **0
+  reclaimed**, nothing running, and 1.8 M idle steps. Its connector made only
+  269 pulls.
+
+Cause: `Scheduler._admit_prefilled` asked `allocator.can_allocate(need)` and
+stopped there. Local admission (`_can_admit`) falls back to evicting idle cached
+blocks; transfer admission did not. As soon as the decode replica's pool filled
+with cached blocks of finished requests, it never admitted another transfer.
+That is why pd_ipc looked fine at 0.5–1 req/s (the pool had not filled yet) and
+fell off a cliff right after.
+
+The host-memory OOM kill (MaxRSS 180 GB) is the same bug seen from pd_host: each
+queued transfer holds its KV in host RAM (~0.8 GB for a 6k-token prompt), and
+the stuck queue grew until the kernel killed the decode server. Its health file
+is empty for that reason.
+
+Fixes:
+
+* `_admit_prefilled` now calls `_reclaim_cache(need)` before giving up.
+  Test `test_injection_reclaims_idle_cached_blocks` fails without the fix.
+* New `SchedulerConfig.max_injecting_host_bytes` (16 GiB): host-staged payloads
+  beyond it are shed with 429 instead of queued. Test
+  `test_host_payload_queue_is_bounded_in_bytes`.

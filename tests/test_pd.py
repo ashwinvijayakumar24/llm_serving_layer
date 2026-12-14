@@ -155,3 +155,49 @@ def test_cancelled_injection_is_retired(model):
     assert d_sched.cancel("x")
     d_sched.step()
     assert r.state == RequestState.CANCELLED and not d_sched.injecting
+
+
+def test_injection_reclaims_idle_cached_blocks(model):
+    """Job 17129719: the decode replica's pool filled with cached blocks of
+    finished requests and no transfer was admitted again. Admission of a
+    prefilled request must evict idle cache the way local admission does."""
+    from serving.cache.radix import RadixCache
+
+    m, cfg = model
+    nb = 8
+    alloc = BlockAllocator(num_blocks=nb, block_size=BLOCK)
+    be = PagedTorchBackend(num_layers=cfg["num_hidden_layers"], num_blocks=nb,
+                           block_size=BLOCK, n_kv_heads=cfg["num_key_value_heads"],
+                           n_heads=cfg["num_attention_heads"], head_dim=cfg["head_dim"],
+                           device="cpu", dtype=torch.float16)
+    rc = RadixCache(alloc, block_copy=be.copy_block)
+    s = Scheduler(m, be, alloc, SchedulerConfig(max_batch_size=8), prefix_cache=rc)
+    # Fill the cache with a finished local request: 6 full blocks stay cached.
+    s.add_request(Request(request_id="warm", prompt_ids=list(range(1, 22)),
+                          max_tokens=4, ignore_eos=True))
+    s.run_until_idle()
+    assert alloc.num_free < 4, "setup: the cache should be holding the pool"
+
+    src = HostKV(torch.zeros(1), torch.zeros(1))
+    r = Request(request_id="x", prompt_ids=list(range(100, 111)), max_tokens=2,
+                ignore_eos=True, kv_source=src)
+    assert s.add_prefilled(r, 7)
+    s._pending_ops = []
+    s._admit_prefilled()
+    assert r in s.running, "a transfer must evict idle cache, not wait forever"
+    assert s.preemption.cache_blocks_reclaimed > 0
+
+
+def test_host_payload_queue_is_bounded_in_bytes(model):
+    _, _, s = _stack(model)
+    s.config.max_injecting_host_bytes = 3000
+    big = lambda: HostKV(torch.zeros(500), torch.zeros(500))   # noqa: E731  4000 B
+    small = lambda: HostKV(torch.zeros(250), torch.zeros(250))  # noqa: E731  2000 B
+    assert not s.add_prefilled(Request(request_id="a", prompt_ids=[1], max_tokens=1,
+                                       kv_source=big()), 7)
+    assert s.add_prefilled(Request(request_id="b", prompt_ids=[1], max_tokens=1,
+                                   kv_source=small()), 7)
+    assert not s.add_prefilled(Request(request_id="c", prompt_ids=[1], max_tokens=1,
+                                       kv_source=small()), 7)
+    assert s.add_prefilled(Request(request_id="d", prompt_ids=[1], max_tokens=1,
+                                   kv_source=IpcKV("p", [0])), 7), "device pulls are not host bytes"

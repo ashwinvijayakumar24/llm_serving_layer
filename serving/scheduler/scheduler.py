@@ -279,6 +279,11 @@ class SchedulerConfig:
     """
     max_waiting: int = 1024
     """Queue depth beyond which new requests are SHED rather than queued."""
+    max_injecting_host_bytes: int = 16 << 30
+    """Host memory that queued host-staged P/D payloads may hold before new
+    transfers are shed. A request count is the wrong unit here: one 6k-token
+    8B payload is ~0.8 GB, so 1024 of them is far past any node's RAM (job
+    17129719 was OOM-killed at 180 GB)."""
 
     # -- chunked prefill as a SCHEDULING feature (Phase 4) -------------------
 
@@ -1548,10 +1553,18 @@ class Scheduler:
         """
         if len(self.waiting) + len(self.injecting) >= self.config.max_waiting:
             return False
+        nbytes = _host_payload_bytes(req.kv_source)
+        if nbytes and (self.injecting_host_bytes + nbytes
+                       > self.config.max_injecting_host_bytes):
+            return False
         req.output_ids = [int(first_token)]
         req.arrival_seq = next(self._arrivals)
         self.injecting.append(req)
         return True
+
+    @property
+    def injecting_host_bytes(self) -> int:
+        return sum(_host_payload_bytes(r.kv_source) for r in self.injecting)
 
     def _admit_prefilled(self) -> int:
         """
@@ -1571,7 +1584,13 @@ class Scheduler:
                 continue
             need_tokens = len(req.prompt_ids)
             blocks = SequenceBlocks(self.allocator, seq_id=req.arrival_seq)
-            if not self.allocator.can_allocate(blocks.blocks_needed_for(need_tokens + 1)):
+            need = blocks.blocks_needed_for(need_tokens + 1)
+            # Reclaim idle cached blocks first, exactly as `_can_admit` does for
+            # a local prompt. Without it a decode replica whose pool has filled
+            # with cached blocks of FINISHED requests never admits another
+            # transfer (job 17129719: 14059 of 14087 blocks cached, 0 reclaimed,
+            # 1141 prefill leases expired while the decode side spun idle).
+            if not self.allocator.can_allocate(need) and not self._reclaim_cache(need):
                 still.append(req)
                 continue
             blocks.append(need_tokens)
@@ -1666,3 +1685,12 @@ class Scheduler:
             self.step()
             steps += 1
         return steps
+
+
+def _host_payload_bytes(src: Any) -> int:
+    """Bytes of host memory a queued P/D payload holds (0 for a device pull)."""
+    k = getattr(src, "k", None)
+    v = getattr(src, "v", None)
+    if k is None or v is None or not hasattr(k, "numel"):
+        return 0
+    return int(k.numel() * k.element_size() + v.numel() * v.element_size())
