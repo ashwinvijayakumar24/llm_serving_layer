@@ -212,6 +212,50 @@ had no burst. So there are two kinds of large stall:
 - a single 512-token prefill step that takes 600–1,360 ms (in all 4 traced
   runs), and once 5.3 s.
 
+### Slab with the trace on (jobs 17105544–17105584): a correction
+
+Four `offloadslab` runs at medium/24, seeds 4–7, with the slow-step trace
+(now also recording Python GC pause time and CUDA allocator growth).
+
+| Seed | Slab p99 | Offload steps ≥ 250 ms | No slab p99 (same seed) | No slab offload steps ≥ 250 ms |
+|---|---|---|---|---|
+| 4 | 569 ms | 0 | 536 ms | 14 |
+| 5 | 517 ms | 0 | 5,401 ms | 15 |
+| 6 | 1,964 ms | 0 | 2,119 ms | 13 |
+| 7 | 506 ms | 0 | 559 ms | 12 |
+
+**Correction to "no measurable effect".** The slab does remove the offload
+stalls. Without it, every run had 12–15 offload steps of about 330 ms each
+(and once 2.2 s). With it, no offload step reached 250 ms in any run. Both
+arms offloaded the same volume (172–228 GB out per run), so the slab makes
+each copy faster; it does not offload less. The earlier test read only the
+resume-TTFT p99, and that number turns out to be dominated by other causes.
+
+**The p99 has two other causes.**
+
+1. **Arrival waves at the start of a run.** Slab seed 6's 1,964 ms tail has
+   no slow step behind it. All 11 resumes over 1 s were sent within 8 s of
+   each other, right after the 20 s warm-up, with 17–22 of the 24 agents in
+   flight. Every agent starts at t = 0, so the early turns stay in phase and
+   arrive together, and their long tool results queue behind each other in
+   chunked prefill. This is partly a benchmark artifact. Real agents do not
+   start in lockstep. The harness should stagger start times, or measure
+   from a later point.
+2. **Rare long steps that are not offload.** Every slab run had exactly one
+   slow step: a single 512-token prefill taking 520–1,284 ms, each time with
+   the CUDA caching allocator growing by 96 MiB (a `cudaMalloc`). That points
+   to first-time allocation of prefill workspace. One run also had two
+   ~240 ms steps where 239–248 ms was a Python GC pass. The 5.3 s step in
+   no-slab seed 5 predates the GC/allocator fields, so its cause stays
+   unknown.
+
+**What this means.** The slab is a real fix for the offload-copy stall,
+which hit every no-slab run 12–15 times. It is not a fix for the p99 as
+this benchmark measures it, because that p99 is set by synchronized
+arrivals and one-off allocation stalls. Next steps: stagger agent starts
+in `run_agent.py`, pre-warm the prefill workspace at startup, and consider
+`gc.freeze()` after model load to shrink GC passes.
+
 **What does hold.** At this point OFFLOAD (and ADAPTIVE, which reduces to
 it) recomputes 45× fewer tokens than DROP, and its median resume TTFT is about
 half of DROP's. That claim rests on medians and token counts, not the tail.
