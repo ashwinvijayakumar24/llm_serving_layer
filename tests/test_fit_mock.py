@@ -26,5 +26,6 @@ def test_fit_and_compare():
     assert f["env"]["MOCK_PREFILL_MS_PER_TOKEN"] == pytest.approx(0.05)
     c = compare(real, mock)
     at_7000 = c["ttft_by_length"][-1]
-    assert at_7000["real_ttft_ms"] == pytest.approx(360) and at_7000["mock_ttft_ms"] == pytest.approx(143)
+    assert at_7000["real_ttft_ms"] == pytest.approx(360)
+    assert at_7000["mock_ttft_ms"] == pytest.approx(143)
     assert c["tpot_gap_pct"] == pytest.approx(-12.5)
