@@ -278,3 +278,41 @@ plan's question on this hardware, and its conclusion stands: at a 1:1 split on
 two PCIe L40S GPUs, colocated wins at every rate. pd_host exists for prefill and
 decode on different machines; on one node, sending KV through Python HTTP is
 the wrong transport, and a shared-memory or raw-socket path would be the fix.
+
+## Where a pd_host handoff spends its time (job 17164653, commit 46d4063)
+
+**Result: the handoff is a queue in front of a very slow download.** Each 259 MB
+download takes 8.6 s, only 4 run at once, so the transport can carry about
+0.47 transfers per second. That is below even the lowest offered rate
+(0.5 req/s), so requests wait an average of 36 s just to start downloading.
+
+Setup: pd_host only, 2×L40S, rates 0.5, 1 and 2 req/s, 60 s each, same
+workload and SLO as job 17157096. One prefill and one decode server stayed up
+across all three rates, so the stage totals below are cumulative over the run.
+
+| Stage | Where | Count | Mean |
+|---|---|---|---|
+| Gather + `torch.save` | prefill | 232 | 228 ms |
+| Wait for one of 4 fetch slots | decode | 344 | **36.3 s** |
+| HTTP download | decode | 229 | **8.55 s** |
+| `torch.load` | decode | 228 | 110 ms |
+| Wait for injection into a step | decode | 220 | 60 ms |
+
+The sum, about 45 s, matches the 38 s mean handoff measured in job 17157096.
+The decode server also shed 353 requests (429) on its byte budget. Attainment
+was 2.9%, 0% and 0% at 0.5, 1 and 2 req/s (completed 0.58, 0.58 and
+0.83 req/s).
+
+**The download is 15× slower than the same transfer in isolation.** On the
+laptop, a 255 MB body through uvicorn and httpx took 0.55–0.76 s. Here it takes
+8.6 s (about 30 MB/s on one machine, with no network involved). Packing,
+unpacking and injection are small. The likely cause: both servers run the
+engine loop on the same asyncio event loop as their HTTP handlers. The engine
+loop's steps block that loop (decode steps ~26 ms, 2k-token prefill steps much
+longer), and HTTP bytes only move between steps, so each body crawls through
+in pieces. This is a hypothesis; the next run tests it by moving the download
+onto its own thread with a blocking HTTP client, so it no longer waits on the
+decode server's event loop.
+
+Raw data: `NVIDIA_L40S/run_17164653/` (`health_*` hold `pd.host_timing`);
+logs in `logs/*17164653*`.

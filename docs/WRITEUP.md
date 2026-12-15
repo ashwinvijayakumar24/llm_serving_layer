@@ -207,8 +207,13 @@ this is an asynchronous copy on a side CUDA stream.
 on different machines. Handoffs take 38 s on average against 0.4 s for
 `pd_ipc`. Sending 255 MB through Python's HTTP stack measures at about 0.4 GB/s,
 which explains part of it.
-*Pending: a stage-by-stage timing run (job 17164653) will show where the rest
-goes.*
+A stage-by-stage timing run (job 17164653) found the rest. Each 259 MB
+download took 8.6 s, about 15× slower than the same transfer in isolation, and
+only four run at once. The transport therefore carries under 0.5 transfers per
+second, so at any offered rate requests queue for about 36 s before their
+download even starts. The likely cause is that both servers move HTTP bytes on
+the same event loop that drives the GPU, so the bytes only move between engine
+steps.
 
 ---
 
@@ -381,5 +386,5 @@ wrong:
   sockets).
 * **Repeats** of the closest comparisons, on a non-preemptible queue.
 
-*Pending results that will be added here:* the stage-timed `pd_host` run (job
-17164653) and the one-GPU-per-replica routing sweep (job 17158146).
+*Pending result that will be added here:* the one-GPU-per-replica routing sweep
+(job 17158146).
