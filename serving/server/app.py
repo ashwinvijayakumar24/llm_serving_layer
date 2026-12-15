@@ -1169,10 +1169,37 @@ def create_app(
     # average, with healthy 26 ms decode steps, so the time is outside the step).
     pd_timing: dict[str, float] = {}
 
-    def _pd_time(key: str, t0: float) -> None:
-        pd_timing[key] = pd_timing.get(key, 0.0) + 1e3 * (time.perf_counter() - t0)
+    def _pd_time(key: str, t0: float, t_end: float | None = None) -> None:
+        end = time.perf_counter() if t_end is None else t_end
+        pd_timing[key] = pd_timing.get(key, 0.0) + 1e3 * (end - t0)
         pd_timing[key.replace("_ms", "_n")] = pd_timing.get(key.replace("_ms", "_n"), 0) + 1
     pd_host_fetches = asyncio.Semaphore(int(os.environ.get("SERVING_PD_HOST_FETCHES", "4")))
+
+    def _pd_sync_get():
+        """A blocking GET returning bytes, for downloads on a worker thread, or
+        None to download on the event loop. SERVING_PD_HOST_DOWNLOAD=loop forces
+        the old path. Tests that inject an async client may inject a sync getter
+        too (app.state.pd_sync_get); without one they keep the loop path."""
+        if os.environ.get("SERVING_PD_HOST_DOWNLOAD", "thread") == "loop":
+            return None
+        injected = getattr(app.state, "pd_sync_get", None)
+        if injected is not None:
+            return injected
+        if getattr(app.state, "pd_client_factory", None) is not None:
+            return None
+        if "client" not in pd_sync_state:
+            import httpx
+
+            pd_sync_state["client"] = httpx.Client(timeout=60.0)
+        c = pd_sync_state["client"]
+
+        def get(url: str) -> bytes:
+            r = c.get(url)
+            r.raise_for_status()
+            return r.content
+        return get
+
+    pd_sync_state: dict = {}
 
     def _pd_host_bytes(desc) -> int:
         lay = desc.layout
@@ -1189,16 +1216,34 @@ def create_app(
             t0 = time.perf_counter()
             async with pd_host_fetches:
                 _pd_time("fetch_slot_wait_ms", t0)
-                t1 = time.perf_counter()
-                r = await client.get(f"{desc.endpoint}/v1/pd/kv/{desc.lease_id}")
-                r.raise_for_status()
-                payload = r.content
-                del r
-                _pd_time("download_ms", t1)
-                t2 = time.perf_counter()
-                kv = await asyncio.to_thread(unpack_host_kv, payload)   # off the engine's loop
-                del payload
-                _pd_time("unpack_ms", t2)
+                url = f"{desc.endpoint}/v1/pd/kv/{desc.lease_id}"
+                sync_get = _pd_sync_get()
+                if sync_get is not None:
+                    # Download and unpack on a worker thread with a blocking
+                    # client. On the event loop, body bytes only move between
+                    # engine steps: job 17164653 measured 8.6 s per 259 MB
+                    # download against ~0.6 s for the same transfer in isolation.
+                    def _fetch():
+                        t1 = time.perf_counter()
+                        data = sync_get(url)
+                        t2 = time.perf_counter()
+                        out = unpack_host_kv(data)
+                        return out, t1, t2
+                    kv, t1, t2 = await asyncio.to_thread(_fetch)
+                    _pd_time("download_ms", t1, t2)
+                    _pd_time("unpack_ms", t2)
+                    pd_timing["threaded_n"] = pd_timing.get("threaded_n", 0) + 1
+                else:
+                    t1 = time.perf_counter()
+                    r = await client.get(url)
+                    r.raise_for_status()
+                    payload = r.content
+                    del r
+                    _pd_time("download_ms", t1)
+                    t2 = time.perf_counter()
+                    kv = await asyncio.to_thread(unpack_host_kv, payload)   # off the engine's loop
+                    del payload
+                    _pd_time("unpack_ms", t2)
             return kv, True                                   # bytes in hand: release now
         if desc.transport == "cuda_ipc":
             if desc.peer_id not in pd_peer_handles:

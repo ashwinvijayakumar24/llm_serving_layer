@@ -77,8 +77,9 @@ def _sse_text(raw: str) -> str:
     return "".join(out)
 
 
+@pytest.mark.parametrize("download", ["loop", "thread"])
 @pytest.mark.parametrize("stream", [False, True])
-def test_proxy_output_matches_single_replica(ckpt, stream):  # noqa: F811
+def test_proxy_output_matches_single_replica(ckpt, stream, download):  # noqa: F811
     root, _ = ckpt
     single, _ = _replica(root)
     pre_app, pre_sched = _replica(root)
@@ -94,6 +95,19 @@ def test_proxy_output_matches_single_replica(ckpt, stream):  # noqa: F811
     apps["proxy"] = proxy
 
     async def go():
+        if download == "thread":
+            # The decode replica downloads on a worker thread with a blocking
+            # getter; here the getter hops back to this loop's in-process apps.
+            main = asyncio.get_running_loop()
+
+            def sync_get(url):
+                async def fetch():
+                    async with client() as c2:
+                        r = await c2.get(url)
+                        r.raise_for_status()
+                        return r.content
+                return asyncio.run_coroutine_threadsafe(fetch(), main).result(30)
+            dec_app.state.pd_sync_get = sync_get
         async with client() as c:
             outs = {}
             for host in ("single", "proxy"):
@@ -118,6 +132,7 @@ def test_proxy_output_matches_single_replica(ckpt, stream):  # noqa: F811
     for k in ("fetch_slot_wait", "download", "unpack", "inject_wait"):
         assert dt[f"{k}_n"] == 3 and dt[f"{k}_ms"] >= 0, k
     assert pre_health["pd"]["host_timing"]["pack_n"] == 3
+    assert dt.get("threaded_n", 0) == (3 if download == "thread" else 0)
     assert outs["proxy"] == outs["single"]
     assert all(len(t) > 0 for t in outs["single"])
     assert health["stats"]["errors"] == 0
