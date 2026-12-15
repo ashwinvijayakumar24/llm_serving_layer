@@ -815,8 +815,8 @@ class LoadScored(_RotatingPolicy):
 
     `hint` is 1 for a replica the hint table says recently served this prefix,
     else 0. That is the approximate prefix index (the router's own past
-    decisions). A precise index would come from replica KV events; see
-    docs/private/EXTENSION_PLAN.md §5.2.
+    decisions). A precise index would come from replica KV events,
+    which is not built.
     """
 
     name = "load_scored"

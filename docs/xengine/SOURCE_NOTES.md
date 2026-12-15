@@ -37,8 +37,7 @@ Two consequences follow for the harness.
 - **Both need a CUDA 13 driver stack.** The study node's driver must support
   CUDA 13 before either engine is installed.
 
-The clones used for this reading live at `/private/tmp/claude-501/xengine-src/`
-(shallow, outside the repo).
+The reading used shallow local clones of those tags, kept outside the repo.
 
 ---
 

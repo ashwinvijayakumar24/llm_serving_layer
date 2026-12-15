@@ -1,6 +1,6 @@
 # Risk Register
 
-**Status:** draft 1, 2026-07-31. Planning only.
+**Status:** 2026-07-31. Written before implementation and kept as the design record; the system has since been built. See the [README](../README.md) for results.
 **Depends on:** `docs/PRD.md`, `docs/BENCHMARK_METHODOLOGY.md`, `docs/ARCHITECTURE.md`, the phase plan.
 
 ---

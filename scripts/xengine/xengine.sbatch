@@ -1,9 +1,8 @@
 #!/bin/bash
 # CROSS-ENGINE STUDY — this serving layer vs vLLM vs SGLang (docs/xengine/SPEC.md).
 #
-# UNTESTED ON PACE. Written from the conventions of scripts/p2_bench.sbatch and
-# scripts/p345_bench.sbatch; it has not been submitted yet. Expect to fix paths,
-# the wall-clock limit and env activation on the first run.
+# Ran on PACE H200 nodes in jobs 13931401-13931403 and 13933751. Paths and env
+# activation are specific to that cluster.
 #
 # ONE ALLOCATION, ONE GPU, EVERY ARM (SPEC hard rule 5, ADR-021). PACE nodes
 # drift ~25% for identical code, so a delta between two engines measured in two

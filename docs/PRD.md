@@ -1,8 +1,10 @@
 # PRD — LLM Serving Layer
 
-**Status:** draft 1, 2026-07-30. Planning only; no implementation.
+**Status:** 2026-07-30. Written before implementation and kept as the design record; the system has since been built. See the [README](../README.md) for results.
 **Depends on:** `llm_inference_engine` @ tag `v0.1.0` (`6ff40a1`).
-**Companion docs (not yet written):** benchmark methodology, architecture, phase plan, risk register, ADR log.
+**Companion docs:** [benchmark methodology](BENCHMARK_METHODOLOGY.md), [architecture](ARCHITECTURE.md), [risk register](RISK_REGISTER.md), [ADR log](ADR.md). "The phase plan" cited below is an internal planning document that is not in this repo.
+
+**Scope has since grown.** Tensor parallelism, prefill/decode disaggregation and a Kubernetes demo are non-goals or optional below; all three were built later ([WRITEUP.md](WRITEUP.md)).
 
 Claims about the engine cite `file:line` in that repo. Statements marked **[inference]** are judgment, not read from code.
 
@@ -22,11 +24,11 @@ Three facts, from source:
 
 Every consequence of concurrent serving — queueing, admission control, memory pressure, preemption, cache sharing across requests, load distribution across replicas — is therefore unexplored territory. That territory is the subject of this project.
 
-### Why this project, for this person
+### Scope
 
-The project's lane is **systems engineering applied to AI**: serving infrastructure, agent harnesses, evals, tooling. Not ML research, not model development, not kernel engineering. The gap it exists to close is distributed systems.
+The project's lane is **systems engineering applied to AI**: serving infrastructure, agent harnesses, evals, tooling. Not ML research, not model development, not kernel engineering.
 
-This project exists to close that gap with something benchmarkable. It must survive hostile technical review at roughly five distinct claims — which is why every claim in this repo is paired with the condition that makes it true, and why claims that could not be measured cleanly are published as not earned.
+It is scoped to roughly five distinct claims that should survive hostile technical review, which is why every claim in this repo is paired with the condition that makes it true, and why claims that could not be measured cleanly are published as not earned.
 
 ---
 
@@ -60,7 +62,7 @@ Every component is labeled *author-written* or *assistant-written*. A phase is n
 | Not doing | Why |
 |---|---|
 | **Training, fine-tuning, or model architecture work** | Off-lane. The model is a fixed dependency. |
-| **Writing a paged-attention CUDA kernel** | The engine already answers "can he write CUDA" (`kernels/attention_decode.cu`, 311 lines, three staged versions, warp-shuffle reductions, flash combine rule). A second, harder kernel costs the longest pole in the project for a marginal signal in a deprioritized lane. See §7 and the forthcoming ADR. |
+| **Writing a paged-attention CUDA kernel** | The engine already has a hand-written one (`kernels/attention_decode.cu`, 311 lines, three staged versions, warp-shuffle reductions, flash combine rule). A second, harder kernel costs the longest pole in the project for little new information. See §7 and the forthcoming ADR. |
 | **Forking or vendoring the engine** | It is consumed as a pinned dependency. Changes to it are small, upstreamed, and enumerated in §6. |
 | **Replacing the engine's HTTP server** | It stays a single-request reference path, as its README already scopes it (`README.md:144`). The production surface lives here. |
 | **SQL / relational persistence** | Deliberately out of scope. Not in the hot path, and nothing in this project's claim set depends on it. One legitimate non-hot-path use exists — persisting benchmark runs for cross-session comparison — and even that is a CSV/JSON directory first, matching `bench/harness.py:187-202`. Revisit only if run comparison becomes genuinely painful. |

@@ -1,6 +1,6 @@
 # Benchmark Methodology
 
-**Status:** draft 1, 2026-07-31. Planning only; no implementation.
+**Status:** 2026-07-31. Written before implementation and kept as the design record; the system has since been built. See the [README](../README.md) for results.
 **Depends on:** `docs/PRD.md` (this repo), `BENCHMARKS.md` and `CLAIMS_AUDIT.md` in `../llm_inference_engine`.
 
 This is a first-class deliverable, not an appendix. Serving-systems projects fail at the benchmark, not at the code: the code is usually fine and the numbers usually cannot survive three follow-up questions. This document exists so that every number this project publishes has a stated generating process, a stated baseline, and a stated failure mode.

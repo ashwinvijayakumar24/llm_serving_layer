@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** draft 1, 2026-07-31. Planning only; no implementation.
+**Status:** 2026-07-31. Written before implementation and kept as the design record; the system has since been built. See the [README](../README.md) for results.
 **Depends on:** `docs/PRD.md`, `docs/BENCHMARK_METHODOLOGY.md`, engine @ `6ff40a1`.
 
 Engine claims cite `file:line` in `../llm_inference_engine`. **[inference]** marks judgment rather than something read from code. Decisions marked **→ ADR** get a full alternatives write-up in the decision log.

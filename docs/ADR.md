@@ -1,7 +1,9 @@
 # Architecture Decision Log
 
-**Status:** draft 1, 2026-07-31. Planning only; no implementation.
+**Status:** 2026-07-31. Written before implementation and kept as the design record; the system has since been built. See the [README](../README.md) for results.
 **Depends on:** `docs/PRD.md`, `docs/BENCHMARK_METHODOLOGY.md`, `docs/ARCHITECTURE.md`, the phase plan. Engine @ `6ff40a1`.
+
+"The phase plan" cited below is an internal planning document that is not in this repo.
 
 One file, one decision per section. Numbering is stable and referenced from `ARCHITECTURE.md` (ADR-001 … ADR-007) — those numbers must not be reused or renumbered.
 
@@ -50,7 +52,7 @@ A paged KV cache needs an attention kernel that can read K/V through a block tab
 
 The engine's kernel cannot be extended into a paged one. Its pybind ABI has no stride, block-table, or block-size arguments (`kernels/bindings.cpp:29-31`) — a paged cache is not *expressible* across that boundary, not merely awkward. `Q` is `[n_heads, head_dim]` with no batch axis (`kernels/attention_decode.cu:30-32`), so a paged *batched* kernel is a rewrite, not an extension. Rewriting also re-opens the 100-input numerical gate (`tests/test_attention_kernel.py:72-85`) and the "0.98–0.99× PyTorch SDPA" claim (`BENCHMARKS.md:102`) that the existing kernel currently owns.
 
-The project's lane is systems engineering applied to AI, not kernel engineering (PRD §1). "Can this author write CUDA" is already answered by the engine and is a *deprioritized lane*. Meanwhile PRD §8 fixes a late-August freeze at roughly four weeks / ~120 engineer-hours (the phase plan §0), against which a paged kernel is estimated at 15–25 hours of pointer-arithmetic debugging (ARCHITECTURE §10/A3).
+The project's lane is systems engineering applied to AI, not kernel engineering (PRD §1). The engine already contains a hand-written CUDA attention kernel. Meanwhile PRD §8 fixes a late-August freeze at roughly four weeks / ~120 engineer-hours (the phase plan §0), against which a paged kernel is estimated at 15–25 hours of pointer-arithmetic debugging (ARCHITECTURE §10/A3).
 
 **Decision**
 
@@ -89,7 +91,7 @@ Benchmarked head-to-head at matched sequence lengths. Attribution wording is fix
 
 Prefix-aware routing (G5) needs the router to know something about where cached prefixes live. The obvious reading is that the router needs a *consistent* view of each replica's radix cache — which immediately imports replica→router state streaming, invalidation on eviction, and some story about what happens when the two disagree.
 
-The engine offers no help here: it has zero thread safety, a single global model, mutable cache state, and no locks anywhere (`engine/server.py`, `engine/scheduler.py`). Anything resembling distributed cache coordination would be built entirely from scratch, on a four-week budget, by someone whose acknowledged skill gap is distributed systems (PRD §1).
+The engine offers no help here: it has zero thread safety, a single global model, mutable cache state, and no locks anywhere (`engine/server.py`, `engine/scheduler.py`). Anything resembling distributed cache coordination would be built entirely from scratch, on a four-week budget, which is more risk than the project can absorb (PRD §1).
 
 **Decision**
 
@@ -644,7 +646,7 @@ The substitute is explicit: **know the prior art and be able to place your own w
 **Alternatives considered**
 
 - **Build the K8s deployment as a late phase.** Rejected on three independent grounds, any one of which suffices. (a) *Wrong hardware* — the cluster runs Slurm, so a K8s deployment would be built somewhere other than where every benchmark runs, and would therefore be unmeasured. (b) *Duplicates the router* — the gateway's headline feature is cache-aware routing, which is exactly what Phase 5 builds; deploying it would replace the project's own differentiating work with a config file. (c) *Reads as padding* next to five measured systems claims (the phase plan §10).
-- **Use the gateway instead of building a router.** Rejected decisively. Prefix-aware routing is the distributed-systems claim and the acknowledged skill gap (PRD §1, the phase plan §8). Delegating it to a gateway deletes the reason the project exists.
+- **Use the gateway instead of building a router.** Rejected decisively. Prefix-aware routing is the distributed-systems core of the project (PRD §1, the phase plan §8). Delegating it to a gateway deletes the reason the project exists.
 - **Containerize without orchestration.** Adopted, at Phase 6 (the phase plan §9), Tier 3 (PRD §5). Docker gives reproducibility and CI value without importing an orchestration layer.
 - **Benchmark against the gateway as a routing baseline.** Rejected for the same reason as ADR-013: the confounds (different engine, different kernels, different runtime) make it a comparison of implementations rather than of routing policies. B4 and B5 are implemented in-tree precisely so the comparison isolates policy (ADR-017).
 
@@ -686,7 +688,7 @@ Related ordering choices, same logic:
 
 - **Radix cache before preemption.** Rejected. It is the flashier and more familiar feature, so this is the ordering the project would drift into under no discipline. It fails property 4: shipping a prefix cache on top of a batching system that collapses at KV exhaustion means the *earlier* throughput claim is dishonest under exactly the load conditions the methodology requires measuring. It also worsens the failure — a radix cache increases the number of resident blocks and their sharing structure, so KV exhaustion arrives with more state to get wrong.
 - **Preemption folded into Phase 2.** Rejected on risk concentration. Phase 2 is already the highest-risk phase, with three independent hard things (batched forward, scheduler, honest load harness), each capable of silently producing a plausible wrong number (the phase plan §5). Adding preemption gives four, with no clean bisect between them.
-- **Routing (P5) before the radix cache (P4).** Explicitly left open rather than decided (the phase plan §12). P5 is the stronger differentiator and the acknowledged skill gap; P4 is a hard dependency for *prefix-aware* routing but **not** for routing itself — a load-aware router with health/drain/failover is buildable without a radix cache. If the fall is compressed, "routing without prefix awareness" may beat "prefix cache without routing." Decided with a fall-length estimate in hand, not now.
+- **Routing (P5) before the radix cache (P4).** Explicitly left open rather than decided (the phase plan §12). P5 is the stronger differentiator; P4 is a hard dependency for *prefix-aware* routing but **not** for routing itself — a load-aware router with health/drain/failover is buildable without a radix cache. If the fall is compressed, "routing without prefix awareness" may beat "prefix cache without routing." Decided with a fall-length estimate in hand, not now.
 - **Chunked prefill earlier than P4.** Considered and left where it is, with a caveat: ARCHITECTURE §5.1 makes chunked prefill load-bearing for the *concurrency model* (it bounds step duration, which is what keeps ADR-007's cooperative scheduler responsive). **[inference]** If P2 shows long prefills starving the event loop, a minimal token cap may need to be pulled forward — the full chunked-prefill implementation with cache interaction stays in P4.
 
 **Consequences**
