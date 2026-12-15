@@ -152,7 +152,8 @@ same for every arm). Data: `NVIDIA_L40S/run_17138567/`.
 
 So at a 1:1 split on two PCIe GPUs, P/D halves the decode capacity (one GPU
 decodes everything) and adds a blocking transfer, while colocated decodes on
-both GPUs. Colocated wins at every rate. This is the expected result for this
+both GPUs. Colocated wins at every rate from 1 req/s up (at 0.5 both meet the
+SLO for every request). This is the expected result for this
 hardware; P/D pays off when prefill interference is the bottleneck and the
 transfer is cheap (NVLink, or overlapped with decode).
 
@@ -275,7 +276,7 @@ injection on decode, and pack time on prefill.
 
 **What this means for the P/D result.** pd_ipc is the P/D arm that answers the
 plan's question on this hardware, and its conclusion stands: at a 1:1 split on
-two PCIe L40S GPUs, colocated wins at every rate. pd_host exists for prefill and
+two PCIe L40S GPUs, colocated wins at every rate from 1 req/s up. pd_host exists for prefill and
 decode on different machines; on one node, sending KV through Python HTTP is
 the wrong transport, and a shared-memory or raw-socket path would be the fix.
 
@@ -354,7 +355,7 @@ inside the decode step. The prefill side still serves bytes from its event
 loop and could be moved off it the same way. A shared-memory or raw-socket
 transport would remove the HTTP and serialization cost altogether.
 
-**The P/D conclusion does not change.** Colocated serving wins at every rate
+**The P/D conclusion does not change.** Colocated serving wins at every rate from 1 req/s up
 on 2×L40S at a 1:1 split; pd_ipc is the better P/D transport on one machine.
 
 Caveat: one run per rate; both runs' harness summaries list "working tree is

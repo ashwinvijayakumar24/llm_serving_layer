@@ -1,27 +1,52 @@
-# results/
+# Results
 
-**This directory is deliberately NOT gitignored.**
+Raw benchmark artifacts, committed on purpose so that every published number can
+be traced to a file. Start with the `RESULTS.md` in each folder: it states the
+finding, the Slurm job, the GPU and the caveats.
 
-The engine does the same — `bench/results/` there holds 24 tracked files, and its
-`.gitignore:29` records the decision explicitly. This repo inherits the practice.
+## Second stage: 8B, multi-GPU, fleet, agents
 
-What differs is the *content* of an artifact. The engine's harness stores
-per-run p50/p99 and discards the raw samples (`bench/harness.py:136-137,178`),
-which makes correct pooling across requests impossible after the fact. For a
-serving benchmark that is disqualifying: percentiles must be computed over the
-pooled request set, not averaged across per-run percentiles.
+Summarized in [docs/WRITEUP.md](../docs/WRITEUP.md). These ran on PACE's free
+`embers` queue, which can preempt a job, and most cells ran once. The harness
+stamps them "not publishable" for that reason. Read them as engineering
+measurements.
 
-Every published number must resolve to a committed file here containing:
+| Folder | What it measures |
+|---|---|
+| [p02_executor_split](p02_executor_split/RESULTS.md) | The scheduler/executor refactor changes no output |
+| [p03_model](p03_model/RESULTS.md) | 3B and 8B token parity with Hugging Face |
+| [p04_profile](p04_profile/RESULTS.md) | Where each decode step spends its time |
+| [p05_cuda_graph](p05_cuda_graph/RESULTS.md) | CUDA-graph decode, and the two-GPU freeze investigation |
+| [p1a_tp](p1a_tp/RESULTS.md) | Tensor parallelism on H200 and L40S |
+| [p1b_pd](p1b_pd/RESULTS.md) | Prefill and decode on separate GPUs |
+| [p2_fleet](p2_fleet/RESULTS.md) | Routing, autoscaling, the Kubernetes demo, the mock-replica fit |
+| [p3_agent](p3_agent/RESULTS.md) | KV retention for agent tool calls, against vLLM and SGLang |
+| [xengine_postfix](xengine_postfix/RESULTS.md) | The memory-pressure workload rerun after the cache fix |
 
-- **raw** per-request and per-token samples (NOT pre-computed percentiles)
-- the full run config and RNG seed
-- realized workload distributions (not requested parameters)
-- git SHA of this repo + pinned engine tag (`v0.1.0`)
-- Slurm allocation id, node name, and **QOS**
+## First stage: single GPU, Llama 3.2 1B
 
-The last one is a validity gate, not bookkeeping: `embers` is preemptible, and a
-preempted run truncates its measurement window into something that looks like a
-completed short run. No published number may come from an `embers` run.
+Summarized in [docs/SINGLE_GPU_RESULTS.md](../docs/SINGLE_GPU_RESULTS.md). The
+benchmark artifacts ran on the charged `inferno` queue.
 
-The CI `artifact-schema` job enforces these fields. Provenance cannot be
-retrofitted onto results already collected, which is why it lands in Phase 0.
+| Folder | What it measures |
+|---|---|
+| [p0](p0/RESULTS.md) | GPU correctness oracle for the engine |
+| [p1](p1/RESULTS.md) | Paged KV capacity against contiguous allocation |
+| [p2](p2/RESULTS.md) | Continuous against static batching |
+| [p3](p3/RESULTS.md) | Preemption correctness and cost |
+| [p4](p4/RESULTS.md), [p4_clean](p4_clean/RESULTS.md), [p4_prov](p4_prov/RESULTS.md) | Radix prefix cache: first attempt, valid rerun, rerun from a clean commit |
+| [p5](p5/RESULTS.md), [p5_knee](p5_knee/RESULTS.md), [p5_blend](p5_blend/RESULTS.md) | Prefix-aware routing across four H200s |
+| `xengine/`, `xengine_w4_v1/`, `xengine_pilot/` | The vLLM/SGLang study ([write-up](../docs/xengine/BENCHMARKS.md)), a superseded run and a pilot |
+
+## What is in an artifact
+
+Files written by the main harness (`serving/metrics/artifact.py`) carry raw
+per-request samples rather than pre-computed percentiles, the run config and
+seed, the realized workload, the git commit, and the Slurm job, node and queue.
+CI tests that schema code. Agent, autoscaler and server-health files come from
+separate drivers and have no such block; their `RESULTS.md` names the job and
+commit instead.
+
+**Known labeling error:** older synthetic prompts were sized in words but labeled
+as tokens, so their real length is about 3× the label. See
+[PROMPT_LENGTH_CORRECTION.md](PROMPT_LENGTH_CORRECTION.md).

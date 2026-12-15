@@ -317,9 +317,10 @@ Same setup as job 17158146, ratios 1, 4 and 8, loads 48 and 96 req/s.
    queue weight, or with the router's own in-flight count, would test this.
 
 **What this means.** The routing recommendation is: a hash partition with a
-load bound. It matches the best policy when the working set fits about one
-cache, never does much worse elsewhere, and avoids both failure modes seen in
-these runs (greedy hot-spots and an uneven hash).
+load bound. On dedicated GPUs it was best or within half a point of best in
+every cell below collapse, and it avoids both failure modes seen in these runs
+(greedy hot-spots and an uneven hash). On the shared H200 it was not best: the
+pure hash beat it at ratio 1 (99.5% against 88.8%). One run per cell.
 
 ## Pending (submitted 2026-12-14)
 

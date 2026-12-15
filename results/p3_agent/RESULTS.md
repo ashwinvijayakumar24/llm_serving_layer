@@ -351,8 +351,7 @@ p99 is 2.1 s, SGLang's 3.1 s, ours 4.5–5.0 s.
    an engine-speed gap, not a retention gap. At light load each resume is a
    prefill of a ~600-token tool result while other agents decode; vLLM and
    SGLang overlap scheduling with GPU work and schedule mixed prefill/decode
-   batches more efficiently. This is the plan's top item in §7 (asynchronous
-   scheduling), and our own Phase 0.4 profile already shows host time
+   batches more efficiently. Asynchronous scheduling is the top remaining item, and our own Phase 0.4 profile already shows host time
    dominating small decode steps.
 4. **The earlier eager comparison of policies still holds in shape.** ADAPTIVE
    and OFFLOAD lead under pressure in both modes; with graphs the lead becomes

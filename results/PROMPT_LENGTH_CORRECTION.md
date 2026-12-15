@@ -32,7 +32,8 @@ too small:
 | `p2_bench` (Phase 2 curves) | 128 tokens | ~420 tokens |
 | `graph_serving_bench` (Phase 0.5 served, tp=1 and tp=2) | 512 tokens | ~1,580 tokens |
 | `tp_bench` default | 512 tokens | ~1,580 tokens |
-| `tp_bench` L40S run 17081960 and `pd_bench` | 2,048 tokens | ~6,200 tokens, with ~20% rejected (413) |
+| `tp_bench` L40S run 17081960 | 512 tokens | ~1,580 tokens |
+| `pd_bench` before `--prompt-unit token` | 2,048 tokens | ~6,200 tokens, with ~20% rejected (413) |
 | `run_p3` and drivers built on it | `length` tokens | ~3 × `length` |
 
 The prefix-sharing workloads in `bench/workloads/` build their own text and

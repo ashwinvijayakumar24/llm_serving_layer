@@ -1,6 +1,6 @@
 # Tensor parallelism (Phase 1A) — correctness gate on H200
 
-**Job:** 17082209, 2× H200 (NVLink), code `1f5426b`. TP=4 did not run in this job: it was given 2 GPUs, so ranks 2–3 failed with "invalid device ordinal". The 4-GPU throughput benchmark (job 17081615) is still queued.
+**Job:** 17082209, 2× H200 (NVLink), code `1f5426b`. TP=4 did not run in this job: it was given 2 GPUs, so ranks 2–3 failed with "invalid device ordinal". The 4-GPU benchmark ran later (job 17140761, below).
 
 ## Correctness: TP=2 is token-identical to TP=1
 
@@ -25,7 +25,7 @@ The general lesson: **tensor parallelism buys memory capacity and compute per to
 ## Next
 
 - ~~Capture the TP decode step in a CUDA graph.~~ Done: tp=2 8B decode 21.7 → 6.75 ms (job 17101841, below).
-- The served throughput comparison (TP 1, 2 and 4 on NVLink, and on L40S over PCIe) is jobs 17081615 and 17081960, both queued.
+- ~~The served comparison of TP 1, 2 and 4.~~ Done on L40S (job 17081960) and on H200 (job 17140761), below.
 
 ## CUDA graphs under TP (H200×2, job 17082991, `NVIDIA_H200/graphs/`)
 
@@ -95,8 +95,21 @@ with the tp=1 eager reference, and decode step latency is measured over 64 steps
 
 ## TP serving curves on L40S (job 17081960, `serving/NVIDIA_L40S/`)
 
-8B, 4×L40S, `bench.run_p2` open loop, 2,048-token prompts, 128 output tokens,
-SLO 2,000 ms TTFT / 150 ms ITL.
+8B, 4×L40S, `bench.run_p2` open loop, 512-word prompts (about 1,580 real
+tokens), 128 output tokens, SLO 1,000 ms TTFT / 100 ms ITL.
+
+**Correction (2026-12-15).** This section used to say 2,048-token prompts and a
+2,000 / 150 ms SLO. The artifacts record 512 and 1,000 / 100 ms. It also did not
+say how many requests met the SLO, which changes how finding 1 reads:
+
+| Rate (req/s) | tp=1 | tp=2 | tp=4 |
+|---|---|---|---|
+| 1 | 21% | 37% | 37% |
+| 2 | 18% | 32% | 29% |
+| 4 and above | 0% | 0% | 0% |
+
+Requests that ended in an error were under 2% in every cell. At 16 and
+24 req/s some also timed out (up to half at tp=1).
 
 | Rate (req/s) | tp=1 TTFT p50 / ITL p50 | tp=2 TTFT p50 / ITL p50 | tp=4 TTFT p50 / ITL p50 |
 |---|---|---|---|
@@ -108,8 +121,11 @@ SLO 2,000 ms TTFT / 150 ms ITL.
 
 **Findings.**
 
-1. **TP buys capacity on L40S, not per-token speed.** The knee moves from
-   about 4 req/s (tp=1) to about 8 (tp=2) to about 12 (tp=4). This is the
+1. **TP keeps the queue short at higher load on L40S. It does not make the SLO
+   reachable.** The highest tested load with a median TTFT near or below 1 s
+   moves from 4 req/s (tp=1) to 8 (tp=2) to 12 (tp=4), using 1, 2 and 4 GPUs.
+   No arm meets the full SLO at 4 req/s or above, because inter-token latency is
+   over 100 ms in all of them. This is the
    memory argument for TP: more aggregate HBM bandwidth and more KV pool.
    Unlike H200, the L40S is bandwidth-bound for 8B (Phase 0.4: 7% idle at
    batch 1), so splitting the weights helps.
@@ -118,7 +134,7 @@ SLO 2,000 ms TTFT / 150 ms ITL.
    the time of several engine steps per token, not one. On H200, CUDA graphs
    cut that gap from 83 to 38 ms (results/p05_cuda_graph, job 17099904),
    because every step in it is launch-bound.
-3. Attainment against 150 ms ITL is low in every arm for the same reason, so
+3. Attainment against 100 ms ITL is low in every arm for the same reason, so
    goodput is not a useful comparison here. TTFT p50 and ITL p50 are.
    The driver exits non-zero because it flagged cells as not steady state,
    which is why the log says "sweep failed" for tp=4. The data is complete.

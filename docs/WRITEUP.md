@@ -1,7 +1,7 @@
 # Multi-GPU, fleet and agent serving: what was built and what it showed
 
-This is the write-up of the second stage of this project. The first stage (the
-[README](../README.md)) built a single-GPU serving system for Llama 3.2 1B: a
+This is the write-up of the second stage of this project. The first stage
+([full results](SINGLE_GPU_RESULTS.md)) built a single-GPU serving system for Llama 3.2 1B: a
 paged KV cache, continuous batching, preemption, a radix prefix cache, and a
 router in front of several replicas. It ended with a study against vLLM and
 SGLang that found the system slower, mostly because of Python overhead, and
@@ -99,8 +99,9 @@ target, graphs raised the share of requests meeting the target from 14% to
 ## Phase 1A: tensor parallelism
 
 **Result: tensor parallelism helps when it relieves a memory limit, and hurts
-when it doesn't.** On L40S it raised serving capacity about threefold. On H200
-it made an 8B model slower, because one H200 already holds the model easily.
+when it doesn't.** On L40S it kept the wait for the first token short at up to
+three times the load, using four times the GPUs. On H200, without CUDA graphs, it
+made an 8B model slower, because one H200 already holds the model easily.
 
 *Tensor parallelism* (TP) splits each weight matrix across GPUs, so each GPU
 does part of every layer. The GPUs then combine partial results with an
@@ -110,11 +111,16 @@ per layer: 64 all-reduces per 8B decode step.
 **Correctness.** TP=2 produces tokens identical to TP=1 for 3B and 8B
 ([`results/p1a_tp`](../results/p1a_tp/RESULTS.md)).
 
-**On L40S** (4 GPUs over PCIe, job 17081960, ~6,200-token prompts), the load at
-which latency starts climbing steeply (*the knee*) moved from about 4 req/s at
-TP=1 to about 8 at TP=2 and about 12 at TP=4. An L40S is limited by memory
-bandwidth for an 8B model, so splitting the weights adds bandwidth and KV cache
-space.
+**On L40S** (4 GPUs over PCIe, job 17081960, ~1,580-token prompts), the highest
+tested load that kept the median time to first token near or below 1 s moved from
+4 req/s at TP=1 to 8 at TP=2 and 12 at TP=4. At 12 req/s the median wait was 56 s
+on one GPU and 0.8 s on four. An L40S is limited by memory bandwidth for an 8B
+model, so splitting the weights adds bandwidth and KV cache space.
+
+That is a shorter queue, not more requests served within target. From 4 req/s up,
+no configuration met the full SLO (1,000 ms to first token and 100 ms between
+tokens) for any request, because the gap between tokens was too long in all of
+them.
 
 **On H200** (4 GPUs over NVLink, job 17140761, 512-token prompts, eager):
 
@@ -127,7 +133,9 @@ TP=4 is no faster than TP=2. If the step were limited by compute or memory,
 splitting four ways would help; it doesn't, so the step is dominated by fixed
 per-step costs (kernel launches, all-reduce latency and the plan broadcast)
 that don't shrink with more GPUs. CUDA graphs cut the TP=2 step from 23.0 to
-8.2 ms per token, which confirms that diagnosis.
+8.2 ms per token, which fits that diagnosis. With graphs, TP=2 on H200 served
+about as many requests within target as one GPU (96% against 94% at 2 req/s, 62%
+against 63% at 4), so the second GPU still bought no goodput.
 
 **The hardest bug of the project was here.** Eager TP=2 on H200 froze for ten
 minutes at a time. The chain of causes
@@ -154,7 +162,7 @@ had no fatal step.
 ## Phase 1B: disaggregated prefill and decode
 
 **Result: on two PCIe L40S GPUs, two ordinary servers beat a split
-prefill/decode pair at every load.** That is the expected outcome for this
+prefill/decode pair at every load from 1 req/s up, and tied it at 0.5.** That is the expected outcome for this
 hardware, and the measurements show why.
 
 *Prefill* processes the prompt in one compute-heavy pass; *decode* then
@@ -220,23 +228,24 @@ Moving the decode server's download onto a worker thread confirmed it (job
 and the share of requests meeting the SLO at 0.5 req/s rose from 3% to 80%
 (45% at 1 req/s, 12% at 2). That is still below `pd_ipc`, because HTTP and
 serialization cost about 1.6 s per request, but it turns `pd_host` from
-broken into a working transport for prefill and decode on separate machines.
+broken into a working transport. It is meant for prefill and decode on separate
+machines, but has only been tested between two GPUs in one machine.
 
 ---
 
-## Phase 2: fleet (the $0 variant)
+## Phase 2: fleet
 
-Phase 2 put several replicas behind one router that also scales them. The
-renting version would run on Kubernetes with real GPUs. The $0 version runs the
-same routing and autoscaling code on PACE GPUs under Slurm, and shows the
+Phase 2 put several replicas behind one router that also scales them. Running
+Kubernetes with real GPUs would have meant renting them. This version cost
+nothing: it runs the same routing and autoscaling code on PACE GPUs under Slurm, and shows the
 Kubernetes mechanics on a laptop with mock replicas
 ([`results/p2_fleet`](../results/p2_fleet/RESULTS.md)).
 
 ### Routing: the right policy depends on the working set
 
-**Result: when the fleet is near saturation, hashing requests to replicas wins
-when the shared prompt prefixes fit in about one replica's cache, and
-load-aware scoring wins when they don't. With headroom, every policy works.**
+**Result: routing policy only matters near saturation. There, hashing each shared
+prompt prefix to one replica works best when the prefixes fit in about one
+replica's cache, and on dedicated GPUs the hash needs a load bound to hold up.**
 
 The *working-set ratio* is the total size of the distinct shared prefixes
 divided by one replica's KV cache. Four 1B replicas shared one H200 (job
@@ -272,8 +281,11 @@ at ratio 1, against 88% for the pure hash, 81% for the cache-blind router and
 request elsewhere once a replica is 25% above the average load. The load-scored
 policy collapsed to 9%, the opposite of its H200 result; its default weights
 likely let a replica with the prefix keep winning until its queue was about 16
-requests longer than the others' (untested). The recommendation that comes out
-of all three sweeps is a hash partition with a load bound.
+requests longer than the others' (untested).
+
+My default from these three sweeps is a hash partition with a load bound. It was
+not best everywhere: on the shared H200 the pure hash beat it at ratio 1 (99.5%
+against 89%), and each cell ran once.
 
 ### Autoscaling: count the requests you turn away
 
@@ -361,7 +373,8 @@ agents with 2 s waits, memory pressure binds:
 
 1. **OFFLOAD removes recomputation.** Under pressure it re-prefilled 21,712
    tokens against DROP's 976,608, a 45× reduction, at a cost of about 0.8 GB/s
-   of host-to-GPU traffic.
+   of host-to-GPU traffic. (That is one run of each. Three more OFFLOAD runs
+   re-prefilled between 2,368 and 47,632 tokens.)
 2. **PIN does not pay for itself with waits of 2 s or more.** Pinned blocks are
    memory other sessions can't use; a longer pin cut recomputation slightly but
    met the SLO for fewer sessions.
@@ -410,6 +423,5 @@ wrong:
 * **A non-HTTP host transport** for cross-machine P/D (shared memory or raw
   sockets).
 * **Repeats** of the closest comparisons, on a non-preemptible queue.
-
 * **Retune the load-scored router** and record per-replica request counts,
   to test why it collapsed on dedicated GPUs.
