@@ -30,7 +30,7 @@ free, preemptible cluster queue; see [limits](#limits).
 | Radix prefix cache | 23% lower p99 time to first token with 27% of blocks reused | [S4](docs/SINGLE_GPU_RESULTS.md#radix-prefix-cache--ttft-s4) |
 | CUDA-graph decoding | 2.07× faster 8B decode step on H200, with identical tokens | [p05](results/p05_cuda_graph/RESULTS.md) |
 | KV offload for agent tool calls | 99 of 99 agent sessions met the latency target under memory pressure, against 59 of 93 when KV is dropped | [p3_agent](results/p3_agent/RESULTS.md) |
-| Load-bounded hash routing | 100% of requests met the target near saturation, against 81% for least-outstanding routing | [p2_fleet](results/p2_fleet/RESULTS.md) |
+| Load-bounded hash routing | 100% of requests met the target near saturation, against 81% for least-outstanding routing, when shared prefixes fit in one cache | [p2_fleet](results/p2_fleet/RESULTS.md) |
 | Rejection-aware autoscaling | 92% of requests met the target, against 80% for four always-on replicas, using half the replica-time | [p2_fleet](results/p2_fleet/RESULTS.md) |
 
 *Goodput* is the rate of requests that finish within a stated latency target.
@@ -50,8 +50,10 @@ engine is faster.
 ### Routing: keep cache hits, but cap the load
 
 Sending each shared prompt prefix to one replica keeps its cache useful, until
-that replica gets overloaded. Capping each replica's load fixes that. With spare
-capacity the policies barely differ.
+that replica gets overloaded. Capping each replica's load fixes that. The chart
+shows the case where the prefixes fit in one replica's cache. At four to eight
+times that size, no policy served more than 21% within target at this load. With
+spare capacity, the policies barely differ.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/routing_saturation_dark.svg">

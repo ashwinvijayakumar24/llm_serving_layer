@@ -92,7 +92,7 @@ def routing():
         v = 100 * d["scalars"]["slo_attainment"]
         rows.append((label, v, f"{v:.0f}%", "a", False))
     return ("Requests served within target, by routing policy",
-            "Four 1B replicas on four L40S GPUs at 48 requests/s, near saturation",
+            "Four 1B replicas on four L40S GPUs, 48 requests/s, shared prefixes fit one cache",
             rows, 100, [])
 
 
