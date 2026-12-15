@@ -234,8 +234,9 @@ Kubernetes mechanics on a laptop with mock replicas
 
 ### Routing: the right policy depends on the working set
 
-**Result: hashing requests to replicas wins when the shared prompt prefixes fit
-in about one replica's cache; load-aware scoring wins when they don't.**
+**Result: when the fleet is near saturation, hashing requests to replicas wins
+when the shared prompt prefixes fit in about one replica's cache, and
+load-aware scoring wins when they don't. With headroom, every policy works.**
 
 The *working-set ratio* is the total size of the distinct shared prefixes
 divided by one replica's KV cache. Four 1B replicas shared one H200 (job
@@ -254,8 +255,15 @@ divided by one replica's KV cache. Four 1B replicas shared one H200 (job
 * When the prefixes exceed the whole fleet's cache, avoiding queues matters
   more than cache hits.
 
-*Pending: the same sweep with one GPU per replica on 4×L40S (job 17158146),
-which removes the shared-GPU caveat.*
+**With a whole GPU per replica the spread disappears** (4×L40S, job
+17158146). At the same loads, every policy met the SLO for at least 97.5% of
+requests in every cell but one, so the H200 table is a result about a fleet
+near saturation: four replicas sharing one GPU's compute. With headroom,
+cache-aware routing only trims the tail (TTFT p99 at ratio 1: 177–198 ms
+against 296 ms for the cache-blind router). The one cell that did strain,
+ratio 8 at 24 req/s, showed the hash's weakness: an uneven partition of 43
+prefixes overloaded a replica (86%), while the bounded-load hash, which spills
+past a load limit, held 99.6%.
 
 ### Autoscaling: count the requests you turn away
 
@@ -393,5 +401,5 @@ wrong:
   sockets).
 * **Repeats** of the closest comparisons, on a non-preemptible queue.
 
-*Pending result that will be added here:* the one-GPU-per-replica routing sweep
-(job 17158146).
+*Follow-up queued:* the one-GPU-per-replica routing sweep at 48 and 96 req/s,
+to find where four dedicated GPUs saturate.

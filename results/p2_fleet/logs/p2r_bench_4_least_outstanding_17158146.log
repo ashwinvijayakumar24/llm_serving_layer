@@ -1,0 +1,82 @@
+==============================================================================
+PHASE 5 / S5 — prefix-aware routing across N replicas
+------------------------------------------------------------------------------
+allocation   17158146@atl1-1-03-004-31-0
+node/host    atl1-1-03-004-31-0
+gpu          NVIDIA L40S x4
+qos          embers
+repo         45257b8627ed8b4350fa6fa99a9305703357be6b  dirty=True
+engine       45257b8627ed8b4350fa6fa99a9305703357be6b
+seed         20260801
+publishable  False
+  !! NOT PUBLISHABLE: QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).
+  !! NOT PUBLISHABLE: Working tree is dirty — the measured code is not any commit.
+==============================================================================
+
+### FLEET PRE-FLIGHT
+
+  router least_outstanding      reports policy=least_outstanding   http://127.0.0.1:8499/v1/chat/completions
+  replica 0  ok   http://127.0.0.1:8400
+  replica 1  ok   http://127.0.0.1:8401
+  replica 2  ok   http://127.0.0.1:8402
+  replica 3  ok   http://127.0.0.1:8403
+
+  N = 4 replicas. §10.6: routing benefit is expected to GROW with N,
+  so this N is part of every number below and not a footnote. At N<=2 there
+  is little routing freedom and a small benefit understates the design.
+
+  §10.3 (above-the-knee load) is measured by the LOAD SWEEP itself, not by a separate workload: affinity and load balance conflict directly near saturation, so the prediction is that prefix_aware wins at low-to-moderate load and loses above the knee unless the policy blends affinity with load. The crossover column below is that prediction's test.
+
+  !! LOSING CASES DROPPED FROM THIS RUN: ['zero_sharing', 'uniform_prefix', 'hot_prefix_skew', 'ws_0.25']
+     §10 commits to publishing cases 1, 2, 3 and 7 whether or not they
+     flatter. A table missing them is evidence of workload selection.
+
+### SWEEP — 1 scenarios x 3 loads x 1 policies
+
+  ws_4  (Phase 2 §5.3, working-set ratio 4 (21 prefixes))
+    load    6.0  least_outstanding  goodput    5.93  attain  100.0%  ttft_p50     103.5  ttft_p99      211.3  OK
+    load   12.0  least_outstanding  goodput   11.57  attain  100.0%  ttft_p50     123.7  ttft_p99      254.0  OK
+    load   24.0  least_outstanding  goodput   22.97  attain   99.9%  ttft_p50     211.3  ttft_p99      715.6  OK
+
+==============================================================================
+### THE LOSING CASES (methodology §10) — PUBLISHED FIRST, NOT AS FOOTNOTES
+==============================================================================
+
+==============================================================================
+### THE REMAINING WORKLOADS
+==============================================================================
+
+  ws_4  [Phase 2 §5.3, working-set ratio 4 (21 prefixes)]
+  expected before the run: affinity with a load bound should beat B5: load-blind placement makes every replica cache a random subset and miss; affinity partitions the prefixes. Pure affinity may still lose at high load.
+
+load             policy  goodput  attain%  ttft_p50  ttft_p99  d_goodput_vs_B5     n  valid
+----  -----------------  -------  -------  --------  --------  ---------------  ----  -----
+ 6.0  least_outstanding     5.93    100.0     103.5     211.3            0.000   356     OK
+12.0  least_outstanding    11.57    100.0     123.7     254.0            0.000   694     OK
+24.0  least_outstanding    22.97     99.9     211.3     715.6            0.000  1380     OK
+
+  -> ws_4: NOT MEASURED — no offered load produced a valid prefix_aware cell and a valid least_outstanding cell. The prediction (Phase 2 §5.3, working-set ratio 4 (21 prefixes)) is untested, which is not the same as confirmed.
+
+### CROSSOVER — the offered load at which prefix_aware stops beating B5
+
+scenario  losing_case  crossover_rps                                                 basis
+--------  -----------  -------------  ----------------------------------------------------
+    ws_4           no            n/a  only 0 usable point(s); a crossover needs at least 2
+
+### KNEE OF THE B5 BASELINE (the capacity the crossover should be read against)
+
+scenario  b5_knee_rps                                                                                                                                                                    basis
+--------  -----------  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    ws_4          n/a  goodput still tracks offered load at the highest rate tested (24 req/s). THE KNEE WAS NOT FOUND — the sweep is too short, and no capacity number may be quoted from it.
+
+### VERDICTS
+
+  - ws_4: NOT MEASURED — no offered load produced a valid prefix_aware cell and a valid least_outstanding cell. The prediction (Phase 2 §5.3, working-set ratio 4 (21 prefixes)) is untested, which is not the same as confirmed.
+
+  A table containing only wins is evidence of workload selection. The
+  losing cases above were named in docs/BENCHMARK_METHODOLOGY.md §10 BEFORE
+  this run and are printed ahead of every win for that reason.
+
+!! NOT PUBLISHABLE: ["QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).", 'Working tree is dirty — the measured code is not any commit.']
+
+summary -> results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/p5_ws4_least_outstanding_summary.json

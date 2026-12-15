@@ -232,10 +232,56 @@ The mock then ran on the same node with the fitted prefill value.
 The mock is still a mechanics tool for the Kubernetes demo. This fit makes its
 timing plausible; it does not make it a source of performance numbers.
 
+## Routing sweep with one GPU per replica (4×L40S, job 17158146, `routing/NVIDIA_L40S_x4_slots0123/`)
+
+**Result: with a whole GPU each, four replicas have so much headroom at
+6–24 req/s that the routing policy barely matters.** Every policy meets the SLO
+for at least 97.5% of requests in every cell except the largest working set at
+the highest load. The dramatic spread in the H200 table above came from four
+replicas competing for one GPU's compute, which put the fleet near saturation,
+where a cache miss pushes a replica over the edge.
+
+Same workload, SLO, ratios, policies and loads as job 17082799; only the GPU
+layout differs (`SLOTS=0,1,2,3`). All 60 cells completed; Slurm recorded the
+job as preempted during its epilogue, after the log printed "p2_routing done".
+
+**SLO attainment at 24 req/s** (TTFT p50/p99 in ms). At 6 and 12 req/s every
+cell is 100%; at ratios 0.25 and 1 every cell is 100% at every load.
+
+| Ratio | least_outstanding | prefix_aware | consistent_hash | bounded_load_hash | load_scored |
+|---|---|---|---|---|---|
+| 1 | 100% (104/296) | 100% (107/285) | 100% (113/**198**) | 100% (103/210) | 100% (110/**177**) |
+| 4 | 99.9% (211/716) | 99.9% (153/853) | 97.5% (124/1299) | 99.9% (149/720) | 99.9% (115/561) |
+| 8 | 99.9% (248/782) | **100%** (234/750) | 85.9% (262/2142) | 99.6% (227/761) | 86.3% (264/1682) |
+
+**Findings.**
+
+1. **The H200 result was a saturation result.** On the shared H200 at ratio 1 /
+   24 req/s, least_outstanding met the SLO for 17% of requests and
+   consistent_hash for 99.5%. With dedicated GPUs both reach 100%. Cache
+   locality decides the outcome only when the fleet is close to its capacity.
+2. **Below saturation, cache-aware routing still shows up in the tail.** At
+   ratio 1, consistent_hash and load_scored cut TTFT p99 by 33–40% against
+   least_outstanding (198 and 177 ms against 296 ms), with the same medians.
+3. **Hashing degrades first when the working set is large.** At ratio 8 /
+   24 req/s, consistent_hash fell to 85.9% with a 2.1 s p99, while the
+   cache-blind and greedy policies held ~100%. With 43 prefixes, the hash
+   partition is uneven enough to overload one replica. bounded_load_hash, which
+   spills to another replica past a load bound, avoids this (99.6%).
+4. **load_scored also lost at ratio 8 / 24 (86.3%),** the opposite of its
+   H200 result. One run per cell, so treat this as a lead to recheck, not a
+   finding about the policy.
+
+**What this means.** The routing conclusion needs a condition attached:
+choose a cache-aware policy by working-set size *when the fleet is near
+saturation*; with headroom, any policy works and cache awareness only trims
+the tail. A follow-up at 48 and 96 req/s on the same layout finds where four
+dedicated GPUs saturate and whether the H200 crossover reappears there.
+
 ## Pending (submitted 2026-12-14)
 
-- The routing sweep with one GPU per replica (4×L40S, `SLOTS=0,1,2,3`): job
-  17158146.
+- The routing sweep with one GPU per replica: done (job 17158146, section
+  above).
 - A queue-signal arm that counts 429s as demand: done (job 17158142, section
   above).
 - Mock-replica fidelity: done (job 17159263, section above). The first attempt,

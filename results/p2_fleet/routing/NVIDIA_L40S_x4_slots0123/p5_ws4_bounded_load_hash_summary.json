@@ -1,0 +1,135 @@
+{
+  "allocation_id": "17158146@atl1-1-03-004-31-0",
+  "b5_knee": {
+    "ws_4": {
+      "found": false,
+      "knee_load_rps": null,
+      "reason": "no valid (load, goodput) points"
+    }
+  },
+  "blockers": [
+    "QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).",
+    "Working tree is dirty \u2014 the measured code is not any commit."
+  ],
+  "cells": [
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T072726_atl1-1-03-004-31-0_p5_ws_4_bounded_load_hash_load6.json",
+      "goodput_rps": 5.933333333333334,
+      "n_ttft_samples": 356,
+      "offered_load_rps": 6.0,
+      "policy": "bounded_load_hash",
+      "reasons": [],
+      "router_policy_stats": {
+        "epsilon": 0.25,
+        "policy": "bounded_load_hash",
+        "ring_members": [
+          "r0",
+          "r1",
+          "r2",
+          "r3"
+        ],
+        "routed": 477,
+        "spills": 123,
+        "virtual_nodes": 128
+      },
+      "scenario": "ws_4",
+      "slo_attainment": 1.0,
+      "ttft_p50": 98.30816420625865,
+      "ttft_p99": 214.91281100862523,
+      "valid": true
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T072847_atl1-1-03-004-31-0_p5_ws_4_bounded_load_hash_load12.json",
+      "goodput_rps": 11.566666666666666,
+      "n_ttft_samples": 694,
+      "offered_load_rps": 12.0,
+      "policy": "bounded_load_hash",
+      "reasons": [],
+      "router_policy_stats": {
+        "epsilon": 0.25,
+        "policy": "bounded_load_hash",
+        "ring_members": [
+          "r0",
+          "r1",
+          "r2",
+          "r3"
+        ],
+        "routed": 1429,
+        "spills": 407,
+        "virtual_nodes": 128
+      },
+      "scenario": "ws_4",
+      "slo_attainment": 1.0,
+      "ttft_p50": 106.2240074658618,
+      "ttft_p99": 270.49659087822465,
+      "valid": true
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T073008_atl1-1-03-004-31-0_p5_ws_4_bounded_load_hash_load24.json",
+      "goodput_rps": 22.983333333333334,
+      "n_ttft_samples": 1380,
+      "offered_load_rps": 24.0,
+      "policy": "bounded_load_hash",
+      "reasons": [],
+      "router_policy_stats": {
+        "epsilon": 0.25,
+        "policy": "bounded_load_hash",
+        "ring_members": [
+          "r0",
+          "r1",
+          "r2",
+          "r3"
+        ],
+        "routed": 3280,
+        "spills": 979,
+        "virtual_nodes": 128
+      },
+      "scenario": "ws_4",
+      "slo_attainment": 0.9992753623188406,
+      "ttft_p50": 148.52398953461332,
+      "ttft_p99": 719.6553598433737,
+      "valid": true
+    }
+  ],
+  "crossovers": {
+    "ws_4": {
+      "crossed": false,
+      "crossover_x": null,
+      "reason": "only 0 usable point(s); a crossover needs at least 2"
+    }
+  },
+  "dropped_losing_cases": [
+    "zero_sharing",
+    "uniform_prefix",
+    "hot_prefix_skew",
+    "ws_0.25"
+  ],
+  "loads": [
+    6.0,
+    12.0,
+    24.0
+  ],
+  "n_replicas": 4,
+  "publishable": false,
+  "replicas": [
+    "http://127.0.0.1:8400",
+    "http://127.0.0.1:8401",
+    "http://127.0.0.1:8402",
+    "http://127.0.0.1:8403"
+  ],
+  "routers": {
+    "bounded_load_hash": "http://127.0.0.1:8499/v1/chat/completions"
+  },
+  "scenarios": {
+    "ws_4": {
+      "losing_case": false,
+      "methodology_ref": "Phase 2 \u00a75.3, working-set ratio 4 (21 prefixes)",
+      "predicted": "affinity with a load bound should beat B5: load-blind placement makes every replica cache a random subset and miss; affinity partitions the prefixes. Pure affinity may still lose at high load.",
+      "sharing_rate": 1.0,
+      "structure": "system"
+    }
+  },
+  "verdicts": [
+    "ws_4: NOT MEASURED \u2014 no offered load produced a valid prefix_aware cell and a valid least_outstanding cell. The prediction (Phase 2 \u00a75.3, working-set ratio 4 (21 prefixes)) is untested, which is not the same as confirmed."
+  ]
+}

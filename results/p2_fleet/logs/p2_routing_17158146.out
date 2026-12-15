@@ -1,0 +1,195 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-15-2026 01:26:58
+Job ID:    17158146
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  p2_routing
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17158146 node atl1-1-03-004-31-0.pace.gatech.edu gpu NVIDIA_L40S sha 45257b8 slots 0,1,2,3 ===
+token expansion: 3.0 model tokens per generator token
+--- ratio 0.25 policy least_outstanding ---
+    load    6.0  least_outstanding  goodput    5.93  attain  100.0%  ttft_p50      72.1  ttft_p99       96.2  OK
+    load   12.0  least_outstanding  goodput   11.57  attain  100.0%  ttft_p50      80.3  ttft_p99      106.3  OK
+    load   24.0  least_outstanding  goodput   23.00  attain  100.0%  ttft_p50     100.1  ttft_p99      160.4  OK
+  replica 0.8794477678546211 808
+  replica 0.8784252695947692 829
+  replica 0.8781553982339617 833
+  replica 0.8806067857062236 810
+--- ratio 0.25 policy prefix_aware ---
+    load    6.0  prefix_aware       goodput    5.93  attain  100.0%  ttft_p50      94.4  ttft_p99      130.3  OK
+    load   12.0  prefix_aware       goodput   11.57  attain  100.0%  ttft_p50     103.3  ttft_p99      143.9  OK
+    load   24.0  prefix_aware       goodput   23.00  attain  100.0%  ttft_p50     116.9  ttft_p99      168.6  OK
+  replica 0.8756605037370956 855
+  replica 0.8801779930519225 778
+  replica 0.8777476179924663 823
+  replica 0.880865523961821 824
+--- ratio 0.25 policy consistent_hash ---
+!!! run failed (see logs/p2r_bench_0.25_consistent_hash_17158146.log)
+    load    6.0  consistent_hash    goodput    5.93  attain  100.0%  ttft_p50      89.6  ttft_p99      121.1  INVALID
+    load   12.0  consistent_hash    goodput   11.57  attain  100.0%  ttft_p50     109.6  ttft_p99      165.9  OK
+    load   24.0  consistent_hash    goodput   23.00  attain  100.0%  ttft_p50     142.9  ttft_p99      269.1  OK
+  replica 0.8524012031946894 87
+  replica 0.8804351244335806 3193
+  replica 0.0 0
+  replica 0.0 0
+--- ratio 0.25 policy bounded_load_hash ---
+!!! run failed (see logs/p2r_bench_0.25_bounded_load_hash_17158146.log)
+    load    6.0  bounded_load_hash  goodput    5.93  attain  100.0%  ttft_p50      73.7  ttft_p99       96.7  OK
+    load   12.0  bounded_load_hash  goodput   11.57  attain  100.0%  ttft_p50      86.9  ttft_p99      111.6  OK
+    load   24.0  bounded_load_hash  goodput   23.00  attain  100.0%  ttft_p50      99.7  ttft_p99      164.1  INVALID
+  replica 0.8784056761268781 1092
+  replica 0.8802824804411953 1139
+  replica 0.8717253839205059 156
+  replica 0.8804079189074405 893
+--- ratio 0.25 policy load_scored ---
+!!! run failed (see logs/p2r_bench_0.25_load_scored_17158146.log)
+    load    6.0  load_scored        goodput    5.93  attain  100.0%  ttft_p50      91.0  ttft_p99      123.1  INVALID
+    load   12.0  load_scored        goodput   11.57  attain  100.0%  ttft_p50     110.4  ttft_p99      169.2  OK
+    load   24.0  load_scored        goodput   23.00  attain  100.0%  ttft_p50     139.3  ttft_p99      288.9  OK
+  replica 0.8793743345587497 1816
+  replica 0.8792963366723574 888
+  replica 0.8686652172581683 149
+  replica 0.8759078025562864 427
+--- ratio 1 policy least_outstanding ---
+    load    6.0  least_outstanding  goodput    5.93  attain  100.0%  ttft_p50      73.5  ttft_p99      183.8  OK
+    load   12.0  least_outstanding  goodput   11.57  attain  100.0%  ttft_p50      85.4  ttft_p99      217.1  OK
+    load   24.0  least_outstanding  goodput   23.00  attain  100.0%  ttft_p50     103.6  ttft_p99      295.7  OK
+  replica 0.7182682107739408 820
+  replica 0.730151963066636 807
+  replica 0.7436734783636534 826
+  replica 0.7284040557805747 827
+--- ratio 1 policy prefix_aware ---
+!!! run failed (see logs/p2r_bench_1_prefix_aware_17158146.log)
+    load    6.0  prefix_aware       goodput    5.93  attain  100.0%  ttft_p50      83.4  ttft_p99      117.1  OK
+    load   12.0  prefix_aware       goodput   11.57  attain  100.0%  ttft_p50      91.3  ttft_p99      189.7  OK
+    load   24.0  prefix_aware       goodput   23.00  attain  100.0%  ttft_p50     106.9  ttft_p99      285.3  INVALID
+  replica 0.8262911651697514 756
+  replica 0.8212844036697248 896
+  replica 0.8272494331296328 895
+  replica 0.8107248479437531 733
+--- ratio 1 policy consistent_hash ---
+!!! run failed (see logs/p2r_bench_1_consistent_hash_17158146.log)
+    load    6.0  consistent_hash    goodput    5.93  attain  100.0%  ttft_p50      83.0  ttft_p99      111.6  OK
+    load   12.0  consistent_hash    goodput   11.57  attain  100.0%  ttft_p50      94.0  ttft_p99      139.4  INVALID
+    load   24.0  consistent_hash    goodput   23.00  attain  100.0%  ttft_p50     113.0  ttft_p99      197.6  OK
+  replica 0.8839901889247378 522
+  replica 0.8799892005593143 1133
+  replica 0.8731471027424701 1625
+  replica 0.0 0
+--- ratio 1 policy bounded_load_hash ---
+!!! run failed (see logs/p2r_bench_1_bounded_load_hash_17158146.log)
+    load    6.0  bounded_load_hash  goodput    5.93  attain  100.0%  ttft_p50      74.6  ttft_p99      106.2  OK
+    load   12.0  bounded_load_hash  goodput   11.57  attain  100.0%  ttft_p50      86.2  ttft_p99      142.3  OK
+    load   24.0  bounded_load_hash  goodput   23.00  attain  100.0%  ttft_p50     103.3  ttft_p99      209.8  INVALID
+  replica 0.8565184349994288 919
+  replica 0.8748709236020327 900
+  replica 0.8709976731216708 946
+  replica 0.7385525418625862 515
+--- ratio 1 policy load_scored ---
+!!! run failed (see logs/p2r_bench_1_load_scored_17158146.log)
+    load    6.0  load_scored        goodput    5.93  attain  100.0%  ttft_p50      79.8  ttft_p99      113.3  OK
+    load   12.0  load_scored        goodput   11.57  attain  100.0%  ttft_p50      90.2  ttft_p99      140.8  INVALID
+    load   24.0  load_scored        goodput   23.00  attain  100.0%  ttft_p50     110.1  ttft_p99      177.0  OK
+  replica 0.8839901889247378 522
+  replica 0.8792758275003495 1534
+  replica 0.8734839179019929 761
+  replica 0.8807649377203987 463
+--- ratio 4 policy least_outstanding ---
+    load    6.0  least_outstanding  goodput    5.93  attain  100.0%  ttft_p50     103.5  ttft_p99      211.3  OK
+    load   12.0  least_outstanding  goodput   11.57  attain  100.0%  ttft_p50     123.7  ttft_p99      254.0  OK
+    load   24.0  least_outstanding  goodput   22.97  attain   99.9%  ttft_p50     211.3  ttft_p99      715.6  OK
+  replica 0.2975925498412311 837
+  replica 0.2524150449698029 821
+  replica 0.26162737503431027 815
+  replica 0.27662528669429903 807
+--- ratio 4 policy prefix_aware ---
+!!! run failed (see logs/p2r_bench_4_prefix_aware_17158146.log)
+    load    6.0  prefix_aware       goodput    5.93  attain  100.0%  ttft_p50      84.9  ttft_p99      219.0  OK
+    load   12.0  prefix_aware       goodput   11.57  attain  100.0%  ttft_p50      95.5  ttft_p99      254.3  OK
+    load   24.0  prefix_aware       goodput   22.97  attain   99.9%  ttft_p50     152.9  ttft_p99      852.6  INVALID
+  replica 0.5121509693469929 799
+  replica 0.5057471264367817 865
+  replica 0.44062353125489584 774
+  replica 0.4811244630630892 842
+--- ratio 4 policy consistent_hash ---
+    load    6.0  consistent_hash    goodput    5.93  attain  100.0%  ttft_p50      86.5  ttft_p99      217.6  OK
+    load   12.0  consistent_hash    goodput   11.57  attain  100.0%  ttft_p50      99.0  ttft_p99      722.5  OK
+    load   24.0  consistent_hash    goodput   22.42  attain   97.5%  ttft_p50     123.7  ttft_p99     1299.1  OK
+  replica 0.5314443925065622 874
+  replica 0.8592271027154026 677
+  replica 0.6137756859143612 1229
+  replica 0.7267014185298872 500
+--- ratio 4 policy bounded_load_hash ---
+    load    6.0  bounded_load_hash  goodput    5.93  attain  100.0%  ttft_p50      98.3  ttft_p99      214.9  OK
+    load   12.0  bounded_load_hash  goodput   11.57  attain  100.0%  ttft_p50     106.2  ttft_p99      270.5  OK
+    load   24.0  bounded_load_hash  goodput   22.98  attain   99.9%  ttft_p50     148.5  ttft_p99      719.7  OK
+  replica 0.35652689152233363 854
+  replica 0.5651765242809176 783
+  replica 0.5197039672092173 887
+  replica 0.32800483061081803 756
+--- ratio 4 policy load_scored ---
+!!! run failed (see logs/p2r_bench_4_load_scored_17158146.log)
+    load    6.0  load_scored        goodput    5.93  attain  100.0%  ttft_p50      85.5  ttft_p99      231.1  OK
+    load   12.0  load_scored        goodput   11.57  attain  100.0%  ttft_p50      96.1  ttft_p99      263.8  INVALID
+    load   24.0  load_scored        goodput   22.97  attain   99.9%  ttft_p50     115.1  ttft_p99      561.2  OK
+  replica 0.7188925023860865 510
+  replica 0.823453940086649 1011
+  replica 0.5323546521575472 900
+  replica 0.7302366591186903 859
+--- ratio 8 policy least_outstanding ---
+    load    6.0  least_outstanding  goodput    5.93  attain  100.0%  ttft_p50     105.3  ttft_p99      215.9  OK
+    load   12.0  least_outstanding  goodput   11.57  attain  100.0%  ttft_p50     130.1  ttft_p99      269.9  OK
+    load   24.0  least_outstanding  goodput   22.98  attain   99.9%  ttft_p50     248.4  ttft_p99      782.2  OK
+  replica 0.169328360587804 818
+  replica 0.19611375402266684 837
+  replica 0.1598488542174549 812
+  replica 0.17948669551389432 813
+--- ratio 8 policy prefix_aware ---
+    load    6.0  prefix_aware       goodput    5.93  attain  100.0%  ttft_p50     100.5  ttft_p99      244.2  OK
+    load   12.0  prefix_aware       goodput   11.57  attain  100.0%  ttft_p50     106.9  ttft_p99      289.6  OK
+    load   24.0  prefix_aware       goodput   23.00  attain  100.0%  ttft_p50     234.0  ttft_p99      749.7  OK
+  replica 0.36441929563925546 853
+  replica 0.2881688011344066 791
+  replica 0.3055924960547547 864
+  replica 0.3336195090043131 772
+--- ratio 8 policy consistent_hash ---
+!!! run failed (see logs/p2r_bench_8_consistent_hash_17158146.log)
+    load    6.0  consistent_hash    goodput    5.93  attain  100.0%  ttft_p50     102.7  ttft_p99      249.4  OK
+    load   12.0  consistent_hash    goodput   11.57  attain  100.0%  ttft_p50     114.9  ttft_p99      368.3  INVALID
+    load   24.0  consistent_hash    goodput   19.77  attain   85.9%  ttft_p50     262.2  ttft_p99     2142.4  OK
+  replica 0.2926002420810831 1060
+  replica 0.6237487587810459 723
+  replica 0.4265932109606178 1068
+  replica 0.5982805702360062 429
+--- ratio 8 policy bounded_load_hash ---
+    load    6.0  bounded_load_hash  goodput    5.93  attain  100.0%  ttft_p50     103.1  ttft_p99      221.8  OK
+    load   12.0  bounded_load_hash  goodput   11.57  attain  100.0%  ttft_p50     127.6  ttft_p99      285.1  OK
+    load   24.0  bounded_load_hash  goodput   22.90  attain   99.6%  ttft_p50     227.3  ttft_p99      760.7  OK
+  replica 0.24793501289519582 870
+  replica 0.37249935628294123 807
+  replica 0.3603782649579318 878
+  replica 0.2599009768499933 725
+--- ratio 8 policy load_scored ---
+    load    6.0  load_scored        goodput    5.93  attain  100.0%  ttft_p50     101.2  ttft_p99      238.3  OK
+    load   12.0  load_scored        goodput   11.57  attain  100.0%  ttft_p50     113.8  ttft_p99      402.8  OK
+    load   24.0  load_scored        goodput   19.85  attain   86.3%  ttft_p50     264.1  ttft_p99     1681.7  OK
+  replica 0.4469403358907432 1079
+  replica 0.3638080057108323 1021
+  replica 0.473119517187195 504
+  replica 0.4389491604213912 676
+80
+=== p2_routing done ===
+---------------------------------------
+Begin Slurm Epilog: Dec-15-2026 02:57:10
+Job ID:        17158146
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      p2_routing
+Resources:     cpu=8,gres/gpu:l40s=4,mem=96G,node=1
+Rsrc Used:     cput=12:01:44,vmem=0,walltime=01:30:13,mem=6183500K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-03-004-31-0
+---------------------------------------

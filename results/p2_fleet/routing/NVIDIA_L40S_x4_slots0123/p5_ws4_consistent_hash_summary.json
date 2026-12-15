@@ -1,0 +1,126 @@
+{
+  "allocation_id": "17158146@atl1-1-03-004-31-0",
+  "b5_knee": {
+    "ws_4": {
+      "found": false,
+      "knee_load_rps": null,
+      "reason": "no valid (load, goodput) points"
+    }
+  },
+  "blockers": [
+    "QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).",
+    "Working tree is dirty \u2014 the measured code is not any commit."
+  ],
+  "cells": [
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T072257_atl1-1-03-004-31-0_p5_ws_4_consistent_hash_load6.json",
+      "goodput_rps": 5.933333333333334,
+      "n_ttft_samples": 356,
+      "offered_load_rps": 6.0,
+      "policy": "consistent_hash",
+      "reasons": [],
+      "router_policy_stats": {
+        "policy": "consistent_hash",
+        "ring_members": [
+          "r0",
+          "r1",
+          "r2",
+          "r3"
+        ],
+        "virtual_nodes": 128
+      },
+      "scenario": "ws_4",
+      "slo_attainment": 1.0,
+      "ttft_p50": 86.46177326885329,
+      "ttft_p99": 217.60930831938666,
+      "valid": true
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T072418_atl1-1-03-004-31-0_p5_ws_4_consistent_hash_load12.json",
+      "goodput_rps": 11.566666666666666,
+      "n_ttft_samples": 694,
+      "offered_load_rps": 12.0,
+      "policy": "consistent_hash",
+      "reasons": [],
+      "router_policy_stats": {
+        "policy": "consistent_hash",
+        "ring_members": [
+          "r0",
+          "r1",
+          "r2",
+          "r3"
+        ],
+        "virtual_nodes": 128
+      },
+      "scenario": "ws_4",
+      "slo_attainment": 1.0,
+      "ttft_p50": 98.95534429860132,
+      "ttft_p99": 722.4687077592258,
+      "valid": true
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T072539_atl1-1-03-004-31-0_p5_ws_4_consistent_hash_load24.json",
+      "goodput_rps": 22.416666666666668,
+      "n_ttft_samples": 1380,
+      "offered_load_rps": 24.0,
+      "policy": "consistent_hash",
+      "reasons": [],
+      "router_policy_stats": {
+        "policy": "consistent_hash",
+        "ring_members": [
+          "r0",
+          "r1",
+          "r2",
+          "r3"
+        ],
+        "virtual_nodes": 128
+      },
+      "scenario": "ws_4",
+      "slo_attainment": 0.9746376811594203,
+      "ttft_p50": 123.70492338421357,
+      "ttft_p99": 1299.0909877316878,
+      "valid": true
+    }
+  ],
+  "crossovers": {
+    "ws_4": {
+      "crossed": false,
+      "crossover_x": null,
+      "reason": "only 0 usable point(s); a crossover needs at least 2"
+    }
+  },
+  "dropped_losing_cases": [
+    "zero_sharing",
+    "uniform_prefix",
+    "hot_prefix_skew",
+    "ws_0.25"
+  ],
+  "loads": [
+    6.0,
+    12.0,
+    24.0
+  ],
+  "n_replicas": 4,
+  "publishable": false,
+  "replicas": [
+    "http://127.0.0.1:8400",
+    "http://127.0.0.1:8401",
+    "http://127.0.0.1:8402",
+    "http://127.0.0.1:8403"
+  ],
+  "routers": {
+    "consistent_hash": "http://127.0.0.1:8499/v1/chat/completions"
+  },
+  "scenarios": {
+    "ws_4": {
+      "losing_case": false,
+      "methodology_ref": "Phase 2 \u00a75.3, working-set ratio 4 (21 prefixes)",
+      "predicted": "affinity with a load bound should beat B5: load-blind placement makes every replica cache a random subset and miss; affinity partitions the prefixes. Pure affinity may still lose at high load.",
+      "sharing_rate": 1.0,
+      "structure": "system"
+    }
+  },
+  "verdicts": [
+    "ws_4: NOT MEASURED \u2014 no offered load produced a valid prefix_aware cell and a valid least_outstanding cell. The prediction (Phase 2 \u00a75.3, working-set ratio 4 (21 prefixes)) is untested, which is not the same as confirmed."
+  ]
+}

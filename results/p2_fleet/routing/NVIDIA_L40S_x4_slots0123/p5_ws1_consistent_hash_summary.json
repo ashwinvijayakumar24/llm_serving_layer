@@ -1,0 +1,128 @@
+{
+  "allocation_id": "17158146@atl1-1-03-004-31-0",
+  "b5_knee": {
+    "ws_1": {
+      "found": false,
+      "knee_load_rps": null,
+      "reason": "no valid (load, goodput) points"
+    }
+  },
+  "blockers": [
+    "QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).",
+    "Working tree is dirty \u2014 the measured code is not any commit."
+  ],
+  "cells": [
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T070027_atl1-1-03-004-31-0_p5_ws_1_consistent_hash_load6.json",
+      "goodput_rps": 5.933333333333334,
+      "n_ttft_samples": 356,
+      "offered_load_rps": 6.0,
+      "policy": "consistent_hash",
+      "reasons": [],
+      "router_policy_stats": {
+        "policy": "consistent_hash",
+        "ring_members": [
+          "r0",
+          "r1",
+          "r2",
+          "r3"
+        ],
+        "virtual_nodes": 128
+      },
+      "scenario": "ws_1",
+      "slo_attainment": 1.0,
+      "ttft_p50": 83.00174976903475,
+      "ttft_p99": 111.55893623543633,
+      "valid": true
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T070148_atl1-1-03-004-31-0_p5_ws_1_consistent_hash_load12.json",
+      "goodput_rps": 11.566666666666666,
+      "n_ttft_samples": 694,
+      "offered_load_rps": 12.0,
+      "policy": "consistent_hash",
+      "reasons": [
+        "Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."
+      ],
+      "router_policy_stats": {
+        "policy": "consistent_hash",
+        "ring_members": [
+          "r0",
+          "r1",
+          "r2",
+          "r3"
+        ],
+        "virtual_nodes": 128
+      },
+      "scenario": "ws_1",
+      "slo_attainment": 1.0,
+      "ttft_p50": 93.9579293331505,
+      "ttft_p99": 139.3997499755755,
+      "valid": false
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T070309_atl1-1-03-004-31-0_p5_ws_1_consistent_hash_load24.json",
+      "goodput_rps": 23.0,
+      "n_ttft_samples": 1380,
+      "offered_load_rps": 24.0,
+      "policy": "consistent_hash",
+      "reasons": [],
+      "router_policy_stats": {
+        "policy": "consistent_hash",
+        "ring_members": [
+          "r0",
+          "r1",
+          "r2",
+          "r3"
+        ],
+        "virtual_nodes": 128
+      },
+      "scenario": "ws_1",
+      "slo_attainment": 1.0,
+      "ttft_p50": 113.04627187751137,
+      "ttft_p99": 197.59625077113435,
+      "valid": true
+    }
+  ],
+  "crossovers": {
+    "ws_1": {
+      "crossed": false,
+      "crossover_x": null,
+      "reason": "only 0 usable point(s); a crossover needs at least 2"
+    }
+  },
+  "dropped_losing_cases": [
+    "zero_sharing",
+    "uniform_prefix",
+    "hot_prefix_skew",
+    "ws_0.25"
+  ],
+  "loads": [
+    6.0,
+    12.0,
+    24.0
+  ],
+  "n_replicas": 4,
+  "publishable": false,
+  "replicas": [
+    "http://127.0.0.1:8400",
+    "http://127.0.0.1:8401",
+    "http://127.0.0.1:8402",
+    "http://127.0.0.1:8403"
+  ],
+  "routers": {
+    "consistent_hash": "http://127.0.0.1:8499/v1/chat/completions"
+  },
+  "scenarios": {
+    "ws_1": {
+      "losing_case": false,
+      "methodology_ref": "Phase 2 \u00a75.3, working-set ratio 1 (5 prefixes)",
+      "predicted": "affinity with a load bound should beat B5: load-blind placement makes every replica cache a random subset and miss; affinity partitions the prefixes. Pure affinity may still lose at high load.",
+      "sharing_rate": 1.0,
+      "structure": "system"
+    }
+  },
+  "verdicts": [
+    "ws_1: NOT MEASURED \u2014 no offered load produced a valid prefix_aware cell and a valid least_outstanding cell. The prediction (Phase 2 \u00a75.3, working-set ratio 1 (5 prefixes)) is untested, which is not the same as confirmed."
+  ]
+}
