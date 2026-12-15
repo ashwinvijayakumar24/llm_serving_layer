@@ -1,0 +1,268 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-14-2026 23:44:13
+Job ID:    17171421
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  pd_bench
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+	[4mGPU0	GPU1	NIC0	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	SYS	SYS	0-3	0		N/A
+GPU1	SYS	 X 	SYS	26-27,30-31	3		N/A
+NIC0	SYS	SYS	 X 				
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+
+NIC Legend:
+
+  NIC0: mlx5_0
+
+=== job 17171421 node atl1-1-03-007-31-0.pace.gatech.edu gpu NVIDIA_L40S sha e79b73d ===
+
+############ pd_host ############
+  prefill up :7211 (18s)
+  decode up :7212 (14s)
+  proxy up :7213 (2s)
+==============================================================================
+allocation   17171421@atl1-1-03-007-31-0
+gpu          NVIDIA L40S
+qos          embers
+engine       e79b73dcbbc249057515556d83b374159ac2b8ab
+publishable  False  blockers=["QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).", 'Working tree is dirty — the measured code is not any commit.']
+==============================================================================
+
+health OK — loop running, 0 steps so far
+
+### CALIBRATION — unloaded batch-1, closed loop (deliberate)
+
+  n_requests           10
+  ttft_ms_p50          259.2470681294799
+  ttft_ms_mean         311.319723399356
+  itl_ms_p50           0.08588633500039577
+  itl_ms_mean          32.08553335015226
+  n_itl_samples        1204
+  tpot_ms_p50          32.206243617545056
+  tpot_ms_mean         32.100724065566894
+  n_tpot_samples       10
+  itl_note             client-observed ITL is bursty/bimodal; the SLO is anchored on TPOT. See the comment in bench/run_p2.py:calibrate.
+  loop                 closed (deliberate: unloaded service time needs exactly one in flight)
+
+### SLO — FROZEN. Multipliers were fixed in source before any loaded run.
+
+  TTFT      < 2000.0 ms   (10.0x unloaded p50 259.2)
+  p95 ITL   < 150.0 ms   (3.0x unloaded TPOT p50 32.2; raw ITL p50 0.09 is bursty and not used)
+
+### OPEN-LOOP SWEEP — 3 rates, 60.0s steady state each
+
+Open-loop load generation result
+==============================================================================
+  window            [15s, 75s)  warmup 15s / drain 15s
+  requests          warmup 10 · steady 35 · drain 6
+  label             unsaturated-window measurement
+
+Latency (ms), pooled over the steady window, FROM INTENDED DISPATCH
+------------------------------------------------------------------------------
+    TTFT
+        n=35      p50    451.34  p95    898.41  p99   1280.18  max   1415.67   [p99 under-resolved, R15]
+    ITL
+        n=2315    p50      0.76  p95    225.78  p99    905.06  max   2714.87
+    E2E
+        n=35      p50   5407.71  p95  13177.66  p99  14826.45  max  15029.79   [p99 under-resolved, R15]
+
+Harness health — dispatch drift (R1)
+------------------------------------------------------------------------------
+    steady
+        n=35      p50      0.65  p95      1.45  p99      1.56  max      1.60   [p99 under-resolved, R15]
+    all phases
+        n=51      p50      0.65  p95      1.26  p99      1.54  max      1.60   [p99 under-resolved, R15]
+
+Headline
+------------------------------------------------------------------------------
+  offered load            0.500 req/s   (a PARAMETER)
+  completed               0.583 req/s
+  GOODPUT under SLO       0.467 req/s
+  SLO attainment          80.00 %
+  output throughput       39.17 tok/s
+
+  outcomes: {'completed': 35, 'error': 0, 'timeout': 0, 'incomplete': 0, 'no_content': 0}
+  SLO miss reasons: {'tpot': 7}
+
+Validity
+------------------------------------------------------------------------------
+  *** RUN INVALID — this run may not back a published number ***
+    - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+
+Notes
+------------------------------------------------------------------------------
+  - RUN INVALID — must not back a published number: Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+  - OPEN LOOP: requests were dispatched on a precomputed schedule, never gated on a response. Concurrency was unbounded.
+  - All latencies are measured from INTENDED dispatch time, so they INCLUDE any harness lateness. That is the conservative direction and the guard against coordinated omission (R1). The drift series is in this artifact so a reader can subtract it if they want to.
+  - Steady-state window [15s, 75s); warmup and drain requests were issued and DISCARDED (R11).
+  - NOT PUBLISHABLE: QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13). | Working tree is dirty — the measured code is not any commit.
+  - config=pd_host
+  - INVALID: ["Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."]
+
+  A single goodput number is not a result. The publishable form is a goodput-vs-offered-load CURVE (§3): sweep --rate and plot these points.
+  rate    0.5  goodput    0.47  tok/s     39.2  ttft_p50   451.3  ttft_p99   1280.2  n=  35  INVALID
+Open-loop load generation result
+==============================================================================
+  window            [15s, 75s)  warmup 15s / drain 15s
+  requests          warmup 18 · steady 64 · drain 19
+  label             unsaturated-window measurement
+
+Latency (ms), pooled over the steady window, FROM INTENDED DISPATCH
+------------------------------------------------------------------------------
+    TTFT
+        n=64      p50     97.12  p95    726.31  p99   1330.24  max   1601.17   [p99 under-resolved, R15]
+    ITL
+        n=4312    p50    136.70  p95    387.91  p99   1078.06  max   4179.63
+    E2E
+        n=64      p50   7115.08  p95  25216.23  p99  25626.03  max  25696.09   [p99 under-resolved, R15]
+
+Harness health — dispatch drift (R1)
+------------------------------------------------------------------------------
+    steady
+        n=64      p50      0.56  p95      1.35  p99      1.97  max      1.99   [p99 under-resolved, R15]
+    all phases
+        n=101     p50      0.61  p95      1.36  p99      1.96  max      1.99   [p99 under-resolved, R15]
+
+Headline
+------------------------------------------------------------------------------
+  offered load            1.000 req/s   (a PARAMETER)
+  completed               1.067 req/s
+  GOODPUT under SLO       0.483 req/s
+  SLO attainment          45.31 %
+  output throughput       72.93 tok/s
+
+  outcomes: {'completed': 64, 'error': 0, 'timeout': 0, 'incomplete': 0, 'no_content': 0}
+  SLO miss reasons: {'tpot': 35}
+
+Validity
+------------------------------------------------------------------------------
+  *** RUN INVALID — this run may not back a published number ***
+    - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+
+Notes
+------------------------------------------------------------------------------
+  - RUN INVALID — must not back a published number: Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+  - OPEN LOOP: requests were dispatched on a precomputed schedule, never gated on a response. Concurrency was unbounded.
+  - All latencies are measured from INTENDED dispatch time, so they INCLUDE any harness lateness. That is the conservative direction and the guard against coordinated omission (R1). The drift series is in this artifact so a reader can subtract it if they want to.
+  - Steady-state window [15s, 75s); warmup and drain requests were issued and DISCARDED (R11).
+  - NOT PUBLISHABLE: QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13). | Working tree is dirty — the measured code is not any commit.
+  - config=pd_host
+  - INVALID: ["Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."]
+
+  A single goodput number is not a result. The publishable form is a goodput-vs-offered-load CURVE (§3): sweep --rate and plot these points.
+  rate    1.0  goodput    0.48  tok/s     72.9  ttft_p50    97.1  ttft_p99   1330.2  n=  64  INVALID
+Open-loop load generation result
+==============================================================================
+  window            [15s, 75s)  warmup 15s / drain 15s
+  requests          warmup 36 · steady 117 · drain 31
+  label             unsaturated-window measurement
+
+Latency (ms), pooled over the steady window, FROM INTENDED DISPATCH
+------------------------------------------------------------------------------
+    TTFT
+        n=117     p50   1386.77  p95   3980.56  p99   4167.06  max   4668.54   [p99 under-resolved, R15]
+    ITL
+        n=8226    p50    165.73  p95    503.87  p99   1525.97  max   5622.94
+    E2E
+        n=117     p50  15222.89  p95  35683.54  p99  37163.77  max  37515.35   [p99 under-resolved, R15]
+
+Harness health — dispatch drift (R1)
+------------------------------------------------------------------------------
+    steady
+        n=117     p50      0.70  p95      1.90  p99      2.07  max      2.10   [p99 under-resolved, R15]
+    all phases
+        n=184     p50      0.70  p95      1.84  p99      2.04  max      2.10   [p99 under-resolved, R15]
+
+Headline
+------------------------------------------------------------------------------
+  offered load            2.000 req/s   (a PARAMETER)
+  completed               1.950 req/s
+  GOODPUT under SLO       0.233 req/s
+  SLO attainment          11.97 %
+  output throughput      139.05 tok/s
+
+  outcomes: {'completed': 117, 'error': 0, 'timeout': 0, 'incomplete': 0, 'no_content': 0}
+  SLO miss reasons: {'tpot': 68, 'ttft': 35}
+
+Validity
+------------------------------------------------------------------------------
+  *** RUN INVALID — this run may not back a published number ***
+    - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+
+Notes
+------------------------------------------------------------------------------
+  - RUN INVALID — must not back a published number: Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+  - OPEN LOOP: requests were dispatched on a precomputed schedule, never gated on a response. Concurrency was unbounded.
+  - All latencies are measured from INTENDED dispatch time, so they INCLUDE any harness lateness. That is the conservative direction and the guard against coordinated omission (R1). The drift series is in this artifact so a reader can subtract it if they want to.
+  - Steady-state window [15s, 75s); warmup and drain requests were issued and DISCARDED (R11).
+  - NOT PUBLISHABLE: QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13). | Working tree is dirty — the measured code is not any commit.
+  - config=pd_host
+  - INVALID: ["Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."]
+
+  A single goodput number is not a result. The publishable form is a goodput-vs-offered-load CURVE (§3): sweep --rate and plot these points.
+  rate    2.0  goodput    0.23  tok/s    139.1  ttft_p50  1386.8  ttft_p99   4167.1  n= 117  INVALID
+
+### GOODPUT vs OFFERED LOAD
+
+  offered   goodput  attain%     tok/s  ttft_p50   ttft_p99  drift_p99
+      0.5      0.47     80.0      39.2     451.3     1280.2       1.54   <-- INVALID
+      1.0      0.48     45.3      72.9      97.1     1330.2       1.96   <-- INVALID
+      2.0      0.23     12.0     139.1    1386.8     4167.1       2.04   <-- INVALID
+
+The KNEE is the result — the offered load at which goodput stops tracking
+it and SLO attainment starts falling. A single goodput number without this
+curve is a choice of operating point, not a measurement.
+
+!! 3 rate(s) INVALID and must not back a claim:
+   rate 0.5: ["Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."]
+   rate 1.0: ["Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."]
+   rate 2.0: ["Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."]
+
+!! NOT PUBLISHABLE: ["QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).", 'Working tree is dirty — the measured code is not any commit.']
+
+summary -> results/p1b_pd/NVIDIA_L40S/p2_pd_host_summary.json
+!!! sweep pd_host failed
+0, 0 MiB
+1, 0 MiB
+20261215T044705_atl1-1-03-007-31-0_p2_pd_host_rate0.5.json
+20261215T044841_atl1-1-03-007-31-0_p2_pd_host_rate1.json
+20261215T045018_atl1-1-03-007-31-0_p2_pd_host_rate2.json
+health_pd_host_1270017211_17171421.json
+health_pd_host_1270017212_17171421.json
+health_pd_host_1270017213_17171421.json
+p2_pd_host_summary.json
+run_17123536
+run_17129719
+run_17138567
+run_17144372
+run_17157096
+run_17164653
+topo_17081958.txt
+topo_17171421.txt
+=== pd_bench done ===
+0, 0 MiB
+1, 0 MiB
+---------------------------------------
+Begin Slurm Epilog: Dec-14-2026 23:50:49
+Job ID:        17171421
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      pd_bench
+Resources:     cpu=8,gres/gpu:l40s=2,mem=180G,node=1
+Rsrc Used:     cput=00:52:56,vmem=0,walltime=00:06:37,mem=14467588K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-03-007-31-0
+---------------------------------------

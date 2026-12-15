@@ -203,8 +203,8 @@ this is an asynchronous copy on a side CUDA stream.
   an error. Earlier colocated and `pd_ipc` results were unaffected (zero proxy
   errors).
 
-**The host-memory transport (`pd_host`) is still slow,** for prefill and decode
-on different machines. Handoffs take 38 s on average against 0.4 s for
+**The host-memory transport (`pd_host`) was much slower,** for prefill and
+decode on different machines. Handoffs take 38 s on average against 0.4 s for
 `pd_ipc`. Sending 255 MB through Python's HTTP stack measures at about 0.4 GB/s,
 which explains part of it.
 A stage-by-stage timing run (job 17164653) found the rest. Each 259 MB
@@ -214,6 +214,13 @@ second, so at any offered rate requests queue for about 36 s before their
 download even starts. The likely cause is that both servers move HTTP bytes on
 the same event loop that drives the GPU, so the bytes only move between engine
 steps.
+
+Moving the decode server's download onto a worker thread confirmed it (job
+17171421). Each download fell from 8.6 s to 0.95 s, the 36 s queue vanished,
+and the share of requests meeting the SLO at 0.5 req/s rose from 3% to 80%
+(45% at 1 req/s, 12% at 2). That is still below `pd_ipc`, because HTTP and
+serialization cost about 1.6 s per request, but it turns `pd_host` from
+broken into a working transport for prefill and decode on separate machines.
 
 ---
 
@@ -371,7 +378,7 @@ wrong:
 | KV sizing left no memory for NCCL and cuBLAS | A cuBLAS failure at a fixed step | Size pools for memory you don't allocate yourself |
 | Cache never yielded to running work | Preemptions with idle cache | The cache must give way to live requests |
 | Failed requests scored as completed | P/D "beat" its own GPU-to-GPU version | Audit how the harness classifies each outcome |
-| 255 MB transfers on the engine's event loop | 660 ms per token | Bulk I/O must stay off the loop that drives the GPU |
+| 255 MB transfers on the engine's event loop | 660 ms per token, then 8.6 s downloads | Bulk I/O must stay off the loop that drives the GPU |
 | Word counts labeled as token counts | Prompts 3× larger than labeled | Measure the workload you actually sent |
 
 ---

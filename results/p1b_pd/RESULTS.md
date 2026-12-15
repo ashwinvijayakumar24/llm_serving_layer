@@ -316,3 +316,48 @@ decode server's event loop.
 
 Raw data: `NVIDIA_L40S/run_17164653/` (`health_*` hold `pd.host_timing`);
 logs in `logs/*17164653*`.
+
+## Downloading on a worker thread (job 17171421, commit e79b73d)
+
+**Result: the hypothesis held. Moving the decode replica's download off its
+event loop made each download 9× faster and removed the queue.** pd_host now
+meets the SLO for 80% of requests at 0.5 req/s, against 2.9% before. It is
+still below pd_ipc and well below colocated serving.
+
+The change: the decode replica downloads and unpacks the KV on a worker thread
+with a blocking HTTP client, so the bytes no longer wait for the engine's steps
+(`SERVING_PD_HOST_DOWNLOAD=loop` restores the old path). The prefill side is
+unchanged. Same workload, SLO and rates as job 17164653, on a different L40S
+node.
+
+| Stage (mean) | Before (17164653) | After (17171421) |
+|---|---|---|
+| Wait for a fetch slot | 36.3 s | 0.20 s |
+| HTTP download, 259 MB | 8.55 s | 0.95 s |
+| `torch.load` | 110 ms | 193 ms |
+| Wait for injection | 60 ms | 96 ms |
+| Pack on prefill | 228 ms | 370 ms |
+| Requests shed (429) | 353 | 0 |
+
+| Offered load | Attainment before | Attainment after | TPOT p50 after | pd_ipc (17157096) | Colocated (17157096) |
+|---|---|---|---|---|---|
+| 0.5 req/s | 2.9% | **80%** | 96 ms | 100% | 100% |
+| 1 req/s | 0% | **45%** | 161 ms | 86% | 100% |
+| 2 req/s | 0% | **12%** | 263 ms | 35% | 91% |
+
+0.95 s per download is about 0.27 GB/s, close to what the laptop measured in
+isolation (0.35–0.5 GB/s), so the decode side is no longer the problem. What
+remains is the cost of the transport itself: about 1.6 s from pack to
+injection per request, which caps one decode replica at roughly 4 host
+transfers per second across 4 fetch slots, and the copy into the paged pool
+inside the decode step. The prefill side still serves bytes from its event
+loop and could be moved off it the same way. A shared-memory or raw-socket
+transport would remove the HTTP and serialization cost altogether.
+
+**The P/D conclusion does not change.** Colocated serving wins at every rate
+on 2×L40S at a 1:1 split; pd_ipc is the better P/D transport on one machine.
+
+Caveat: one run per rate; both runs' harness summaries list "working tree is
+dirty" alongside the embers blocker, from files the harness itself writes.
+
+Raw data: `NVIDIA_L40S/run_17171421/`; logs in `logs/*17171421*`.
