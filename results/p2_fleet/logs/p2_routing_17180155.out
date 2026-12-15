@@ -1,0 +1,145 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-15-2026 07:02:58
+Job ID:    17180155
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  p2_routing
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17180155 node atl1-1-01-004-31-0.pace.gatech.edu gpu NVIDIA_L40S sha f26d82b slots 0,1,2,3 ===
+token expansion: 3.0 model tokens per generator token
+--- ratio 1 policy least_outstanding ---
+!!! run failed (see logs/p2r_bench_1_least_outstanding_17180155.log)
+    load   48.0  least_outstanding  goodput   37.97  attain   81.1%  ttft_p50     583.9  ttft_p99     1779.9  OK
+    load   96.0  least_outstanding  goodput    2.28  attain    2.4%  ttft_p50    5977.1  ttft_p99    40820.5  INVALID
+  replica 0.6825952803294012 1714
+  replica 0.6687967604738901 1778
+  replica 0.6524435623914662 1659
+  replica 0.6743584905660377 1747
+--- ratio 1 policy prefix_aware ---
+!!! run failed (see logs/p2r_bench_1_prefix_aware_17180155.log)
+    load   48.0  prefix_aware       goodput   26.95  attain   57.6%  ttft_p50     847.0  ttft_p99     1725.4  INVALID
+    load   96.0  prefix_aware       goodput    1.93  attain    2.0%  ttft_p50    9149.1  ttft_p99    36144.9  INVALID
+  replica 0.6695510909321402 1565
+  replica 0.676713693333937 1607
+  replica 0.6790208914085257 1581
+  replica 0.6799994937902298 1570
+--- ratio 1 policy consistent_hash ---
+!!! run failed (see logs/p2r_bench_1_consistent_hash_17180155.log)
+    load   48.0  consistent_hash    goodput   41.12  attain   87.8%  ttft_p50     621.0  ttft_p99     1400.3  OK
+    load   96.0  consistent_hash    goodput    1.15  attain    1.2%  ttft_p50   14501.1  ttft_p99    24887.2  INVALID
+  replica 0.8419030224578637 1676
+  replica 0.8089293446106963 2098
+  replica 0.8372248723742572 2485
+  replica 0.6988742240632381 578
+--- ratio 1 policy bounded_load_hash ---
+!!! run failed (see logs/p2r_bench_1_bounded_load_hash_17180155.log)
+    load   48.0  bounded_load_hash  goodput   46.82  attain  100.0%  ttft_p50     125.6  ttft_p99      462.2  INVALID
+    load   96.0  bounded_load_hash  goodput    0.18  attain    0.2%  ttft_p50   13226.2  ttft_p99    28441.4  INVALID
+  replica 0.7751140237169332 1897
+  replica 0.8428676070981309 1786
+  replica 0.864982650518979 1809
+  replica 0.6597926133053711 1234
+--- ratio 1 policy load_scored ---
+!!! run failed (see logs/p2r_bench_1_load_scored_17180155.log)
+    load   48.0  load_scored        goodput    4.22  attain    9.0%  ttft_p50    3058.4  ttft_p99     5988.3  INVALID
+    load   96.0  load_scored        goodput    4.03  attain    4.3%  ttft_p50    4406.7  ttft_p99     7949.0  INVALID
+  replica 0.6741020862008325 1120
+  replica 0.6804882552327192 1405
+  replica 0.6659559646475818 1205
+  replica 0.6885285727542757 1321
+--- ratio 4 policy least_outstanding ---
+!!! run failed (see logs/p2r_bench_4_least_outstanding_17180155.log)
+    load   48.0  least_outstanding  goodput    6.88  attain   14.7%  ttft_p50    2200.2  ttft_p99     4510.7  INVALID
+    load   96.0  least_outstanding  goodput    3.65  attain    3.9%  ttft_p50    4046.1  ttft_p99     6509.7  INVALID
+  replica 0.273364796532627 1271
+  replica 0.2872089021671053 1266
+  replica 0.2766201578439636 1270
+  replica 0.2854024749320226 1259
+--- ratio 4 policy prefix_aware ---
+!!! run failed (see logs/p2r_bench_4_prefix_aware_17180155.log)
+    load   48.0  prefix_aware       goodput    6.28  attain   13.4%  ttft_p50    2405.4  ttft_p99     4670.8  INVALID
+    load   96.0  prefix_aware       goodput    3.52  attain    3.7%  ttft_p50    4193.8  ttft_p99     6350.9  INVALID
+  replica 0.2623552443432527 1270
+  replica 0.28281709040265934 1286
+  replica 0.2843352712993338 1275
+  replica 0.28768916416576207 1276
+--- ratio 4 policy consistent_hash ---
+!!! run failed (see logs/p2r_bench_4_consistent_hash_17180155.log)
+    load   48.0  consistent_hash    goodput    8.57  attain   18.3%  ttft_p50    2259.1  ttft_p99     4280.0  INVALID
+    load   96.0  consistent_hash    goodput    2.60  attain    2.8%  ttft_p50    5860.9  ttft_p99    23442.6  INVALID
+  replica 0.426792221567472 1516
+  replica 0.5845788227809018 1343
+  replica 0.5258842363429059 1465
+  replica 0.38934049919552527 1151
+--- ratio 4 policy bounded_load_hash ---
+!!! run failed (see logs/p2r_bench_4_bounded_load_hash_17180155.log)
+    load   48.0  bounded_load_hash  goodput    9.78  attain   20.9%  ttft_p50    1697.7  ttft_p99     4751.1  INVALID
+    load   96.0  bounded_load_hash  goodput    3.65  attain    3.9%  ttft_p50    4197.7  ttft_p99     8106.6  INVALID
+  replica 0.4019761222546302 1386
+  replica 0.45123405418162393 1393
+  replica 0.49249358711491714 1458
+  replica 0.3365545372651038 1293
+--- ratio 4 policy load_scored ---
+!!! run failed (see logs/p2r_bench_4_load_scored_17180155.log)
+    load   48.0  load_scored        goodput    1.67  attain    3.6%  ttft_p50    4994.8  ttft_p99    10156.3  INVALID
+    load   96.0  load_scored        goodput    1.12  attain    1.2%  ttft_p50    7275.8  ttft_p99    13356.5  INVALID
+  replica 0.28224265068881116 921
+  replica 0.27460486643833487 959
+  replica 0.28901359191293724 974
+  replica 0.2850156097871606 930
+--- ratio 8 policy least_outstanding ---
+!!! run failed (see logs/p2r_bench_8_least_outstanding_17180155.log)
+    load   48.0  least_outstanding  goodput    5.18  attain   11.1%  ttft_p50    2515.7  ttft_p99     6116.7  INVALID
+    load   96.0  least_outstanding  goodput    1.87  attain    2.0%  ttft_p50    6434.0  ttft_p99    49467.6  INVALID
+  replica 0.20534709249864955 1204
+  replica 0.16829725936578582 1368
+  replica 0.18850849464734387 1201
+  replica 0.19357147562930616 1157
+--- ratio 8 policy prefix_aware ---
+!!! run failed (see logs/p2r_bench_8_prefix_aware_17180155.log)
+    load   48.0  prefix_aware       goodput    5.37  attain   11.5%  ttft_p50    2560.8  ttft_p99     5063.9  INVALID
+    load   96.0  prefix_aware       goodput    1.40  attain    1.5%  ttft_p50    8131.3  ttft_p99    18335.2  INVALID
+  replica 0.1996607827446707 1199
+  replica 0.19880296769480868 1192
+  replica 0.2076821740925157 1201
+  replica 0.21295568710310184 1206
+--- ratio 8 policy consistent_hash ---
+!!! run failed (see logs/p2r_bench_8_consistent_hash_17180155.log)
+    load   48.0  consistent_hash    goodput    5.90  attain   12.6%  ttft_p50    2782.2  ttft_p99     6548.5  INVALID
+    load   96.0  consistent_hash    goodput    3.92  attain    4.1%  ttft_p50    4450.6  ttft_p99     8655.9  INVALID
+  replica 0.23923060767728802 1195
+  replica 0.3260684799113352 1235
+  replica 0.35609273813695463 1258
+  replica 0.23557053093568037 1011
+--- ratio 8 policy bounded_load_hash ---
+!!! run failed (see logs/p2r_bench_8_bounded_load_hash_17180155.log)
+    load   48.0  bounded_load_hash  goodput    6.30  attain   13.5%  ttft_p50    2349.7  ttft_p99     5298.1  INVALID
+    load   96.0  bounded_load_hash  goodput    3.65  attain    3.9%  ttft_p50    4234.6  ttft_p99     8660.6  INVALID
+  replica 0.24991263374712278 1230
+  replica 0.3968765008700521 1309
+  replica 0.36928137095552055 1309
+  replica 0.22704214240157494 1089
+--- ratio 8 policy load_scored ---
+!!! run failed (see logs/p2r_bench_8_load_scored_17180155.log)
+    load   48.0  load_scored        goodput    2.30  attain    4.9%  ttft_p50    5190.1  ttft_p99    10379.2  INVALID
+    load   96.0  load_scored        goodput    1.08  attain    1.1%  ttft_p50    6717.3  ttft_p99    13255.8  INVALID
+  replica 0.215095171104595 1002
+  replica 0.1805981987017507 878
+  replica 0.19853414952473405 998
+  replica 0.21085974445384736 1007
+110
+=== p2_routing done ===
+---------------------------------------
+Begin Slurm Epilog: Dec-15-2026 07:54:51
+Job ID:        17180155
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      p2_routing
+Resources:     cpu=8,gres/gpu:l40s=4,mem=96G,node=1
+Rsrc Used:     cput=06:55:12,vmem=0,walltime=00:51:54,mem=9947424K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-01-004-31-0
+---------------------------------------

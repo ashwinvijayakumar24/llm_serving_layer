@@ -1,0 +1,105 @@
+{
+  "allocation_id": "17158146@atl1-1-03-004-31-0",
+  "b5_knee": {
+    "ws_0.25": {
+      "found": false,
+      "highest_tested_rps": 24.0,
+      "knee_load_rps": null,
+      "reason": "goodput still tracks offered load at the highest rate tested (24 req/s). THE KNEE WAS NOT FOUND \u2014 the sweep is too short, and no capacity number may be quoted from it."
+    }
+  },
+  "blockers": [
+    "QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).",
+    "Working tree is dirty \u2014 the measured code is not any commit."
+  ],
+  "cells": [
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T062905_atl1-1-03-004-31-0_p5_ws_0.25_least_outstanding_load6.json",
+      "goodput_rps": 5.933333333333334,
+      "n_ttft_samples": 356,
+      "offered_load_rps": 6.0,
+      "policy": "least_outstanding",
+      "reasons": [],
+      "router_policy_stats": {
+        "policy": "least_outstanding"
+      },
+      "scenario": "ws_0.25",
+      "slo_attainment": 1.0,
+      "ttft_p50": 72.12292572432766,
+      "ttft_p99": 96.1674230157687,
+      "valid": true
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T063027_atl1-1-03-004-31-0_p5_ws_0.25_least_outstanding_load12.json",
+      "goodput_rps": 11.566666666666666,
+      "n_ttft_samples": 694,
+      "offered_load_rps": 12.0,
+      "policy": "least_outstanding",
+      "reasons": [],
+      "router_policy_stats": {
+        "policy": "least_outstanding"
+      },
+      "scenario": "ws_0.25",
+      "slo_attainment": 1.0,
+      "ttft_p50": 80.2536697947076,
+      "ttft_p99": 106.30940234206219,
+      "valid": true
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T063148_atl1-1-03-004-31-0_p5_ws_0.25_least_outstanding_load24.json",
+      "goodput_rps": 23.0,
+      "n_ttft_samples": 1380,
+      "offered_load_rps": 24.0,
+      "policy": "least_outstanding",
+      "reasons": [],
+      "router_policy_stats": {
+        "policy": "least_outstanding"
+      },
+      "scenario": "ws_0.25",
+      "slo_attainment": 1.0,
+      "ttft_p50": 100.09911662780979,
+      "ttft_p99": 160.40820464845027,
+      "valid": true
+    }
+  ],
+  "crossovers": {
+    "ws_0.25": {
+      "crossed": false,
+      "crossover_x": null,
+      "reason": "only 0 usable point(s); a crossover needs at least 2"
+    }
+  },
+  "dropped_losing_cases": [
+    "zero_sharing",
+    "uniform_prefix",
+    "hot_prefix_skew"
+  ],
+  "loads": [
+    6.0,
+    12.0,
+    24.0
+  ],
+  "n_replicas": 4,
+  "publishable": false,
+  "replicas": [
+    "http://127.0.0.1:8400",
+    "http://127.0.0.1:8401",
+    "http://127.0.0.1:8402",
+    "http://127.0.0.1:8403"
+  ],
+  "routers": {
+    "least_outstanding": "http://127.0.0.1:8499/v1/chat/completions"
+  },
+  "scenarios": {
+    "ws_0.25": {
+      "losing_case": true,
+      "methodology_ref": "Phase 2 \u00a75.3, working-set ratio 0.25 (1 prefixes)",
+      "predicted": "B5 (least outstanding) should win or tie: every replica can hold every prefix, so affinity buys nothing and concentrates load.",
+      "sharing_rate": 1.0,
+      "structure": "system"
+    }
+  },
+  "verdicts": [
+    "ws_0.25: NOT MEASURED \u2014 no offered load produced a valid prefix_aware cell and a valid least_outstanding cell. The prediction (Phase 2 \u00a75.3, working-set ratio 0.25 (1 prefixes)) is untested, which is not the same as confirmed."
+  ]
+}

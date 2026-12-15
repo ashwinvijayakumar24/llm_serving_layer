@@ -1,0 +1,102 @@
+{
+  "allocation_id": "17180155@atl1-1-01-004-31-0",
+  "b5_knee": {
+    "ws_8": {
+      "found": false,
+      "knee_load_rps": null,
+      "reason": "no valid (load, goodput) points"
+    }
+  },
+  "blockers": [
+    "QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).",
+    "Working tree is dirty \u2014 the measured code is not any commit."
+  ],
+  "cells": [
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T124636_atl1-1-01-004-31-0_p5_ws_8_consistent_hash_load48.json",
+      "goodput_rps": 5.9,
+      "n_ttft_samples": 1743,
+      "offered_load_rps": 48.0,
+      "policy": "consistent_hash",
+      "reasons": [
+        "Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."
+      ],
+      "router_policy_stats": {
+        "policy": "consistent_hash",
+        "ring_members": [
+          "r0",
+          "r1",
+          "r2",
+          "r3"
+        ],
+        "virtual_nodes": 128
+      },
+      "scenario": "ws_8",
+      "slo_attainment": 0.1260234959060164,
+      "ttft_p50": 2782.204417762397,
+      "ttft_p99": 6548.453310148874,
+      "valid": false
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T124800_atl1-1-01-004-31-0_p5_ws_8_consistent_hash_load96.json",
+      "goodput_rps": 3.9166666666666665,
+      "n_ttft_samples": 1865,
+      "offered_load_rps": 96.0,
+      "policy": "consistent_hash",
+      "reasons": [
+        "Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."
+      ],
+      "router_policy_stats": {
+        "policy": "consistent_hash",
+        "ring_members": [
+          "r3"
+        ],
+        "virtual_nodes": 128
+      },
+      "scenario": "ws_8",
+      "slo_attainment": 0.04149743951968921,
+      "ttft_p50": 4450.618379134355,
+      "ttft_p99": 8655.873539735287,
+      "valid": false
+    }
+  ],
+  "crossovers": {
+    "ws_8": {
+      "crossed": false,
+      "crossover_x": null,
+      "reason": "only 0 usable point(s); a crossover needs at least 2"
+    }
+  },
+  "dropped_losing_cases": [
+    "zero_sharing",
+    "uniform_prefix",
+    "hot_prefix_skew"
+  ],
+  "loads": [
+    48.0,
+    96.0
+  ],
+  "n_replicas": 4,
+  "publishable": false,
+  "replicas": [
+    "http://127.0.0.1:8400",
+    "http://127.0.0.1:8401",
+    "http://127.0.0.1:8402",
+    "http://127.0.0.1:8403"
+  ],
+  "routers": {
+    "consistent_hash": "http://127.0.0.1:8499/v1/chat/completions"
+  },
+  "scenarios": {
+    "ws_8": {
+      "losing_case": false,
+      "methodology_ref": "Phase 2 \u00a75.3, working-set ratio 8 (43 prefixes)",
+      "predicted": "affinity with a load bound should beat B5: load-blind placement makes every replica cache a random subset and miss; affinity partitions the prefixes. Pure affinity may still lose at high load.",
+      "sharing_rate": 1.0,
+      "structure": "system"
+    }
+  },
+  "verdicts": [
+    "ws_8: NOT MEASURED \u2014 no offered load produced a valid prefix_aware cell and a valid least_outstanding cell. The prediction (Phase 2 \u00a75.3, working-set ratio 8 (43 prefixes)) is untested, which is not the same as confirmed."
+  ]
+}

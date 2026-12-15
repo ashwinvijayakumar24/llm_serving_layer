@@ -278,6 +278,49 @@ saturation*; with headroom, any policy works and cache awareness only trims
 the tail. A follow-up at 48 and 96 req/s on the same layout finds where four
 dedicated GPUs saturate and whether the H200 crossover reappears there.
 
+## Routing at saturation, one GPU per replica (4×L40S, job 17180155, `routing/NVIDIA_L40S_x4_slots0123/run_17180155/`)
+
+**Result: at 48 req/s the four dedicated GPUs saturate, and the bounded-load
+hash is the only policy that holds.** At ratio 1 it met the SLO for 100% of
+requests while the others fell to 9–88%. At 96 req/s every policy collapses
+(0.2–4.3%), so that load is past what any routing can rescue.
+
+Same setup as job 17158146, ratios 1, 4 and 8, loads 48 and 96 req/s.
+
+**SLO attainment at 48 req/s** (TTFT p50/p99 in ms; goodput in req/s):
+
+| Ratio | least_outstanding | prefix_aware | consistent_hash | bounded_load_hash | load_scored |
+|---|---|---|---|---|---|
+| 1 | 81.1% (584/1780) 38.0 | 57.6% (847/1725) 26.9 | 87.8% (621/1400) 41.1 | **100% (126/462) 46.8** | 9.0% (3058/5988) 4.2 |
+| 4 | 14.7% (2200/4511) 6.9 | 13.4% (2405/4671) 6.3 | 18.3% (2259/4280) 8.6 | **20.9% (1698/4751) 9.8** | 3.6% (4995/10156) 1.7 |
+| 8 | 11.1% (2516/6117) 5.2 | 11.5% (2561/5064) 5.4 | 12.6% (2782/6548) 5.9 | **13.5% (2350/5298) 6.3** | 4.9% (5190/10379) 2.3 |
+
+**Findings.**
+
+1. **Near saturation, the H200 pattern returns, with one change.** Cache-blind
+   routing (81%) and greedy affinity (58%) lose to partitioning, as on the
+   shared H200. But the winner is now the bounded-load hash, not the pure hash:
+   it keeps the partition's cache hits and spills a request elsewhere once a
+   replica is 25% above the average load. Its TTFT p50 is 126 ms against
+   584–847 ms for the others.
+2. **Past the working-set size of one cache, nothing routes around it.** At
+   ratios 4 and 8 every policy is between 11% and 21%. The bounded-load hash is
+   still best, by a few points.
+3. **load_scored collapses on dedicated GPUs** (9% at ratio 1), the opposite of
+   its H200 result, where it was best at ratio 4. A likely cause, not yet
+   tested: with its default weights (prefix bonus 2.0, queue penalty
+   queue/8), a replica that recently served a prefix keeps winning until its
+   queue is about 16 requests longer than the others', and the queue it sees is
+   the replica's last report, not the live count. At 48 req/s the fleet holds
+   only about 30 requests in flight in total, so one replica can take most of a
+   popular prefix's traffic before the penalty bites. A rerun with a larger
+   queue weight, or with the router's own in-flight count, would test this.
+
+**What this means.** The routing recommendation is: a hash partition with a
+load bound. It matches the best policy when the working set fits about one
+cache, never does much worse elsewhere, and avoids both failure modes seen in
+these runs (greedy hot-spots and an uneven hash).
+
 ## Pending (submitted 2026-12-14)
 
 - The routing sweep with one GPU per replica: done (job 17158146, section

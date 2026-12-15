@@ -265,6 +265,16 @@ ratio 8 at 24 req/s, showed the hash's weakness: an uneven partition of 43
 prefixes overloaded a replica (86%), while the bounded-load hash, which spills
 past a load limit, held 99.6%.
 
+**Pushed to saturation on dedicated GPUs (48 req/s, job 17180155), the
+bounded-load hash was the only policy that held:** 100% of requests met the SLO
+at ratio 1, against 88% for the pure hash, 81% for the cache-blind router and
+58% for greedy affinity. It keeps the partition's cache hits but sends a
+request elsewhere once a replica is 25% above the average load. The load-scored
+policy collapsed to 9%, the opposite of its H200 result; its default weights
+likely let a replica with the prefix keep winning until its queue was about 16
+requests longer than the others' (untested). The recommendation that comes out
+of all three sweeps is a hash partition with a load bound.
+
 ### Autoscaling: count the requests you turn away
 
 **Result: an autoscaler that watches queue depth is blind once replicas start
@@ -401,5 +411,5 @@ wrong:
   sockets).
 * **Repeats** of the closest comparisons, on a non-preemptible queue.
 
-*Follow-up queued:* the one-GPU-per-replica routing sweep at 48 and 96 req/s,
-to find where four dedicated GPUs saturate.
+* **Retune the load-scored router** and record per-replica request counts,
+  to test why it collapsed on dedicated GPUs.

@@ -1,0 +1,126 @@
+{
+  "allocation_id": "17180155@atl1-1-01-004-31-0",
+  "b5_knee": {
+    "ws_1": {
+      "found": false,
+      "knee_load_rps": null,
+      "reason": "no valid (load, goodput) points"
+    }
+  },
+  "blockers": [
+    "QOS is 'embers'; only ['inferno'] may back a published number. `embers` is preemptible and a preempted run truncates its measurement window (R13).",
+    "Working tree is dirty \u2014 the measured code is not any commit."
+  ],
+  "cells": [
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T120904_atl1-1-01-004-31-0_p5_ws_1_prefix_aware_load48.json",
+      "goodput_rps": 26.95,
+      "n_ttft_samples": 2612,
+      "offered_load_rps": 48.0,
+      "policy": "prefix_aware",
+      "reasons": [
+        "Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."
+      ],
+      "router_policy_stats": {
+        "affinity_declined_load": 0,
+        "affinity_declined_saturated": 2830,
+        "affinity_honoured": 586,
+        "blend": 0.7,
+        "hints": {
+          "entries": 5,
+          "entries_expired_total": 0,
+          "entries_purged_total": 15,
+          "fanout": 1,
+          "hint_hit_rate": 0.9944687045123727,
+          "hint_hits": 3416,
+          "hint_misses": 19,
+          "note": "A hint hit is NOT a cache hit. It means the router believed a replica held this prefix; only the replica's own block-granularity hit rate says whether it did (BENCHMARK_METHODOLOGY \u00a77).",
+          "ttl_s": 60.0
+        },
+        "policy": "prefix_aware",
+        "requests_without_usable_hint": 19,
+        "saturation_inflight": 8.0
+      },
+      "scenario": "ws_1",
+      "slo_attainment": 0.5756496974012104,
+      "ttft_p50": 847.0079742091591,
+      "ttft_p99": 1725.398944358153,
+      "valid": false
+    },
+    {
+      "artifact": "results/p2_fleet/routing/NVIDIA_L40S_x4_slots0123/20261215T121036_atl1-1-01-004-31-0_p5_ws_1_prefix_aware_load96.json",
+      "goodput_rps": 1.9333333333333333,
+      "n_ttft_samples": 2406,
+      "offered_load_rps": 96.0,
+      "policy": "prefix_aware",
+      "reasons": [
+        "COORDINATED OMISSION RISK (R1): p99 dispatch drift 6920.6ms >= threshold 50.0ms. The generator could not issue requests on schedule, so the offered load was not the configured load. Run is INVALID and must not be published.",
+        "Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'."
+      ],
+      "router_policy_stats": {
+        "affinity_declined_load": 0,
+        "affinity_declined_saturated": 4852,
+        "affinity_honoured": 1252,
+        "blend": 0.7,
+        "hints": {
+          "entries": 0,
+          "entries_expired_total": 0,
+          "entries_purged_total": 45,
+          "fanout": 1,
+          "hint_hit_rate": 0.9914597501186145,
+          "hint_hits": 6269,
+          "hint_misses": 54,
+          "note": "A hint hit is NOT a cache hit. It means the router believed a replica held this prefix; only the replica's own block-granularity hit rate says whether it did (BENCHMARK_METHODOLOGY \u00a77).",
+          "ttl_s": 60.0
+        },
+        "policy": "prefix_aware",
+        "requests_without_usable_hint": 219,
+        "saturation_inflight": 8.0
+      },
+      "scenario": "ws_1",
+      "slo_attainment": 0.020483842486314675,
+      "ttft_p50": 9149.131147394954,
+      "ttft_p99": 36144.93767291402,
+      "valid": false
+    }
+  ],
+  "crossovers": {
+    "ws_1": {
+      "crossed": false,
+      "crossover_x": null,
+      "reason": "only 0 usable point(s); a crossover needs at least 2"
+    }
+  },
+  "dropped_losing_cases": [
+    "zero_sharing",
+    "uniform_prefix",
+    "hot_prefix_skew"
+  ],
+  "loads": [
+    48.0,
+    96.0
+  ],
+  "n_replicas": 4,
+  "publishable": false,
+  "replicas": [
+    "http://127.0.0.1:8400",
+    "http://127.0.0.1:8401",
+    "http://127.0.0.1:8402",
+    "http://127.0.0.1:8403"
+  ],
+  "routers": {
+    "prefix_aware": "http://127.0.0.1:8499/v1/chat/completions"
+  },
+  "scenarios": {
+    "ws_1": {
+      "losing_case": false,
+      "methodology_ref": "Phase 2 \u00a75.3, working-set ratio 1 (5 prefixes)",
+      "predicted": "affinity with a load bound should beat B5: load-blind placement makes every replica cache a random subset and miss; affinity partitions the prefixes. Pure affinity may still lose at high load.",
+      "sharing_rate": 1.0,
+      "structure": "system"
+    }
+  },
+  "verdicts": [
+    "ws_1: NOT MEASURED \u2014 no offered load produced a valid prefix_aware cell and a valid least_outstanding cell. The prediction (Phase 2 \u00a75.3, working-set ratio 1 (5 prefixes)) is untested, which is not the same as confirmed."
+  ]
+}
