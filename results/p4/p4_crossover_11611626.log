@@ -1,0 +1,440 @@
+---------------------------------------
+Begin Slurm Prolog: Aug-01-2026 17:19:06
+Job ID:    11611626
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  p4_bench
+Partition: gpu-h200
+QOS:       inferno
+---------------------------------------
+=== node: atl1-1-03-020-11-0.pace.gatech.edu  job: 11611626 ===
+NVIDIA H200, 143771 MiB
+
+################ P4 GATE: cache correctness at batch=1 ################
+============================= test session starts ==============================
+platform linux -- Python 3.11.15, pytest-9.0.3, pluggy-1.6.0 -- /storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/bin/python3
+cachedir: .pytest_cache
+rootdir: /storage/project/ps-simpliearn-0/avijayakumar41/llm_serving_layer
+configfile: pyproject.toml
+plugins: anyio-4.13.0
+collecting ... collected 26 items / 22 deselected / 4 selected
+
+tests/test_radix_gpu.py::test_cache_correctness_at_uniform_chunk_shape[zero] 
+  zero @ uniform chunks: identical output, block hit rate 0.000 (reused 0 of 83)
+PASSED
+tests/test_radix_gpu.py::test_cache_correctness_at_uniform_chunk_shape[system] 
+  system @ uniform chunks: identical output, block hit rate 0.476 (reused 40 of 84)
+PASSED
+tests/test_radix_gpu.py::test_cache_correctness_at_uniform_chunk_shape[conversational] 
+  conversational @ uniform chunks: identical output, block hit rate 0.465 (reused 80 of 172)
+PASSED
+tests/test_radix_gpu.py::test_cache_correctness_at_uniform_chunk_shape[adversarial] 
+  adversarial @ uniform chunks: identical output, block hit rate 0.381 (reused 32 of 84)
+PASSED
+
+====================== 4 passed, 22 deselected in 20.64s =======================
+>>> uniform-chunk gate exit code: 0
+
+################ P4 GATE: full batched (expected to fail, engine numerics) ################
+tests/test_radix_gpu.py:168: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_radix_gpu.py::test_greedy_output_identical_with_cache_on_and_off[system]
+FAILED tests/test_radix_gpu.py::test_greedy_output_identical_with_cache_on_and_off[conversational]
+FAILED tests/test_radix_gpu.py::test_greedy_output_identical_with_cache_on_and_off[adversarial]
+3 failed, 1 passed, 22 deselected in 12.40s
+  up: p4_on (13s)
+  up: p4_off (10s)
+
+########## prompt_mean=150 ##########
+==============================================================================
+PHASE 4 / S4 — radix prefix cache
+------------------------------------------------------------------------------
+allocation   11611626@atl1-1-03-020-11-0
+node/host    atl1-1-03-020-11-0
+gpu          NVIDIA H200 x1
+qos          inferno
+repo         4557879b4c2bff6db62aa3df4e45b48c8678efce  dirty=True
+engine       v0.2.1
+seed         20260801
+publishable  False
+  !! NOT PUBLISHABLE: Working tree is dirty — the measured code is not any commit.
+==============================================================================
+
+### SERVER PRE-FLIGHT
+
+  cache-on   cache_enabled=True   http://127.0.0.1:9401/v1/chat/completions
+  cache-off  cache_enabled=False   http://127.0.0.1:9402/v1/chat/completions
+
+### SWEEP — 3 structures x 3 sharing rates, 146 requests per cell (45s steady state)
+
+  zero            share 0.00  oracle  0.000  measured  0.034  ttft_p50      59.1  delta       0.6  INVALID
+  system          share 0.00  oracle  0.000  measured  0.068  ttft_p50      57.8  delta       0.1  INVALID
+  system          share 0.50  oracle  0.388  measured  0.416  ttft_p50      57.3  delta      -1.3  INVALID
+  system          share 1.00  oracle  0.746  measured  0.724  ttft_p50      57.7  delta      -0.3  INVALID
+  conversational  share 0.00  oracle  0.000  measured  0.059  ttft_p50      58.0  delta       0.8  INVALID
+  conversational  share 0.50  oracle  0.528  measured  0.712  ttft_p50      60.1  delta     -14.8  INVALID
+  conversational  share 1.00  oracle  0.769  measured  0.794  ttft_p50      63.0  delta     -20.4  INVALID
+
+### WHAT THE CACHE COSTS WHEN IT NEVER HELPS (the mandatory control, §7)
+
+  zero sharing: block hit rate 0.0344 (expected ~0). Turning the cache on COSTS 0.55 ms at TTFT p50 and 0.09 ms at p99, for zero benefit.
+    That is the honest floor: radix walk, insert and refcount bookkeeping on every request with nothing to reuse (§7). It is published here whether or not it flatters, and if it is material it is an argument for making the cache adaptive.
+
+### HIT RATE AND TTFT vs SHARING RATE, BY STRUCTURE
+
+     structure  share  oracle  hit_rate  req_hits   depth  evict  cow  shared>1  ttft_p50  ttft_p99  d_p50   d_p99   n    valid
+--------------  -----  ------  --------  --------  ------  -----  ---  --------  --------  --------  -----  ------  --  -------
+          zero   0.00   0.000     0.034     0.993    0.99      0    0         0      59.1      85.4    0.6    -0.1  82  INVALID
+        system   0.00   0.000     0.068     1.000    1.97      0    0         0      57.8      83.1    0.1     0.4  82  INVALID
+        system   0.50   0.388     0.416     1.000   12.95      0    0         0      57.3      84.2   -1.3     1.5  82  INVALID
+        system   1.00   0.746     0.724     1.000   25.03      0    0         0      57.7      82.9   -0.3    -1.1  82  INVALID
+conversational   0.00   0.000     0.059     1.000    1.71      0    0         0      58.0     125.2    0.8    43.2  82  INVALID
+conversational   0.50   0.528     0.712     1.000   46.57      0    0         0      60.1      85.0  -14.8   -43.8  82  INVALID
+conversational   1.00   0.769     0.794     1.000  108.96      0    0         0      63.0      92.8  -20.4  -105.0  82  INVALID
+
+  oracle    = generator's infinite-cache block sharing rate, the UPPER BOUND.
+  hit_rate  = server blocks_reused / blocks_required over THIS window only.
+  depth     = mean partial-hit depth in blocks, over this window.
+  d_p50/99  = cache-on minus cache-off TTFT; NEGATIVE is the cache helping.
+  Percentiles come from the artifacts' raw ttft_ms samples at print time,
+  never from a stored scalar (methodology §5, R15).
+
+  A hit rate is meaningless without the structure beside it (§7): the
+  conversational rows are the MOST FAVOURABLE shape for a radix cache and
+  their numbers are not comparable to the system-prompt rows.
+
+### BREAK-EVEN SHARING RATE — where the cache starts paying for itself
+
+  system          only 0 usable point(s); a crossover needs at least 2
+  conversational  only 0 usable point(s); a crossover needs at least 2
+
+  Read this as a curve, not a point. A TTFT improvement quoted at one
+  sharing rate is a choice of workload; the rate at which the sign flips is
+  the number that survives a follow-up question.
+
+!! 7 cell(s) INVALID and excluded from every claim:
+   zero share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   system share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   system share=0.5:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   system share=1.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=0.5:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=1.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+
+!! NOT PUBLISHABLE: ['Working tree is dirty — the measured code is not any commit.']
+
+summary -> results/p4/p4_len150_summary.json
+(invalid cells at 150)
+
+########## prompt_mean=512 ##########
+==============================================================================
+PHASE 4 / S4 — radix prefix cache
+------------------------------------------------------------------------------
+allocation   11611626@atl1-1-03-020-11-0
+node/host    atl1-1-03-020-11-0
+gpu          NVIDIA H200 x1
+qos          inferno
+repo         4557879b4c2bff6db62aa3df4e45b48c8678efce  dirty=True
+engine       v0.2.1
+seed         20260801
+publishable  False
+  !! NOT PUBLISHABLE: Working tree is dirty — the measured code is not any commit.
+==============================================================================
+
+### SERVER PRE-FLIGHT
+
+  cache-on   cache_enabled=True   http://127.0.0.1:9401/v1/chat/completions
+  cache-off  cache_enabled=False   http://127.0.0.1:9402/v1/chat/completions
+
+### SWEEP — 3 structures x 3 sharing rates, 146 requests per cell (45s steady state)
+
+  zero            share 0.00  oracle  0.000  measured  0.024  ttft_p50      78.3  delta      -0.4  INVALID
+  system          share 0.00  oracle  0.000  measured  0.137  ttft_p50     165.1  delta      86.8  INVALID
+  system          share 0.50  oracle  0.120  measured  0.298  ttft_p50     159.0  delta      79.3  INVALID
+  system          share 1.00  oracle  0.262  measured  0.389  ttft_p50     144.3  delta      65.0  INVALID
+  conversational  share 0.00  oracle  0.000  measured  0.226  ttft_p50     176.1  delta      97.3  INVALID
+  conversational  share 0.50  oracle  0.526  measured  0.626  ttft_p50     146.0  delta      54.0  INVALID
+  conversational  share 1.00  oracle  0.773  measured  0.721  ttft_p50     250.0  delta      97.9  INVALID
+
+### WHAT THE CACHE COSTS WHEN IT NEVER HELPS (the mandatory control, §7)
+
+  zero sharing: block hit rate 0.0238 (expected ~0). Turning the cache on saves 0.39 ms at TTFT p50 and 1.04 ms at p99, for zero benefit.
+
+### HIT RATE AND TTFT vs SHARING RATE, BY STRUCTURE
+
+     structure  share  oracle  hit_rate  req_hits   depth  evict  cow  shared>1  ttft_p50  ttft_p99  d_p50  d_p99   n    valid
+--------------  -----  ------  --------  --------  ------  -----  ---  --------  --------  --------  -----  -----  --  -------
+          zero   0.00   0.000     0.024     1.000    2.20      0    0         0      78.3     169.3   -0.4    1.0  82  INVALID
+        system   0.00   0.000     0.137     1.000   13.48   6898    0         0     165.1     461.4   86.8  292.9  42  INVALID
+        system   0.50   0.120     0.298     1.000   30.30   8636    0         0     159.0     431.7   79.3  261.8  47  INVALID
+        system   1.00   0.262     0.389     1.000   41.15   7716    0         0     144.3     610.3   65.0  440.7  56  INVALID
+conversational   0.00   0.000     0.226     1.000   22.75   9574    0         0     176.1     482.0   97.3  314.1  42  INVALID
+conversational   0.50   0.526     0.626     1.000  118.87   6671    0         0     146.0     569.3   54.0  359.4  49  INVALID
+conversational   1.00   0.773     0.721     1.000  196.09   5484    0         0     250.0     569.6   97.9  281.6  30  INVALID
+
+  oracle    = generator's infinite-cache block sharing rate, the UPPER BOUND.
+  hit_rate  = server blocks_reused / blocks_required over THIS window only.
+  depth     = mean partial-hit depth in blocks, over this window.
+  d_p50/99  = cache-on minus cache-off TTFT; NEGATIVE is the cache helping.
+  Percentiles come from the artifacts' raw ttft_ms samples at print time,
+  never from a stored scalar (methodology §5, R15).
+
+  A hit rate is meaningless without the structure beside it (§7): the
+  conversational rows are the MOST FAVOURABLE shape for a radix cache and
+  their numbers are not comparable to the system-prompt rows.
+
+### BREAK-EVEN SHARING RATE — where the cache starts paying for itself
+
+  system          only 0 usable point(s); a crossover needs at least 2
+  conversational  only 0 usable point(s); a crossover needs at least 2
+
+  Read this as a curve, not a point. A TTFT improvement quoted at one
+  sharing rate is a choice of workload; the rate at which the sign flips is
+  the number that survives a follow-up question.
+
+!! 7 cell(s) INVALID and excluded from every claim:
+   zero share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   system share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   system share=0.5:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   system share=1.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=0.5:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=1.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+
+!! NOT PUBLISHABLE: ['Working tree is dirty — the measured code is not any commit.']
+
+summary -> results/p4/p4_len512_summary.json
+(invalid cells at 512)
+
+########## prompt_mean=1024 ##########
+==============================================================================
+PHASE 4 / S4 — radix prefix cache
+------------------------------------------------------------------------------
+allocation   11611626@atl1-1-03-020-11-0
+node/host    atl1-1-03-020-11-0
+gpu          NVIDIA H200 x1
+qos          inferno
+repo         4557879b4c2bff6db62aa3df4e45b48c8678efce  dirty=True
+engine       v0.2.1
+seed         20260801
+publishable  False
+  !! NOT PUBLISHABLE: Working tree is dirty — the measured code is not any commit.
+==============================================================================
+
+### SERVER PRE-FLIGHT
+
+  cache-on   cache_enabled=True   http://127.0.0.1:9401/v1/chat/completions
+  cache-off  cache_enabled=False   http://127.0.0.1:9402/v1/chat/completions
+
+### SWEEP — 3 structures x 3 sharing rates, 146 requests per cell (45s steady state)
+
+  zero            share 0.00  oracle  0.000  measured  0.153  ttft_p50     507.1  delta     416.2  INVALID
+  system          share 0.00  oracle  0.000  measured  0.157  ttft_p50     522.8  delta     433.6  INVALID
+  system          share 0.50  oracle  0.060  measured  0.257  ttft_p50     430.9  delta     342.9  INVALID
+  system          share 1.00  oracle  0.131  measured  0.331  ttft_p50     354.6  delta     264.3  INVALID
+  conversational  share 0.00  oracle  0.000  measured  0.237  ttft_p50     842.0  delta     751.1  INVALID
+  conversational  share 0.50  oracle  0.526  measured  0.560  ttft_p50     167.5  delta      43.2  INVALID
+  conversational  share 1.00  oracle  0.774  measured  0.618  ttft_p50     126.8  delta      33.1  INVALID
+
+### WHAT THE CACHE COSTS WHEN IT NEVER HELPS (the mandatory control, §7)
+
+  zero sharing: block hit rate 0.1527 (expected ~0). Turning the cache on COSTS 416.22 ms at TTFT p50 and 969.35 ms at p99, for zero benefit.
+    That is the honest floor: radix walk, insert and refcount bookkeeping on every request with nothing to reuse (§7). It is published here whether or not it flatters, and if it is material it is an argument for making the cache adaptive.
+
+### HIT RATE AND TTFT vs SHARING RATE, BY STRUCTURE
+
+     structure  share  oracle  hit_rate  req_hits   depth  evict  cow  shared>1  ttft_p50  ttft_p99  d_p50   d_p99   n    valid
+--------------  -----  ------  --------  --------  ------  -----  ---  --------  --------  --------  -----  ------  --  -------
+          zero   0.00   0.000     0.153     1.000   27.14  11673    0         0     507.1    1177.3  416.2   969.4  26  INVALID
+        system   0.00   0.000     0.157     1.000   27.84  11850    0         0     522.8    1196.7  433.6   995.1  26  INVALID
+        system   0.50   0.060     0.257     1.000   46.71  12602    0         0     430.9    1045.2  342.9   843.0  31  INVALID
+        system   1.00   0.131     0.331     1.000   60.83  12049    0         0     354.6     941.8  264.3   738.9  36  INVALID
+conversational   0.00   0.000     0.237     1.000   41.10  14065    0         0     842.0    1304.3  751.1  1098.7  31  INVALID
+conversational   0.50   0.526     0.560     1.000  135.47   5560    0         0     167.5     567.7   43.2   358.7  31  INVALID
+conversational   1.00   0.774     0.618     1.000  175.88   2889    0         0     126.8     717.1   33.1   479.4  10  INVALID
+
+  oracle    = generator's infinite-cache block sharing rate, the UPPER BOUND.
+  hit_rate  = server blocks_reused / blocks_required over THIS window only.
+  depth     = mean partial-hit depth in blocks, over this window.
+  d_p50/99  = cache-on minus cache-off TTFT; NEGATIVE is the cache helping.
+  Percentiles come from the artifacts' raw ttft_ms samples at print time,
+  never from a stored scalar (methodology §5, R15).
+
+  A hit rate is meaningless without the structure beside it (§7): the
+  conversational rows are the MOST FAVOURABLE shape for a radix cache and
+  their numbers are not comparable to the system-prompt rows.
+
+### BREAK-EVEN SHARING RATE — where the cache starts paying for itself
+
+  system          only 0 usable point(s); a crossover needs at least 2
+  conversational  only 0 usable point(s); a crossover needs at least 2
+
+  Read this as a curve, not a point. A TTFT improvement quoted at one
+  sharing rate is a choice of workload; the rate at which the sign flips is
+  the number that survives a follow-up question.
+
+!! 7 cell(s) INVALID and excluded from every claim:
+   zero share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - the zero-sharing control measured a 0.153 block hit rate. Unique prompts cannot hit; either the text round trip collapsed distinct prompts onto a shared token prefix or the cache is matching wrongly.
+   system share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   system share=0.5:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   system share=1.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=0.5:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=1.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+
+!! NOT PUBLISHABLE: ['Working tree is dirty — the measured code is not any commit.']
+
+summary -> results/p4/p4_len1024_summary.json
+(invalid cells at 1024)
+
+########## prompt_mean=2048 ##########
+==============================================================================
+PHASE 4 / S4 — radix prefix cache
+------------------------------------------------------------------------------
+allocation   11611626@atl1-1-03-020-11-0
+node/host    atl1-1-03-020-11-0
+gpu          NVIDIA H200 x1
+qos          inferno
+repo         4557879b4c2bff6db62aa3df4e45b48c8678efce  dirty=True
+engine       v0.2.1
+seed         20260801
+publishable  False
+  !! NOT PUBLISHABLE: Working tree is dirty — the measured code is not any commit.
+==============================================================================
+
+### SERVER PRE-FLIGHT
+
+  cache-on   cache_enabled=True   http://127.0.0.1:9401/v1/chat/completions
+  cache-off  cache_enabled=False   http://127.0.0.1:9402/v1/chat/completions
+
+### SWEEP — 3 structures x 3 sharing rates, 146 requests per cell (45s steady state)
+
+  zero            share 0.00  oracle  0.000  measured  0.089  ttft_p50    1070.0  delta     907.3  INVALID
+  system          share 0.00  oracle  0.000  measured  0.085  ttft_p50    1081.6  delta     920.6  INVALID
+  system          share 0.50  oracle  0.030  measured  0.122  ttft_p50    1097.9  delta     952.9  INVALID
+  system          share 1.00  oracle  0.065  measured  0.201  ttft_p50     998.7  delta     855.7  INVALID
+  conversational  share 0.00  oracle  0.000  measured  0.092  ttft_p50    1087.6  delta     926.0  INVALID
+  conversational  share 0.50  oracle  0.526  measured  0.340  ttft_p50     226.9  delta      61.7  INVALID
+  conversational  share 1.00  oracle  0.774  measured  0.498  ttft_p50     140.2  delta     -20.6  INVALID
+
+### WHAT THE CACHE COSTS WHEN IT NEVER HELPS (the mandatory control, §7)
+
+  zero sharing: block hit rate 0.0895 (expected ~0). Turning the cache on COSTS 907.27 ms at TTFT p50 and 1567.73 ms at p99, for zero benefit.
+    That is the honest floor: radix walk, insert and refcount bookkeeping on every request with nothing to reuse (§7). It is published here whether or not it flatters, and if it is material it is an argument for making the cache adaptive.
+
+### HIT RATE AND TTFT vs SHARING RATE, BY STRUCTURE
+
+     structure  share  oracle  hit_rate  req_hits   depth  evict  cow  shared>1  ttft_p50  ttft_p99  d_p50   d_p99  n    valid
+--------------  -----  ------  --------  --------  ------  -----  ---  --------  --------  --------  -----  ------  -  -------
+          zero   0.00   0.000     0.089     1.000   22.06   8072    0         0    1070.0    1792.2  907.3  1567.7  5  INVALID
+        system   0.00   0.000     0.085     1.000   21.08   8069    0         0    1081.6    1811.5  920.6  1586.6  5  INVALID
+        system   0.50   0.030     0.122     1.000   29.81   8066    0         0    1097.9    1842.5  952.9  1615.6  7  INVALID
+        system   1.00   0.065     0.201     1.000   50.48   8999    0         0     998.7    1702.1  855.7  1480.2  7  INVALID
+conversational   0.00   0.000     0.092     1.000   22.70   8068    0         0    1087.6    1815.4  926.0  1593.4  5  INVALID
+conversational   0.50   0.526     0.340     1.000   96.93   4058    0         0     226.9     581.2   61.7   335.4  6  INVALID
+conversational   1.00   0.774     0.498     1.000  168.14   1614    0         0     140.2     984.5  -20.6   677.6  7  INVALID
+
+  oracle    = generator's infinite-cache block sharing rate, the UPPER BOUND.
+  hit_rate  = server blocks_reused / blocks_required over THIS window only.
+  depth     = mean partial-hit depth in blocks, over this window.
+  d_p50/99  = cache-on minus cache-off TTFT; NEGATIVE is the cache helping.
+  Percentiles come from the artifacts' raw ttft_ms samples at print time,
+  never from a stored scalar (methodology §5, R15).
+
+  A hit rate is meaningless without the structure beside it (§7): the
+  conversational rows are the MOST FAVOURABLE shape for a radix cache and
+  their numbers are not comparable to the system-prompt rows.
+
+### BREAK-EVEN SHARING RATE — where the cache starts paying for itself
+
+  system          only 0 usable point(s); a crossover needs at least 2
+  conversational  only 0 usable point(s); a crossover needs at least 2
+
+  Read this as a curve, not a point. A TTFT improvement quoted at one
+  sharing rate is a choice of workload; the rate at which the sign flips is
+  the number that survives a follow-up question.
+
+!! 7 cell(s) INVALID and excluded from every claim:
+   zero share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - the zero-sharing control measured a 0.089 block hit rate. Unique prompts cannot hit; either the text round trip collapsed distinct prompts onto a shared token prefix or the cache is matching wrongly.
+   system share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   system share=0.5:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   system share=1.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=0.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=0.5:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+   conversational share=1.0:
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+      - Steady state NOT verified: In-flight count TRENDS across the window: this is not steady state. Either the run is above the knee (where steady state cannot exist) or the window is too short. Percentiles from it describe a ramp. Numbers from this window are labeled 'unsaturated-window measurement'.
+
+!! NOT PUBLISHABLE: ['Working tree is dirty — the measured code is not any commit.']
+
+summary -> results/p4/p4_len2048_summary.json
+(invalid cells at 2048)
+
+=== artifacts: 62 ===
+=== done ===
+---------------------------------------
+Begin Slurm Epilog: Aug-01-2026 18:26:09
+Job ID:        11611626
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      p4_bench
+Resources:     cpu=8,gres/gpu:h200=1,mem=32G,node=1
+Rsrc Used:     cput=08:56:24,vmem=0,walltime=01:07:03,mem=3305316K,energy_used=0
+Partition:     gpu-h200
+QOS:           inferno
+Nodes:         atl1-1-03-020-11-0
+---------------------------------------

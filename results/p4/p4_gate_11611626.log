@@ -1,0 +1,48 @@
+---------------------------------------
+Begin Slurm Prolog: Aug-01-2026 17:19:06
+Job ID:    11611626
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  p4_bench
+Partition: gpu-h200
+QOS:       inferno
+---------------------------------------
+=== node: atl1-1-03-020-11-0.pace.gatech.edu  job: 11611626 ===
+NVIDIA H200, 143771 MiB
+
+################ P4 GATE: cache correctness at batch=1 ################
+============================= test session starts ==============================
+platform linux -- Python 3.11.15, pytest-9.0.3, pluggy-1.6.0 -- /storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/bin/python3
+cachedir: .pytest_cache
+rootdir: /storage/project/ps-simpliearn-0/avijayakumar41/llm_serving_layer
+configfile: pyproject.toml
+plugins: anyio-4.13.0
+collecting ... collected 26 items / 22 deselected / 4 selected
+
+tests/test_radix_gpu.py::test_cache_correctness_at_uniform_chunk_shape[zero] 
+  zero @ uniform chunks: identical output, block hit rate 0.000 (reused 0 of 83)
+PASSED
+tests/test_radix_gpu.py::test_cache_correctness_at_uniform_chunk_shape[system] 
+  system @ uniform chunks: identical output, block hit rate 0.476 (reused 40 of 84)
+PASSED
+tests/test_radix_gpu.py::test_cache_correctness_at_uniform_chunk_shape[conversational] 
+  conversational @ uniform chunks: identical output, block hit rate 0.465 (reused 80 of 172)
+PASSED
+tests/test_radix_gpu.py::test_cache_correctness_at_uniform_chunk_shape[adversarial] 
+  adversarial @ uniform chunks: identical output, block hit rate 0.381 (reused 32 of 84)
+PASSED
+
+====================== 4 passed, 22 deselected in 20.64s =======================
+>>> uniform-chunk gate exit code: 0
+
+################ P4 GATE: full batched (expected to fail, engine numerics) ################
+tests/test_radix_gpu.py:168: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_radix_gpu.py::test_greedy_output_identical_with_cache_on_and_off[system]
+FAILED tests/test_radix_gpu.py::test_greedy_output_identical_with_cache_on_and_off[conversational]
+FAILED tests/test_radix_gpu.py::test_greedy_output_identical_with_cache_on_and_off[adversarial]
+3 failed, 1 passed, 22 deselected in 12.40s
+  up: p4_on (13s)
+  up: p4_off (10s)
+
+########## prompt_mean=150 ##########

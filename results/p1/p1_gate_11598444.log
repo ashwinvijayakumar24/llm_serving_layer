@@ -1,0 +1,126 @@
+---------------------------------------
+Begin Slurm Prolog: Jul-31-2026 23:03:02
+Job ID:    11598444
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  p1_gate
+Partition: gpu-h100
+QOS:       inferno
+---------------------------------------
+=== node: atl1-1-01-006-19-0.pace.gatech.edu  job: 11598444  qos: inferno ===
+name, compute_cap, memory.total [MiB]
+NVIDIA H100 80GB HBM3, 9.0, 81559 MiB
+
+=== versions ===
+torch 2.12.0+cu130 cuda 13.0
+v0.2.1
+374ceb5
+
+=== PREFLIGHT: the GPU must be usable, or fail now ===
+  NVIDIA H100 80GB HBM3  sm_90  torch 2.12.0+cu130 cuda 13.0
+  preflight OK
+
+=== CPU suite (must still pass on the GPU node) ===
+........................................................................ [ 26%]
+........................................................................ [ 53%]
+........................................................................ [ 80%]
+..............................................s.......                   [100%]
+269 passed, 1 skipped, 17 deselected in 4.01s
+
+=== THE PHASE 1 GATE: paged == contiguous ===
+============================= test session starts ==============================
+platform linux -- Python 3.11.15, pytest-9.0.3, pluggy-1.6.0 -- /storage/home/hcoda1/6/avijayakumar41/.conda/envs/llm/bin/python3
+cachedir: .pytest_cache
+rootdir: /storage/project/ps-simpliearn-0/avijayakumar41/llm_serving_layer
+configfile: pyproject.toml
+plugins: anyio-4.13.0
+collecting ... collected 16 items
+
+tests/test_paged_e2e.py::test_paged_matches_contiguous[short] 
+  [short] 24 tokens identical to the contiguous path
+PASSED
+tests/test_paged_e2e.py::test_paged_matches_contiguous[medium] 
+  [medium] 24 tokens identical to the contiguous path
+PASSED
+tests/test_paged_e2e.py::test_block_boundary_prompt_lengths[1] PASSED
+tests/test_paged_e2e.py::test_block_boundary_prompt_lengths[15] PASSED
+tests/test_paged_e2e.py::test_block_boundary_prompt_lengths[16] PASSED
+tests/test_paged_e2e.py::test_block_boundary_prompt_lengths[17] PASSED
+tests/test_paged_e2e.py::test_block_boundary_prompt_lengths[31] PASSED
+tests/test_paged_e2e.py::test_block_boundary_prompt_lengths[32] PASSED
+tests/test_paged_e2e.py::test_block_boundary_prompt_lengths[33] PASSED
+tests/test_paged_e2e.py::test_block_boundary_prompt_lengths[47] PASSED
+tests/test_paged_e2e.py::test_block_boundary_prompt_lengths[48] PASSED
+tests/test_paged_e2e.py::test_generation_across_many_block_boundaries PASSED
+tests/test_paged_e2e.py::test_blocks_are_fully_reclaimed PASSED
+tests/test_paged_e2e.py::test_abandoned_generator_frees_blocks PASSED
+tests/test_paged_e2e.py::test_fragmented_pool_gives_identical_output PASSED
+tests/test_paged_e2e.py::test_eos_ids_match_engine PASSED
+
+============================== 16 passed in 7.21s ==============================
+
+=== capacity measurement (S1) ===
+concurrent sequences  floor(38,330,590,823 / 67,108,864) = 571
+caveat                the engine is single-request today; this is what its ALLOCATION STRATEGY supports concurrently, which is the S1 comparison
+
+Realized length distribution (MEASURED — R14: not the requested parameters)
+------------------------------------------------------------------------
+  requested            lognormal, mean 256, sigma 0.8, clipped to [1, 2048]
+  realized mean        257.8  (stdev 232.9)
+  realized p50/p90/p99 194 / 524 / 1261
+  realized min/max     13 / 2048
+  clipped at max_seq   5 of 4,406 (0.11%)
+
+Result
+------------------------------------------------------------------------
+  paged concurrent sequences            4,406   MEASURED (allocator driven to admission failure)
+  contiguous concurrent sequences         571   COMPUTED (B3 reserves max_seq per request; engine is single-request)
+  ratio                                   7.7x
+  block utilization at stop            0.9998
+  internal fragmentation               0.0286   (token slots allocated but never written)
+
+GPU
+------------------------------------------------------------------------
+  device        NVIDIA H100 80GB HBM3 x1
+  total VRAM    79.18 GiB (driver-reported)
+  free VRAM     78.67 GiB at start
+
+The claim, stated honestly
+------------------------------------------------------------------------
+  7.7x concurrent-sequence capacity at fixed VRAM for a lognormal length distribution with realized mean 258 tokens (p90 524), against a baseline reserving max_seq=2048 per request.
+  The ratio is approximately max_seq / realized_padded_length. It is NOT a property of the allocator alone, and it falls to ~1x when sequences actually use all 2048 slots.
+
+Provenance
+------------------------------------------------------------------------
+  seed              20260731
+  allocation id     11598444@atl1-1-01-006-19-0
+  repo sha          374ceb5e09c7419e87d56384bccedd6f6e2c5732 (dirty=False)
+  engine            tag=v0.2.1 sha=a3d0ab80f41d8ad834a385fa81744574e31b2eed
+  publishable as S1 True
+
+Capacity ratio vs realized mean length (MEASURED, one run per point)
+========================================================================
+ requested   realized mean    paged seqs   contig seqs     ratio
+        32            32.1        29,618           571     51.9x
+        64            64.0        16,353           571     28.6x
+       128           128.1         8,615           571     15.1x
+       256           257.8         4,406           571      7.7x
+       512           505.2         2,280           571      4.0x
+      1024           908.5         1,278           571      2.2x
+      2048          1420.2           820           571      1.4x
+
+Publish this table, not a single row. A single row is a choice of workload; the trend to ~1x at max_seq=2048 is the honest picture.
+
+=== done ===
+---------------------------------------
+Begin Slurm Epilog: Jul-31-2026 23:03:26
+Job ID:        11598444
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      p1_gate
+Resources:     cpu=8,gres/gpu:h100=1,mem=32G,node=1
+Rsrc Used:     cput=00:03:20,vmem=0,walltime=00:00:25,mem=935044K,energy_used=0
+Partition:     gpu-h100
+QOS:           inferno
+Nodes:         atl1-1-01-006-19-0
+---------------------------------------
