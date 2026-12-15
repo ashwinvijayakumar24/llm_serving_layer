@@ -16,6 +16,11 @@ Benchmarked on NVIDIA H100 80GB and H200 (Georgia Tech PACE Phoenix). Every numb
 
 **Then it was measured against vLLM 0.31 and SGLang 0.5.21** on one H200, same model, byte-identical request streams. It is slower, and the point of the study is *why*: ablation arms that switch off one feature at a time in vLLM and SGLang attribute the gap to specific mechanisms, and the study found three bugs in this system's own cache and preemption code. See [Cross-engine study](#cross-engine-study--vs-vllm-and-sglang).
 
+**Then it was extended to 8B, multiple GPUs, a fleet and agent traffic:**
+tensor parallelism, disaggregated prefill/decode, an autoscaling fleet with a
+Kubernetes demo, and KV retention for agent tool calls, compared against vLLM
+and SGLang. See [docs/WRITEUP.md](docs/WRITEUP.md).
+
 ---
 
 ## Why this exists

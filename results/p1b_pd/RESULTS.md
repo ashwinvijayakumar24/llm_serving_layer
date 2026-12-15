@@ -104,7 +104,8 @@ That is why pd_ipc looked fine at 0.5–1 req/s (the pool had not filled yet) an
 fell off a cliff right after.
 
 The host-memory OOM kill (MaxRSS 180 GB) is the same bug seen from pd_host: each
-queued transfer holds its KV in host RAM (~0.8 GB for a 6k-token prompt), and
+queued transfer holds its KV in host RAM (~0.27 GB for a 2k-token prompt, more
+while it is also held as HTTP bytes and a torch.load buffer), and
 the stuck queue grew until the kernel killed the decode server. Its health file
 is empty for that reason.
 
@@ -138,7 +139,8 @@ same for every arm). Data: `NVIDIA_L40S/run_17138567/`.
   replica reclaimed 168,149 cached blocks to admit transfers.
 * It still loses to colocated, and the misses are on **ITL**, not TTFT. The
   decode replica's connector pulled 412 GB in 1589 pulls over 72.5 s: 259 MB per
-  6k-token prompt at **5.7 GB/s, 46 ms per pull**. That rate means the copy is
+  prompt (mean ~2,000 tokens at 131 KB of KV per token; these runs use
+  `--prompt-unit token`, so the sizes are real) at **5.7 GB/s, 46 ms per pull**. That rate means the copy is
   not a direct GPU-to-GPU transfer over PCIe; it is staged.
 * The pull runs inside the decode step, so every sequence decoding on that
   replica waits for it. Steps with an injection took 72–93 ms against ~29 ms for
