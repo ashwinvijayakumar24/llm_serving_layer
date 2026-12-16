@@ -1,0 +1,33 @@
+W1215 21:45:44.833000 2677077 torch/utils/cpp_extension.py:183] No CUDA runtime is found, using CUDA_HOME='/usr/local/cuda'
+FlashInfer kernels are disabled: flashinfer-cubin is not installed and nvcc (CUDA_HOME, CUDA_PATH, PATH or /usr/local/cuda) or ninja (PATH) is missing. Set CUDA_HOME to a CUDA toolkit and put ninja on PATH, or run `vllm download-kernels`.
+Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+Traceback (most recent call last):
+  File "/path/to/venv/bin/vllm", line 6, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/path/to/venv/lib/python3.12/site-packages/vllm/entrypoints/cli/main.py", line 108, in main
+    cmd.subparser_init(subparsers).set_defaults(dispatch_function=cmd.cmd)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/venv/lib/python3.12/site-packages/vllm/entrypoints/cli/serve.py", line 173, in subparser_init
+    serve_parser = make_arg_parser(serve_parser)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/venv/lib/python3.12/site-packages/vllm/entrypoints/common/cli_args.py", line 503, in make_arg_parser
+    parser = AsyncEngineArgs.add_cli_args(parser)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/venv/lib/python3.12/site-packages/vllm/engine/arg_utils.py", line 3324, in add_cli_args
+    parser = EngineArgs.add_cli_args(parser)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/venv/lib/python3.12/site-packages/vllm/engine/arg_utils.py", line 1676, in add_cli_args
+    logging_config_kwargs = get_kwargs(VllmConfig)["logging_config"]
+                            ^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/venv/lib/python3.12/site-packages/vllm/engine/arg_utils.py", line 455, in get_kwargs
+    return copy.deepcopy(_compute_kwargs(cls))
+                         ^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/venv/lib/python3.12/site-packages/vllm/engine/arg_utils.py", line 351, in _compute_kwargs
+    default = default.default_factory()  # type: ignore[call-arg]
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/venv/lib/python3.12/site-packages/pydantic/_internal/_dataclasses.py", line 121, in __init__
+    s.__pydantic_validator__.validate_python(ArgsKwargs(args, kwargs), self_instance=s)
+  File "/path/to/venv/lib/python3.12/site-packages/vllm/config/device.py", line 46, in __post_init__
+    raise RuntimeError(
+RuntimeError: Failed to infer device type, please set the environment variable `VLLM_LOGGING_LEVEL=DEBUG` to turn on verbose logging to help debug the issue.

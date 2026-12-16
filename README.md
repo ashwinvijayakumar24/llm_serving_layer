@@ -199,7 +199,7 @@ an early run skipped every test and still reported success.
 | [Architecture](docs/ARCHITECTURE.md), [decision log](docs/ADR.md) | Original design and 25 decisions with the alternatives |
 | [Benchmark methodology](docs/BENCHMARK_METHODOLOGY.md), [risk register](docs/RISK_REGISTER.md) | How numbers are measured, and how they could be wrong |
 | [Build log](docs/BUILD_LOG.md) | How the first stage went, including what broke |
-| [Upstream issues](bench/oss-pr-candidates.md) | Five reproducible problems found in vLLM and SGLang |
+| [Upstream issues](bench/oss-pr-candidates.md) | Problems found in vLLM and SGLang, rechecked on their latest releases |
 
 ## License
 

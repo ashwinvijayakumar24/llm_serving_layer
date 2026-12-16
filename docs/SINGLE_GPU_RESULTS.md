@@ -170,7 +170,7 @@ SGLang, by contrast, evicted 114k–532k cached tokens per run while retracting 
 
 **Fixed since.** The cache now gives blocks back to running requests. A rerun of the same workload cut cache-on preemptions 2.5–3× at concurrency 16 and 32, to zero at 4, and failed requests to zero ([`results/xengine_postfix`](../results/xengine_postfix/RESULTS.md)). These tables show the system before that fix and before CUDA-graph decode.
 
-**Five reproduced upstream issues** in vLLM and SGLang came out of setting them up, including `vllm serve --help` crashing on a GPU-less host ([`bench/oss-pr-candidates.md`](../bench/oss-pr-candidates.md)).
+**Small upstream problems** in vLLM and SGLang came out of setting them up. Two still reproduce on the latest releases, including `vllm serve --help` crashing on a GPU-less host ([`bench/oss-pr-candidates.md`](../bench/oss-pr-candidates.md)).
 
 Every analysis claim (143) was independently recomputed from the raw artifacts with a separate loader; 8 were wrong and corrected ([`VERIFICATION.md`](xengine/VERIFICATION.md)).
 

@@ -1,0 +1,8 @@
+at startup
+   scheduler_idle_seconds_total -> ['sglang:scheduler_idle_seconds_total{model_name="m",moe_ep_rank="1"} 0.0']
+   num_retracted_requests_total -> MISSING
+   evicted_tokens_total -> MISSING
+after creating the labelled child, no increment
+   scheduler_idle_seconds_total -> ['sglang:scheduler_idle_seconds_total{model_name="m",moe_ep_rank="1"} 0.0']
+   num_retracted_requests_total -> ['sglang:num_retracted_requests_total{model_name="m",moe_ep_rank="1"} 0.0']
+   evicted_tokens_total -> ['sglang:evicted_tokens_total{model_name="m",moe_ep_rank="1"} 0.0']

@@ -75,9 +75,9 @@ PACE launch and the status moved to "repro confirmed" only then.
 - **Expected:** a DeprecationWarning pointing at the replacement, `vllm serve`.
 - **Actual:** the warning says "Please use `vllm server` instead." (`vllm/entrypoints/openai/api_server.py:51-55`). The CLI subcommand is named `serve` (`vllm/entrypoints/cli/serve.py:49`); `vllm server` would fail with an invalid-choice error. Elsewhere vLLM's own messages use the correct name (`vllm/entrypoints/grpc_server.py:22`).
 - **Evidence:** source at the pinned commit (lines above). Runtime, 2026-10-10 on the PACE vLLM 0.31.0 env: `python -W always -m vllm.entrypoints.openai.api_server --help` prints "…may be removed in a future release. Please use `vllm server` instead." — `results/xengine/_env/oss/vllm_dep_main.txt` line 32.
-- **Upstream search done?** no — to do before filing.
+- **Upstream search done?** not needed, already fixed.
 - **Proposed fix:** one-word change, `vllm server` → `vllm serve`.
-- **Status:** repro confirmed on pinned version (2026-10-10).
+- **Status:** fixed upstream; `main` at 741eb6c says `vllm serve`.
 
 ### OSS-002 — Missing space in the module-level deprecation warning ("will likely beunsupported")
 
@@ -89,11 +89,11 @@ PACE launch and the status moved to "repro confirmed" only then.
 - **Expected:** "...is deprecated and will likely be unsupported in a future version..."
 - **Actual:** two adjacent string literals concatenate without a space: `"...will likely be"` + `"unsupported in a future version..."` (`vllm/entrypoints/openai/api_server.py:24-30`) → "will likely beunsupported".
 - **Evidence:** source at the pinned commit. Runtime, 2026-10-10: `python -W always -c "import vllm.entrypoints.openai.api_server"` prints "…is deprecated and will likely beunsupported in a future version…" — `results/xengine/_env/oss/vllm_dep.txt` line 30.
-- **Upstream search done?** no — to do before filing.
+- **Upstream search done?** not needed, already fixed.
 - **Proposed fix:** add the trailing space to the first literal. Can ride in the same PR as OSS-001.
-- **Status:** repro confirmed on pinned version (2026-10-10).
+- **Status:** fixed upstream; the misspelled text is gone from `main` at 741eb6c.
 
-### OSS-003 — Auto-derived `max_num_seqs` / `max_num_batched_tokens` are never logged
+### OSS-003 — Auto-derived `max_num_seqs` is logged only at DEBUG level
 
 - **Engine + version:** vLLM 0.31.0 — commit `db9527a4`
 - **Category:** doc gap (observability)
@@ -103,9 +103,10 @@ PACE launch and the status moved to "repro confirmed" only then.
 - **Expected:** the values the scheduler actually uses appear somewhere in the startup log (as SGLang does for `max_running_requests` and `chunked_prefill_size`, `managers/scheduler.py:1229-1237`).
 - **Actual:** the startup logs that exist are the "non-default args" dict (`entrypoints/serve/utils/api_utils.py:286`), which only lists flags the user passed; the engine-config line (`v1/engine/core.py:130`, built at `config/vllm.py:2840+`) carries `max_seq_len` but not these two; and the KV-capacity line (`v1/core/kv_cache_utils.py:2464`) gives tokens and max concurrency only. Reproducing a benchmark therefore requires knowing GPU memory and re-deriving the defaults by hand.
 - **Evidence:** source at the pinned commit; harness consequence in `bench/xengine/engines.py` (`VLLM_RESOLVED_RES` comment). Runtime: the vLLM server log of pilot job 13918362 (`results/xengine_pilot/W1/vllm/server_20261009T225009Z.log`, H200) contains zero occurrences of `max_num_seqs`; it does log `max_num_batched_tokens`.
-- **Upstream search done?** no — to do before filing.
-- **Proposed fix:** add both resolved values to the engine-config log line, or log them once after scheduler-config resolution.
-- **Status:** repro confirmed on pinned version (pilot job 13918362) for `max_num_seqs`; `max_num_batched_tokens` does appear, so the entry narrows to `max_num_seqs`.
+- **Correction (2026-12-15):** the original entry said the value is never logged. It is logged, at DEBUG level (`vllm/engine/arg_utils.py`, "Defaulting max_num_seqs to %d"), in 0.31.0 and on `main` at 741eb6c. `max_num_batched_tokens` is logged at INFO.
+- **Upstream search done?** yes (2026-12-15), no matching issue found.
+- **Proposed fix:** log it at INFO.
+- **Status:** not filing; a log-level preference, not a bug.
 
 ### OSS-004 — SGLang's retraction and eviction counters are absent from `/metrics` until the first event
 
@@ -118,9 +119,9 @@ PACE launch and the status moved to "repro confirmed" only then.
 - **Expected:** `sglang:num_retracted_requests_total{...} 0` and `sglang:evicted_tokens_total{...} 0`, so a scraper can tell "zero" from "not supported".
 - **Actual:** only the old gauge `sglang:num_retracted_reqs` appears. The counters are prometheus_client Counters with label names (`observability/metrics_collector.py:474-479`, eviction counter near `:2213`), and a labeled child is created only on the first `.labels(...).inc()` (`:1270`). Until then the series does not exist.
 - **Evidence:** `results/xengine_pilot/W1/sglang/concurrency1_rep1.json` → `server_counters.raw.before` (452 series, no `num_retracted_requests_total`, no `evicted_tokens_total`); source lines above.
-- **Upstream search done?** no — to do before filing.
+- **Upstream search done?** yes (2026-12-15), no matching issue found.
 - **Proposed fix:** initialize each labeled child at collector construction (`self.num_retracted_reqs_total.labels(**labels)` with no increment), which exports a 0 series. This is the standard prometheus_client pattern for counters that should read 0 before their first event.
-- **Status:** repro confirmed on pinned version (pilot job 13918362).
+- **Status:** reproduced on SGLang 1.0.0 (`results/xengine/_env/oss/latest/sglang_1.0.0_counters.txt`); the proposed fix works in the same test. Not filed yet.
 
 ### OSS-005 — `vllm serve --help` crashes on a machine without a GPU
 
@@ -132,6 +133,6 @@ PACE launch and the status moved to "repro confirmed" only then.
 - **Expected:** the help text. Printing CLI help needs no device.
 - **Actual:** exit code 1 with `RuntimeError: Failed to infer device type, please set the environment variable VLLM_LOGGING_LEVEL=DEBUG …`. Building the parser computes each config field's default by calling its `default_factory` (`vllm/engine/arg_utils.py:335-345`, reached from `add_cli_args` at `:1585` / `:3139`), which constructs `DeviceConfig`, whose `__post_init__` auto-detects the platform and raises when none is found (`vllm/config/device.py:47-59`). The message suggests a logging setting rather than saying a GPU or `--device` is required, and it fires for `--help`.
 - **Evidence:** `results/xengine/_env/oss/vllm_serve_help.txt` (full traceback, PACE login node, 2026-10-10); same failure for `python -m vllm.entrypoints.openai.api_server --help` in `vllm_dep_main.txt`.
-- **Upstream search done?** no — to do before filing.
+- **Upstream search done?** yes (2026-12-15), no matching issue found.
 - **Proposed fix:** compute help-text defaults without running device detection (e.g., skip `__post_init__` side effects when only rendering defaults, or make `device_type` resolution lazy), and reword the error to name the cause ("no supported accelerator found; pass `--device`").
-- **Status:** repro confirmed on pinned version (2026-10-10).
+- **Status:** reproduced on vLLM 0.35.0 (`results/xengine/_env/oss/latest/vllm_0.35.0_serve_help.txt`). Not filed yet.
