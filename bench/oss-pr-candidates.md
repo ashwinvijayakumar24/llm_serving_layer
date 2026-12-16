@@ -121,7 +121,7 @@ PACE launch and the status moved to "repro confirmed" only then.
 - **Evidence:** `results/xengine_pilot/W1/sglang/concurrency1_rep1.json` → `server_counters.raw.before` (452 series, no `num_retracted_requests_total`, no `evicted_tokens_total`); source lines above.
 - **Upstream search done?** yes (2026-12-15), no matching issue found.
 - **Proposed fix:** initialize each labeled child at collector construction (`self.num_retracted_reqs_total.labels(**labels)` with no increment), which exports a 0 series. This is the standard prometheus_client pattern for counters that should read 0 before their first event.
-- **Status:** reproduced on SGLang 1.0.0 (`results/xengine/_env/oss/latest/sglang_1.0.0_counters.txt`); the proposed fix works in the same test. Not filed yet.
+- **Status:** reproduced on SGLang 1.0.0 (`results/xengine/_env/oss/latest/sglang_1.0.0_counters.txt`); the proposed fix works in the same test. Filed 2026-12-15 as https://github.com/sgl-project/sglang/issues/58599.
 
 ### OSS-005 — `vllm serve --help` crashes on a machine without a GPU
 
@@ -133,6 +133,6 @@ PACE launch and the status moved to "repro confirmed" only then.
 - **Expected:** the help text. Printing CLI help needs no device.
 - **Actual:** exit code 1 with `RuntimeError: Failed to infer device type, please set the environment variable VLLM_LOGGING_LEVEL=DEBUG …`. Building the parser computes each config field's default by calling its `default_factory` (`vllm/engine/arg_utils.py:335-345`, reached from `add_cli_args` at `:1585` / `:3139`), which constructs `DeviceConfig`, whose `__post_init__` auto-detects the platform and raises when none is found (`vllm/config/device.py:47-59`). The message suggests a logging setting rather than saying a GPU or `--device` is required, and it fires for `--help`.
 - **Evidence:** `results/xengine/_env/oss/vllm_serve_help.txt` (full traceback, PACE login node, 2026-10-10); same failure for `python -m vllm.entrypoints.openai.api_server --help` in `vllm_dep_main.txt`.
-- **Upstream search done?** yes (2026-12-15), no matching issue found.
+- **Upstream search done?** yes (2026-12-15). Same root cause as the open RFC https://github.com/vllm-project/vllm/issues/56727, which covers it as startup cost and does not mention the GPU-less crash.
 - **Proposed fix:** compute help-text defaults without running device detection (e.g., skip `__post_init__` side effects when only rendering defaults, or make `device_type` resolution lazy), and reword the error to name the cause ("no supported accelerator found; pass `--device`").
-- **Status:** reproduced on vLLM 0.35.0 (`results/xengine/_env/oss/latest/vllm_0.35.0_serve_help.txt`). Not filed yet.
+- **Status:** reproduced on vLLM 0.35.0 (`results/xengine/_env/oss/latest/vllm_0.35.0_serve_help.txt`). Not filed separately, because the RFC covers the cause.
