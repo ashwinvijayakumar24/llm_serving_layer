@@ -135,4 +135,4 @@ PACE launch and the status moved to "repro confirmed" only then.
 - **Evidence:** `results/xengine/_env/oss/vllm_serve_help.txt` (full traceback, PACE login node, 2026-10-10); same failure for `python -m vllm.entrypoints.openai.api_server --help` in `vllm_dep_main.txt`.
 - **Upstream search done?** yes (2026-12-15). Same root cause as the open RFC https://github.com/vllm-project/vllm/issues/56727, which covers it as startup cost and does not mention the GPU-less crash.
 - **Proposed fix:** compute help-text defaults without running device detection (e.g., skip `__post_init__` side effects when only rendering defaults, or make `device_type` resolution lazy), and reword the error to name the cause ("no supported accelerator found; pass `--device`").
-- **Status:** reproduced on vLLM 0.35.0 (`results/xengine/_env/oss/latest/vllm_0.35.0_serve_help.txt`). Not filed separately, because the RFC covers the cause.
+- **Status:** reproduced on vLLM 0.35.0 (`results/xengine/_env/oss/latest/vllm_0.35.0_serve_help.txt`). Reported on that RFC instead of as a separate issue: https://github.com/vllm-project/vllm/issues/56727#issuecomment-7758526155
