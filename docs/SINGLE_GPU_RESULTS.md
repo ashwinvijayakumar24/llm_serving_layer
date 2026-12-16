@@ -168,7 +168,7 @@ The cache-off arm is the control that located three bugs, each now traced to cod
 
 SGLang, by contrast, evicted 114k–532k cached tokens per run while retracting ≤10 requests: cache yields to running work. They were not fixed during the study, so that the measurement stayed honest.
 
-**Fixed since.** The cache now gives blocks back to running requests. A rerun of the same workload cut cache-on preemptions 2.5–3× at concurrency 16 and 32, to zero at 4, and failed requests to zero ([`results/xengine_postfix`](../results/xengine_postfix/RESULTS.md)). These tables show the system before that fix and before CUDA-graph decode.
+**Fixed since.** The cache now gives blocks back to running requests. A rerun of the same workload cut cache-on preemptions 2.5–3× at concurrency 16 and 32, to zero at 4, and failed requests to zero ([`results/xengine_postfix`](../results/xengine_postfix/RESULTS.md)). These tables show the system before that fix and before CUDA-graph decode. With graphs on, output at concurrency 1 rises from 115 to 329 tok/s, against 714 for vLLM and 748 for SGLang in the same job ([`results/xengine_graphs`](../results/xengine_graphs/RESULTS.md)).
 
 **Small upstream problems** in vLLM and SGLang came out of setting them up. Two still reproduce on the latest releases, including `vllm serve --help` crashing on a GPU-less host ([`bench/oss-pr-candidates.md`](../bench/oss-pr-candidates.md)).
 

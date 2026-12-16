@@ -96,6 +96,19 @@ def routing():
             rows, 100, [])
 
 
+def engines():
+    rows = []
+    for label, arm, series in (("Ours, before graphs", "ours", "a"),
+                               ("Ours, CUDA graphs", "ours-graphs", "a"),
+                               ("vLLM 0.31", "vllm", "b"), ("SGLang 0.5.21", "sglang", "b")):
+        reps = [load(f"xengine_graphs/W1/{arm}/concurrency1_rep{r}.json") for r in (1, 2, 3)]
+        v = sum(d["metrics"]["output_tok_s"] for d in reps) / 3
+        rows.append((label, v, f"{v:.0f}", series, arm == "vllm"))
+    return ("Output tokens per second, one request at a time",
+            "Llama 3.2 1B on one H200, mean of 3 runs; higher is better",
+            rows, 800, [("a", "This system"), ("b", "Reference engines")])
+
+
 def graphs():
     rows = []
     for gpu in ("H200", "L40S"):
@@ -113,7 +126,7 @@ def graphs():
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for name, fn in (("agent_sessions", agent), ("routing_saturation", routing),
-                     ("cuda_graphs", graphs)):
+                     ("cuda_graphs", graphs), ("engine_throughput", engines)):
         spec = fn()
         for theme in THEMES:
             (OUT / f"{name}_{theme}.svg").write_text(bar_chart(*spec, theme))

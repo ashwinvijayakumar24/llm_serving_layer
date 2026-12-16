@@ -94,6 +94,12 @@ exactly as the profile predicted. Served at 2 req/s with a 50 ms inter-token
 target, graphs raised the share of requests meeting the target from 14% to
 94%.
 
+The vLLM and SGLang comparison was rerun with graphs on (1B model, one H200, three
+repeats, job 17215643). With one request at a time, output rose from 115 to 329
+tokens/s, against 714 for vLLM and 748 for SGLang. At 64 concurrent requests the
+gain was 1.5×, and waiting for the first token remained the main problem
+([`results/xengine_graphs`](../results/xengine_graphs/RESULTS.md)).
+
 ---
 
 ## Phase 1A: tensor parallelism

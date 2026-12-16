@@ -21,6 +21,7 @@ measurements.
 | [p1b_pd](p1b_pd/RESULTS.md) | Prefill and decode on separate GPUs |
 | [p2_fleet](p2_fleet/RESULTS.md) | Routing, autoscaling, the Kubernetes demo, the mock-replica fit |
 | [p3_agent](p3_agent/RESULTS.md) | KV retention for agent tool calls, against vLLM and SGLang |
+| [xengine_graphs](xengine_graphs/RESULTS.md) | The vLLM/SGLang comparison rerun with CUDA graphs, three repeats |
 | [xengine_postfix](xengine_postfix/RESULTS.md) | The memory-pressure workload rerun after the cache fix |
 
 ## First stage: single GPU, Llama 3.2 1B

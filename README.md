@@ -28,7 +28,7 @@ free, preemptible cluster queue; see [limits](#limits).
 | Continuous batching | 1.8× the peak goodput of static batching in the same server | [S2](docs/SINGLE_GPU_RESULTS.md#continuous-batching--goodput-under-slo-s2) |
 | Preemption (recompute or swap) | Output stays bit-identical when memory runs out | [S3](docs/SINGLE_GPU_RESULTS.md#preemption-under-memory-exhaustion-s3) |
 | Radix prefix cache | 23% lower p99 time to first token with 27% of blocks reused | [S4](docs/SINGLE_GPU_RESULTS.md#radix-prefix-cache--ttft-s4) |
-| CUDA-graph decoding | 2.07× faster 8B decode step on H200, with identical tokens | [p05](results/p05_cuda_graph/RESULTS.md) |
+| CUDA-graph decoding | 2.07× faster 8B decode step on H200, with identical tokens; 2.9× the output of a full 1B server at one request | [p05](results/p05_cuda_graph/RESULTS.md), [comparison](results/xengine_graphs/RESULTS.md) |
 | KV offload for agent tool calls | 99 of 99 agent sessions met the latency target under memory pressure, against 59 of 93 when KV is dropped | [p3_agent](results/p3_agent/RESULTS.md) |
 | Load-bounded hash routing | 100% of requests met the target near saturation, against 81% for least-outstanding routing, when shared prefixes fit in one cache | [p2_fleet](results/p2_fleet/RESULTS.md) |
 | Rejection-aware autoscaling | 92% of requests met the target, against 80% for four always-on replicas, using half the replica-time | [p2_fleet](results/p2_fleet/RESULTS.md) |
@@ -71,13 +71,26 @@ help the first far more than the second, and it did.
   <img alt="Time per decode step. H200: 15.9 ms eager, 7.7 ms with CUDA graphs. L40S: 25.0 ms eager, 23.3 ms with CUDA graphs." src="docs/figures/cuda_graphs_light.svg">
 </picture>
 
+### Against vLLM and SGLang
+
+In a full server on the smaller 1B model, graphs raised output from 115 to 329
+tokens/s with one request at a time. vLLM and SGLang are still well ahead. The gain
+shrinks to 1.5× at 64 concurrent requests, where they also serve far more
+([full comparison](results/xengine_graphs/RESULTS.md)).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/engine_throughput_dark.svg">
+  <img alt="Output tokens per second with one request at a time. Ours before graphs 115, ours with CUDA graphs 329, vLLM 714, SGLang 748." src="docs/figures/engine_throughput_light.svg">
+</picture>
+
 ### What did not work
 
-- **It is slower than vLLM and SGLang.** On the 1B model with one request at a
-  time, before CUDA graphs were added, it produced 117 tokens/s against 730 and
-  757. Switching off vLLM's features one at a time showed that CUDA graphs and
-  compiled kernels explain most of that gap
+- **It is still slower than vLLM and SGLang**, at every load tested. Switching off
+  vLLM's features one at a time showed that CUDA graphs and compiled kernels
+  explained most of the original gap
   ([study](docs/SINGLE_GPU_RESULTS.md#cross-engine-study--vs-vllm-and-sglang)).
+  Both engines also plan the next step while the GPU runs the current one, which
+  this system does not do.
 - **Tensor parallelism did not pay off for an 8B model.** On H200 without CUDA
   graphs, peak goodput fell from 7.55 to 0.65 requests/s. On L40S, four GPUs kept
   the queue short at three times the load, but no setup met the full latency
