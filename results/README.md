@@ -47,6 +47,11 @@ CI tests that schema code. Agent, autoscaler and server-health files come from
 separate drivers and have no such block; their `RESULTS.md` names the job and
 commit instead.
 
+**Commit IDs:** the history was rewritten on 2026-12-15 to edit commit messages and
+remove private notes from old docs. Code and results did not change. Artifacts
+keep the commit ID recorded when they ran; look up its current ID in
+[COMMIT_MAP.tsv](COMMIT_MAP.tsv).
+
 **Known labeling error:** older synthetic prompts were sized in words but labeled
 as tokens, so their real length is about 3× the label. See
 [PROMPT_LENGTH_CORRECTION.md](PROMPT_LENGTH_CORRECTION.md).
