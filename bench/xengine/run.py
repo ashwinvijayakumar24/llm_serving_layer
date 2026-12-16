@@ -236,6 +236,11 @@ def ours_config_reasons(flags: dict[str, Any], log_cfg: dict[str, Any] | None) -
             f"config_mismatch: SERVING_KV_BLOCKS={flags['kv_blocks']} but the server "
             f"printed kv_blocks={log_cfg['kv_blocks']}"
         )
+    if "cuda_graphs" in flags and flags["cuda_graphs"] != log_cfg.get("cuda_graphs", False):
+        out.append(
+            f"config_mismatch: launch env says cuda_graphs={flags['cuda_graphs']} but the "
+            f"server printed cuda_graphs={log_cfg.get('cuda_graphs', False)}"
+        )
     if log_cfg.get("static_batching"):
         out.append("config_mismatch: server is running static batching (baseline B2)")
     return out

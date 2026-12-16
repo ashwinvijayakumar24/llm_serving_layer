@@ -259,6 +259,7 @@ def test_spec_arm_table_is_complete():
         "ours",
         "ours-noprefix",
         "ours-int8",
+        "ours-graphs",
         "vllm",
         "vllm-eager",
         "vllm-nograph",
@@ -395,6 +396,7 @@ def test_backend_and_config_detection_from_logs():
         "kv_blocks": 2048,
         "preemption": "PreemptionPolicy.RECOMPUTE",
         "prefix_cache": False,
+        "cuda_graphs": False,
         "static_batching": False,
     }
     assert xr.ours_config_reasons({"prefix_cache": True}, cfg)[0].startswith("config_mismatch")
@@ -977,3 +979,27 @@ def test_w4_is_closed_loop_with_deadline():
     assert [p["concurrency"] for p in w4.points()] == [4, 16, 32]
     lcfg = xc.build_loadgen_config(w4, {"concurrency": 4}, 0, SLO, URL)
     assert lcfg.extra_config["point_deadline_s"] == 1200.0
+
+
+def test_config_line_parses_old_and_current_server_formats():
+    """The current line has fields between prefix_cache and static_batching."""
+    parse = xe.OursAdapter.config_from_log
+    old = "config: kv_blocks=9 preemption=recompute prefix_cache=on static_batching=False"
+    assert parse(old)["cuda_graphs"] is False
+    new = (
+        "config: kv_blocks=9 preemption=recompute prefix_cache=on prefix_cache_max_blocks=none "
+        "attention_backend=FlashInferBackend tp=1 cuda_graphs={} static_batching=False"
+    )
+    assert parse(new.format("off"))["cuda_graphs"] is False
+    assert parse(new.format("[1, 2, 4]"))["cuda_graphs"] is True
+    assert parse(new.format("[1, 2, 4]"))["kv_blocks"] == 9
+
+
+def test_graphs_arm_is_invalid_if_the_server_ran_eager():
+    from bench.xengine.run import ours_config_reasons
+
+    flags = xe.OursAdapter().launch_spec(xe.get_arm("ours-graphs"), "/w").flags
+    assert flags["cuda_graphs"] is True
+    cfg = {"prefix_cache": True, "cuda_graphs": False, "static_batching": False}
+    assert any("cuda_graphs" in r for r in ours_config_reasons(flags, cfg))
+    assert ours_config_reasons(flags, {**cfg, "cuda_graphs": True}) == []

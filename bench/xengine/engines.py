@@ -221,8 +221,10 @@ OURS_MAX_BATCH_SIZE = 32  # build_default_app default
 OURS_BACKEND_NAMES = {"FlashInferBackend": "flashinfer", "PagedTorchBackend": "paged_torch"}
 # The startup line build_default_app prints (serving/server/app.py:1263-1269).
 OURS_CONFIG_LINE_RE = re.compile(
-    r"config: kv_blocks=(\d+) preemption=(\S+) prefix_cache=(on|OFF) static_batching=(\S+)"
+    r"config: kv_blocks=(\d+) preemption=(\S+) prefix_cache=(on|OFF) (.*?)static_batching=(\S+)"
 )
+# Only printed by servers that support graph decode; absent means off.
+OURS_GRAPHS_RE = re.compile(r"cuda_graphs=(off|\[[^\]]*\])")
 
 
 def server_python() -> str:
@@ -272,6 +274,14 @@ ARMS: dict[str, ArmSpec] = {
             True,
             "ours with the radix prefix cache off",
             env=(("SERVING_PREFIX_CACHE", "0"),),
+        ),
+        # `ours` predates CUDA-graph decode, which is opt-in (SERVING_CUDA_GRAPHS).
+        ArmSpec(
+            "ours-graphs",
+            "ours",
+            True,
+            "ours with CUDA-graph decode on",
+            env=(("SERVING_CUDA_GRAPHS", "1"),),
         ),
         # W5 appendix. The fp16 side reuses the `ours` cells. int8 is loaded by
         # bench/xengine/ours_factory.py substituting the engine's own
@@ -767,6 +777,8 @@ class OursAdapter(EngineAdapter):
             "preemption": (
                 env.get("SERVING_PREEMPTION") or os.environ.get("SERVING_PREEMPTION") or "recompute"
             ).lower(),
+            "cuda_graphs": (env.get("SERVING_CUDA_GRAPHS") or os.environ.get("SERVING_CUDA_GRAPHS"))
+            == "1",
             "block_size": KV_BLOCK_SIZE,
             "max_batch_size": OURS_MAX_BATCH_SIZE,
             "watermark_blocks": OURS_MAX_BATCH_SIZE,
@@ -899,11 +911,13 @@ class OursAdapter(EngineAdapter):
         found = OURS_CONFIG_LINE_RE.findall(log_text)
         if not found:
             return None
-        kv, pre, pc, static = found[-1]
+        kv, pre, pc, extra, static = found[-1]
+        graphs = OURS_GRAPHS_RE.search(extra)
         return {
             "kv_blocks": int(kv),
             "preemption": pre,
             "prefix_cache": pc == "on",
+            "cuda_graphs": bool(graphs) and graphs.group(1) != "off",
             "static_batching": static == "True",
         }
 

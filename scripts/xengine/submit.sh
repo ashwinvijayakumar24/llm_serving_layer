@@ -5,6 +5,7 @@
 #                                       1,16, 1 rep, into results/xengine_pilot (never rendered)
 #   scripts/xengine/submit.sh all       one job per workload W1..W4 (+ W5 appendix with W1/W2's job)
 #   scripts/xengine/submit.sh W3        one workload
+#   scripts/xengine/submit.sh graphs    W1 with CUDA graphs on (embers), results/xengine_graphs
 #
 # Why one job per workload: comparisons are only ever made WITHIN a workload, so
 # every arm of a workload shares one allocation and one GPU (SPEC rule 5). Four
@@ -45,6 +46,13 @@ case "${1:-}" in
         submit xengine-W3 05:00:00 WORKLOADS=W3
         submit xengine-W4 08:00:00 WORKLOADS=W4
         ;;
+    graphs)
+        # W1 again now that CUDA-graph decode exists: eager and graph arms of ours
+        # next to the two baselines, in one allocation, on the free queue.
+        SBATCH_EXTRA=(--qos=embers)
+        submit xengine-graphs 05:00:00 \
+            WORKLOADS=W1 ARMS="ours ours-graphs vllm sglang" OUT=results/xengine_graphs
+        ;;
     W1|W2|W3|W4)
         # Same per-workload limits as `all`, so a single-workload resubmission
         # never gets less time than the matrix gave it.
@@ -52,7 +60,7 @@ case "${1:-}" in
         submit "xengine-$1" "$t" WORKLOADS="$1"
         ;;
     *)
-        echo "usage: $0 pilot | all | W1|W2|W3|W4" >&2
+        echo "usage: $0 pilot | all | graphs | W1|W2|W3|W4" >&2
         exit 2
         ;;
 esac
