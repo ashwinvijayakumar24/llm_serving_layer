@@ -46,6 +46,17 @@ bench = [
     "matplotlib>=3.8",              # goodput-vs-offered-load curves
     "pyyaml>=6.0",                  # bench/xengine configs
 ]
+# Image inputs (docs/vlm/). transformers is pinned inside the window vLLM 0.31.0
+# accepts so the Hugging Face reference and the vLLM arm share one image
+# processor. torchvision is not optional: transformers 5.x will not construct
+# the SmolVLM image processor without it (docs/vlm/FINDINGS.md V-004).
+vlm = [
+    "transformers>=5.10.4,<5.18",
+    "torchvision>=0.28",
+    "pillow>=11",
+    "num2words>=0.5",
+    "safetensors>=0.4",
+]
 # Fast paged-attention path. Optional BY DESIGN: PagedTorchBackend is the
 # correctness oracle and the fallback, so the Phase 1 memory claim does not
 # depend on this installing (docs/RISK_REGISTER.md R18).
