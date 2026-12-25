@@ -90,3 +90,66 @@ from the vision encoder.
   downloads, reference job, vLLM smoke test) waits on it.
 - **Action:** all M0 scripts were written and committed first, so the cluster
   steps can run as soon as the VPN is up.
+
+## V-006 — environments built; installed versions
+
+- **When / where:** 2026-12-25, PACE login node. Records in `results/vlm/_env/`.
+- **What:** two environments were built from an empty project folder.
+
+  | Environment | torch | torchvision | transformers | Other |
+  |---|---|---|---|---|
+  | `vlm` (ours and the reference) | 2.13.0+cu130 | 0.28.0 | 5.17.0 | tokenizers 0.23.3, Pillow 13.0.0 |
+  | `vlm-vllm` | 2.13.0+cu130 | 0.28.0 | 5.17.0 | vLLM 0.31.0, flashinfer 0.7.0.post1 |
+
+  The model download is 8.4 GB and COCO val2017 is 5,000 images (777 MB zip).
+- **Why it matters:** both environments resolved the same `transformers`, so the
+  reference and the vLLM arm run the same image-processor code.
+- **Action:** none. FlashInfer and the engine submodule join `vlm` in M1.
+
+## V-007 — the image list: what COCO looks like in tiles
+
+- **When / where:** 2026-12-25, `bench/vlm/manifest_coco.json` (1,000 photos,
+  seed 20261225).
+- **What:** tile layouts (rows x columns) in the sample:
+
+  | Layout | Photos | Image tokens |
+  |---|---|---|
+  | 3x4 (landscape) | 668 | 1,053 |
+  | 4x3 (portrait) | 217 | 1,053 |
+  | 4x4 (near square) | 102 | 1,377 |
+  | 2x4 | 11 | 729 |
+  | 4x2 | 1 | 729 |
+  | 1x4 | 1 | 405 |
+
+  88.5% of the photos cost exactly 1,053 image tokens.
+- **Why it matters:** confirms V-002 on real data. Load experiments get a nearly
+  uniform cost per image, which is what they want.
+- **Action:** the 20 gate pairs take 8 of 3x4, 5 of 4x3, 5 of 4x4, and one each
+  of 2x4 and 4x2, so every layout the defaults produce often is exercised.
+
+## V-008 — the processor check would not finish on the login node
+
+- **When / where:** 2026-12-25, PACE login node.
+- **What:** `hf_reference.py --processor-only` (60 calls to the image processor,
+  no model) ran for over ten minutes on the login node without finishing, and
+  the process was gone when checked. No result file was written. The cause was
+  not established; the login node has 192 cores visible but limits each user,
+  which makes PyTorch start far more threads than it may use.
+- **Why it matters:** the login node is the wrong place for anything that runs
+  PyTorch, even without a GPU.
+- **Action:** the check runs inside the GPU job, where it was already the first
+  step of `m0_reference.sbatch`.
+
+## V-009 — two mistakes of mine while waiting on the login node
+
+- **When / where:** 2026-12-25, development Mac driving PACE over SSH.
+- **What:** (1) A wait loop used `pgrep -f hf_reference.py` inside an SSH
+  command whose own command line contained that text, so it matched itself and
+  always reported "running". (2) `pkill -f` with the same pattern killed the
+  SSH session's own shell. After several quick reconnects the login node also
+  stopped answering for a while.
+- **Why it matters:** a wait loop that can never see "finished" wastes time and
+  hides a dead process.
+- **Action:** process checks use a pattern that cannot match itself
+  (`[h]f_reference`), waits watch for a result file or a Slurm job state, and
+  SSH calls are spaced out and carry keep-alive timeouts.
