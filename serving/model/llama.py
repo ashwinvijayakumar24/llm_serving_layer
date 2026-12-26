@@ -80,12 +80,31 @@ class LlamaServing:
         uniq = {id(v): v for v in self.weights.values() if torch.is_tensor(v)}
         return sum(t.numel() * t.element_size() for t in uniq.values())
 
-    def forward_varlen(self, token_ids: torch.Tensor, meta, backend) -> torch.Tensor:
-        """(tokens,) ids + BatchMeta -> (n_seqs, vocab) logits on device. See module doc."""
+    def forward_varlen(
+        self,
+        token_ids: torch.Tensor,
+        meta,
+        backend,
+        embed_rows: torch.Tensor | None = None,
+        embed_values: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        """
+        (tokens,) ids + BatchMeta -> (n_seqs, vocab) logits on device. See module doc.
+
+        `embed_rows` / `embed_values` are the image path (embedding splicing):
+        after the lookup, row `embed_rows[i]` of the embeddings is overwritten
+        with `embed_values[i]`. Nothing else in the forward pass changes, which
+        is why an image costs prompt positions and not extra layers. Both None
+        (every text-only step) leaves the pass exactly as it was.
+        """
         w = self.weights
         pc = self.parallel
 
         x = w["model.embed_tokens.weight"][token_ids]        # (tokens, hidden)
+        if embed_rows is not None:
+            # `x` is a fresh tensor from the gather above, so writing into it
+            # cannot touch the embedding table.
+            x[embed_rows] = embed_values.to(dtype=x.dtype)
 
         for i in range(self.n_layers):
             p = f"model.layers.{i}"

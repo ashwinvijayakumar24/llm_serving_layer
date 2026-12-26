@@ -56,6 +56,7 @@ buffers, not moving the arithmetic onto the device.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 import torch
@@ -63,7 +64,20 @@ from engine.attention_backend import BatchMeta
 
 from serving.memory.block_table import SequenceBlocks, build_csr
 
-__all__ = ["ScheduledSeq", "build_batch_meta", "build_token_tensor"]
+__all__ = [
+    "EmbedSpan",
+    "ScheduledSeq",
+    "build_batch_meta",
+    "build_embed_override",
+    "build_token_inputs",
+    "build_token_tensor",
+]
+
+# Layout of a virtual id (serving/multimodal/virtual_ids.py), repeated here as
+# two constants so the hot loop below does no function call per token.
+# tests/test_mm_isolation.py asserts they equal that module's.
+_VID_INDEX_BITS = 11
+_VID_INDEX_MASK = (1 << _VID_INDEX_BITS) - 1
 
 
 # `positions` is int64 because it indexes the RoPE tables directly
@@ -104,6 +118,15 @@ class ScheduledSeq:
     blocks: SequenceBlocks
     new_token_ids: list[int] = field(default_factory=list)
     wants_logits: bool = True
+    embed_sources: Mapping[int, torch.Tensor] | None = None
+    """
+    Image requests only, and only on a PREFILL step: image hash -> that image's
+    encoded vectors, `(n_image_tokens, hidden)`. `new_token_ids` may then hold
+    virtual ids (negative integers, serving/multimodal/virtual_ids.py), and
+    `build_token_inputs` turns each one into "row r of the batch takes vector i
+    of image h". None for every text-only sequence and for every decode step,
+    which is what keeps those on the old code path.
+    """
 
     # -- derived, and the two definitions everything else is built from --------
 
@@ -179,12 +202,115 @@ def build_token_tensor(seqs: list[ScheduledSeq], device) -> torch.Tensor:
     `[cu_query_lens[i], cu_query_lens[i+1])` of this tensor and of every other
     per-token field (`positions`, `batch_indices`, `slot_mapping`). Build them
     from the same `seqs` list, in the same order, or the batch is quietly wrong.
+
+    TEXT ONLY. A negative id here is a virtual id (an image position) that
+    reached the embedding lookup without its vectors, and it is refused: torch
+    does not fail on a negative index, it reads from the END of the table, so
+    the request would get a fluent answer about no image at all. Image
+    sequences go through `build_token_inputs`.
     """
     flat: list[int] = []
     for i, s in enumerate(seqs):
         _check_seq(i, s)
         flat.extend(s.new_token_ids)
+    if flat and min(flat) < 0:
+        i = next(i for i, s in enumerate(seqs) if min(s.new_token_ids) < 0)
+        raise ValueError(
+            f"seq {i} (seq_id={seqs[i].blocks.seq_id}) carries a virtual id (an image "
+            "position) but no image vectors were scheduled with it. Refusing the "
+            "forward pass: a negative index silently reads the end of the embedding "
+            "table."
+        )
     return torch.tensor(flat, dtype=torch.int64, device=device)
+
+
+@dataclass(frozen=True)
+class EmbedSpan:
+    """Rows `[row, row + length)` of the packed token axis take
+    `vectors[start : start + length]`."""
+
+    row: int
+    length: int
+    vectors: torch.Tensor
+    start: int
+
+
+def build_token_inputs(
+    seqs: list[ScheduledSeq], device, image_token_id: int | None
+) -> tuple[torch.Tensor, list[EmbedSpan]]:
+    """
+    `build_token_tensor` for a batch in which some sequence carries image
+    positions. Returns the token tensor and the spans to splice.
+
+    Every virtual id is replaced by `image_token_id` (the model's `<image>`
+    placeholder), so the embedding lookup is given a real row, and one
+    `EmbedSpan` is emitted per run of consecutive vectors of one image. A run
+    ends at a tile's marker tokens or at the end of the chunk, so a prefill
+    chunk boundary inside an image needs no special case: the next chunk's
+    first span simply starts at a later vector.
+
+    Raises `ValueError`, before any tensor is built, when a virtual id cannot be
+    resolved: the sequence has no `embed_sources`, the image's hash is not in
+    them, or the index is past the end of that image's vectors.
+    """
+    flat: list[int] = []
+    spans: list[EmbedSpan] = []
+    for i, s in enumerate(seqs):
+        _check_seq(i, s)
+        ids = s.new_token_ids
+        if min(ids) >= 0:
+            flat.extend(ids)
+            continue
+        if image_token_id is None:
+            raise ValueError(
+                f"seq {i} (seq_id={s.blocks.seq_id}) carries a virtual id but this "
+                "model has no image placeholder token")
+        sources = s.embed_sources
+        if sources is None:
+            raise ValueError(
+                f"seq {i} (seq_id={s.blocks.seq_id}) carries a virtual id (an image "
+                "position) but no image vectors were scheduled with it")
+        base = len(flat)
+        run_hash, run_start, run_row, run_len = -1, 0, 0, 0
+        run_vec: torch.Tensor | None = None
+        for j, t in enumerate(ids):
+            if t >= 0:
+                flat.append(t)
+                continue
+            value = -t - 1
+            h, idx = value >> _VID_INDEX_BITS, value & _VID_INDEX_MASK
+            if run_vec is not None and h == run_hash and idx == run_start + run_len \
+                    and base + j == run_row + run_len:
+                run_len += 1
+            else:
+                if run_vec is not None:
+                    spans.append(EmbedSpan(run_row, run_len, run_vec, run_start))
+                vec = sources.get(h)
+                if vec is None:
+                    raise ValueError(
+                        f"seq {i} (seq_id={s.blocks.seq_id}): no vectors for image "
+                        f"{h:032x} at chunk offset {j}; its virtual id cannot be "
+                        "resolved")
+                run_hash, run_start, run_row, run_len, run_vec = h, idx, base + j, 1, vec
+            if idx >= run_vec.shape[0]:
+                raise ValueError(
+                    f"seq {i} (seq_id={s.blocks.seq_id}): virtual id asks for vector "
+                    f"{idx} of image {h:032x}, which has only {run_vec.shape[0]}")
+            flat.append(image_token_id)
+        if run_vec is not None:
+            spans.append(EmbedSpan(run_row, run_len, run_vec, run_start))
+    return torch.tensor(flat, dtype=torch.int64, device=device), spans
+
+
+def build_embed_override(
+    spans: list[EmbedSpan], device
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Spans -> `(rows int64, values)` for `forward_varlen(embed_rows=, embed_values=)`."""
+    rows: list[int] = []
+    for sp in spans:
+        rows.extend(range(sp.row, sp.row + sp.length))
+    values = torch.cat([sp.vectors[sp.start:sp.start + sp.length].to(device) for sp in spans])
+    return torch.tensor(rows, dtype=torch.int64, device=device), values
 
 
 def build_batch_meta(

@@ -32,7 +32,13 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from serving.engine_iface.batch import ScheduledSeq, build_batch_meta, build_token_tensor
+from serving.engine_iface.batch import (
+    ScheduledSeq,
+    build_batch_meta,
+    build_embed_override,
+    build_token_inputs,
+    build_token_tensor,
+)
 from serving.memory.block_table import SequenceBlocks
 
 if TYPE_CHECKING:
@@ -64,6 +70,11 @@ class PagedSession:
         self.blocks = SequenceBlocks(allocator, seq_id=seq_id)
         self.token_ids: list[int] = []
         self.device = model.device
+        # Image path (gate G2): image hash -> vectors, and the model's
+        # placeholder id. Set by `prefill(..., image_vectors=...)`.
+        self.image_vectors: dict | None = None
+        self.image_token_id: int | None = getattr(
+            getattr(model, "profile", None), "image_token_id", None)
 
     def _step(self, new_tokens: list[int]) -> torch.Tensor:
         """
@@ -87,14 +98,26 @@ class PagedSession:
 
         seq = ScheduledSeq(blocks=self.blocks, new_token_ids=new_tokens)
         meta = build_batch_meta([seq], device=self.device, page_size=self.allocator.block_size)
+        if self.image_vectors is not None and min(new_tokens) < 0:
+            # Virtual ids in this step: splice the image vectors (the same two
+            # calls the executor makes, serving/executor/uniproc.py).
+            seq.embed_sources = self.image_vectors
+            tokens, spans = build_token_inputs([seq], self.device, self.image_token_id)
+            rows, values = build_embed_override(spans, self.device)
+            logits = self.model.forward_varlen(tokens, meta, self.backend,
+                                               embed_rows=rows, embed_values=values)
+            return logits[0]
         tokens = build_token_tensor([seq], device=self.device)
 
         logits = self.model.forward_varlen(tokens, meta, self.backend)  # (1, vocab)
         return logits[0]
 
-    def prefill(self, prompt_ids: list[int]) -> torch.Tensor:
+    def prefill(self, prompt_ids: list[int], image_vectors: dict | None = None) -> torch.Tensor:
+        """`image_vectors` (image hash -> `(n, hidden)` vectors) is required when
+        `prompt_ids` holds virtual ids; without it they raise, never wrap."""
         if self.token_ids:
             raise RuntimeError("prefill() called on a session that already has tokens")
+        self.image_vectors = image_vectors
         return self._step(list(prompt_ids))
 
     def decode(self, token_id: int) -> torch.Tensor:
@@ -113,6 +136,7 @@ def paged_generate(
     max_tokens: int = 64,
     seq_id: int = 0,
     stop_ids: Collection[int] | None = None,
+    image_vectors: dict | None = None,
 ) -> Generator[int, None, None]:
     """
     Greedy/sampled generation over the paged path. Mirrors
@@ -137,7 +161,7 @@ def paged_generate(
         stop_ids = getattr(model, "stop_ids", EOS_IDS)
     session = PagedSession(allocator, model, backend, seq_id=seq_id)
     try:
-        logits = session.prefill(list(prompt_ids))
+        logits = session.prefill(list(prompt_ids), image_vectors)
         next_id = sampler_fn(logits)
         yield next_id
         if next_id in stop_ids:

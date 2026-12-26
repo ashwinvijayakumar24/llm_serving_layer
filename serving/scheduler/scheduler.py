@@ -63,7 +63,9 @@ from typing import TYPE_CHECKING, Any
 from serving.cache.radix import attach_prefix
 from serving.engine_iface.batch import ScheduledSeq
 from serving.memory.block_table import SequenceBlocks
+from serving.multimodal.image_cache import ImageCache
 from serving.sampling import GREEDY, SamplingParams
+from serving.scheduler.encode_stage import EncodeStage, ImageTimings, RequestImage
 from serving.scheduler.output import (
     BlockOp,
     InjectKV,
@@ -90,6 +92,7 @@ __all__ = [
     "Scheduler",
     "SchedulerConfig",
     "Request",
+    "RequestImage",
     "RequestState",
     "StepStats",
     "PreemptionPolicy",
@@ -119,6 +122,7 @@ EOS_IDS = {128001, 128008, 128009}
 
 
 class RequestState(StrEnum):
+    ENCODING = "encoding"    # has images whose vectors do not exist yet (encode_stage.py)
     WAITING = "waiting"      # admitted to the queue, no blocks yet
     PREFILL = "prefill"      # blocks held, prompt not fully processed
     DECODE = "decode"        # prompt done, generating
@@ -189,6 +193,33 @@ class Request:
     prefill_pos: int = 0                       # prompt tokens processed so far
     cached_blocks: int = 0                     # reused from the prefix cache (Phase 4)
     error: str | None = None
+
+    # -- images (docs/vlm/) ---------------------------------------------------
+
+    images: list[RequestImage] | None = None
+    """
+    The distinct images this request's prompt refers to, or None for a text
+    request. `prompt_ids` then holds VIRTUAL IDS (negative integers) at every
+    image position (serving/multimodal/virtual_ids.py). Everything that keys on
+    token ids — the prefix cache, retention, `resume_tokens` — works on them
+    unchanged, and is thereby keyed on image content.
+    """
+    on_need_pixels: Callable[[Request, RequestImage], None] | None = None
+    """Called when an image must be encoded but came without pixels; answer with
+    `Scheduler.provide_pixels` (see encode_stage.py, "pixels may arrive late")."""
+    image_vectors: dict[int, Any] | None = None
+    """image hash -> vectors, for batch assembly. Set when the request leaves
+    the encode stage; holds no entry for a lazily skipped image."""
+    mm: ImageTimings | None = None
+
+    # -- per-request stamps (time.perf_counter; 0.0 = not reached) -----------
+
+    admitted_at: float = 0.0
+    """First admission to the running batch."""
+    first_token_at: float = 0.0
+    finished_at: float = 0.0
+    prefix_cached_tokens: int = 0
+    """Prompt tokens served from the prefix cache at the FIRST admission."""
 
     # -- preemption state (Phase 3) -----------------------------------------
 
@@ -408,6 +439,26 @@ class SchedulerConfig:
     Requests without a session id behave as one-call sessions in both.
     """
 
+    # -- images (docs/vlm/) ---------------------------------------------------
+
+    max_encode_tiles_per_step: int = 0
+    """
+    Cap on image tiles the vision encoder may process in ONE step. 0 = no cap.
+
+    The encoder's version of `max_prefill_tokens`: encoder work runs before the
+    forward pass of the same step, so an uncapped 17-tile image stalls every
+    decoding request for the whole encode. A cap of 4 spreads it over five
+    steps with a forward pass between slices.
+    """
+
+    lazy_image_encode: bool = False
+    """
+    Look the prefix cache up BEFORE encoding. If cached KV already covers every
+    position of an image, skip the encoder for it. Should that KV be evicted
+    before the request is admitted (or after a recompute preemption), the
+    request goes back through the encode queue.
+    """
+
     slow_step_ms: float = 250.0
     """Steps at least this long are kept, with their contents, in `slow_steps`."""
 
@@ -437,6 +488,8 @@ class StepStats:
     preempted: int = 0
     resumed: int = 0
     n_swapped: int = 0
+    n_encoding: int = 0
+    tiles_encoded: int = 0
 
     # -- prefix cache (Phase 4) ---------------------------------------------
     blocks_reused: int = 0
@@ -479,6 +532,7 @@ class Scheduler:
         prefix_cache: RadixCache | None = None,
         executor=None,
         retention=None,
+        image_cache: ImageCache | None = None,
     ):
         # The executor owns everything physical (Phase 0.2). `model`/`backend`
         # are accepted for the uniprocess case and kept reachable as
@@ -513,6 +567,14 @@ class Scheduler:
         did in Phase 3, which is what makes "bit-identical greedy output with
         cache on vs off" a comparison of one flag rather than of two systems.
         """
+
+        # Image path. A scheduler built without a cache gets a disabled one
+        # (budget 0): every lookup is a miss and each request encodes its own
+        # images. `encoding` stays empty on a text-only server, and every hook
+        # below is behind a check of it or of `req.images`.
+        self.image_cache = image_cache if image_cache is not None else ImageCache(0)
+        self.encoding: list[Request] = []
+        self.encode_stage = EncodeStage(self)
 
         self.waiting: list[Request] = []
         self.running: list[Request] = []
@@ -585,7 +647,7 @@ class Scheduler:
         latency problem, and every request ends up violating its SLO instead of
         some requests succeeding. Better to reject early and say so.
         """
-        if len(self.waiting) >= self.config.max_waiting:
+        if len(self.waiting) + len(self.encoding) >= self.config.max_waiting:
             req.state = RequestState.FAILED
             req.error = (
                 f"queue full ({self.config.max_waiting}); "
@@ -600,7 +662,48 @@ class Scheduler:
             self._session_first.setdefault(req.session_id, req.arrival_seq)
         if self.retention is not None:
             self.retention.on_arrival(req)
+        if req.images is not None:
+            return self._add_image_request(req)
         self.waiting.append(req)
+        return True
+
+    def _add_image_request(self, req: Request) -> bool:
+        """
+        A request with images enters the encode stage instead of the waiting
+        queue (it joins that once its vectors exist).
+
+        Raises `ValueError` for a request this server cannot run at all: an
+        executor that cannot splice image vectors (tensor-parallel and
+        prefill/decode-split are out of scope), or virtual ids that do not match
+        `Request.images`. Those are caller errors, not load, so they are not
+        reported as shedding.
+        """
+        if not getattr(self.executor, "supports_images", False):
+            raise ValueError(
+                f"{type(self.executor).__name__} cannot serve image requests "
+                "(tensor parallelism and prefill/decode disaggregation do not "
+                "support images)")
+        if not req.images:
+            req.images = None               # no images after all: a text request
+            self.waiting.append(req)
+            return True
+        if req.mm is None:
+            req.mm = ImageTimings()
+        self.encode_stage.validate(req)
+        self.encode_stage.enter(req)
+        return True
+
+    def provide_pixels(self, request_id: str, key: int, pixel_values) -> bool:
+        """Late pixels for an image of a request in ENCODING (encode_stage.py)."""
+        return self.encode_stage.provide_pixels(request_id, key, pixel_values)
+
+    def fail_request(self, request_id: str, message: str) -> bool:
+        """Fail a request that is still in the encode stage (for example its
+        image could not be preprocessed). Retired at the next step."""
+        req = self.encode_stage._by_id.get(request_id)
+        if req is None or req.is_terminal():
+            return False
+        self.encode_stage.fail(req, message)
         return True
 
     def _can_admit(self, req: Request) -> bool:
@@ -694,6 +797,17 @@ class Scheduler:
             self.waiting.pop(0)
             req.blocks = SequenceBlocks(self.allocator, seq_id=next(self._seq_ids))
             self._reuse_cached_prefix(req)
+            if req.images is not None and not self.encode_stage.covered(req):
+                # LAZY MODE ONLY. The encoder was skipped for an image because
+                # cached KV covered its positions, and that KV is no longer
+                # (all) there. Checked AFTER the acquire, against what was
+                # actually obtained, for the reason `_can_admit` gives: the
+                # probe is advisory. Undo the admission and encode the image.
+                self._send_back_to_encoding(req)
+                continue
+            if not req.admitted_at:
+                req.admitted_at = time.perf_counter()
+                req.prefix_cached_tokens = req.prefill_pos
             if self.retention is not None:
                 # After the request holds its own references on the history:
                 # only now may a pin let go of them.
@@ -702,6 +816,18 @@ class Scheduler:
             self.running.append(req)
             admitted += 1
         return admitted
+
+    def _send_back_to_encoding(self, req: Request) -> None:
+        covered = req.prefill_pos
+        self._admit_blocks_reused -= req.cached_blocks
+        self._admit_tokens_saved -= covered
+        bs = self.allocator.block_size
+        self._admit_blocks_required -= (req.prompt_len + bs - 1) // bs
+        req.blocks.free()                   # drops the references the acquire took
+        req.blocks = None
+        req.prefill_pos = 0
+        req.cached_blocks = 0
+        self.encode_stage.requeue(req, covered)
 
     def _queue_key(self, req: Request) -> tuple:
         sid = req.session_id
@@ -890,6 +1016,8 @@ class Scheduler:
 
         self._expire_leases()
         stats.retired = self._retire_finished()
+        if self.encoding:
+            stats.tiles_encoded = self.encode_stage.before_admit()
         stats.resumed = self._resume_swapped()
         stats.resumed += self._admit_prefilled()
         if self.retention is not None:
@@ -905,6 +1033,7 @@ class Scheduler:
         batch, query_lens = self._select_batch()
 
         scheduled: list[ScheduledSeq] = []
+        has_embeds = False
         for req, q in zip(batch, query_lens, strict=True):
             new_ids = self._tokens_for(req, q)
             # Grow the block table BEFORE assembly: build_batch_meta reads kv_len
@@ -912,7 +1041,14 @@ class Scheduler:
             # step's tokens or the KV would land outside the pages the metadata
             # names.
             req.blocks.append(q)
-            scheduled.append(ScheduledSeq(blocks=req.blocks, new_token_ids=new_ids))
+            seq = ScheduledSeq(blocks=req.blocks, new_token_ids=new_ids)
+            if req.images is not None and not req.prefill_done:
+                # A prefill chunk of an image request: its virtual ids need the
+                # image vectors. Decode steps feed generated (real) tokens and
+                # stay on the text path.
+                seq.embed_sources = req.image_vectors
+                has_embeds = True
+            scheduled.append(seq)
 
         # THE BOUNDARY (Phase 0.2). Everything above decided; everything the
         # GPU does happens inside `execute`, in the order the plan states.
@@ -924,6 +1060,7 @@ class Scheduler:
             ops=self._pending_ops,
             sampling=[r.sampling for r in batch],
             token_index=[len(r.output_ids) for r in batch],
+            has_embeds=has_embeds,
         )
         self._pending_ops = []
         self.last_output = out
@@ -931,6 +1068,8 @@ class Scheduler:
         result = self.executor.execute(out)
         t_done = time.perf_counter()
         self._account_ops(result)
+        if result.encoded:
+            self.encode_stage.on_encoded(result)
         self._trace_step(out, result, query_lens, t_start, t_exec, t_done,
                          gc_ms=(_GC_PAUSE[0] - gc0) * 1e3,
                          reserved_delta=self._reserved_bytes() - mem0)
@@ -940,6 +1079,7 @@ class Scheduler:
 
         if not batch:
             stats.n_waiting = len(self.waiting)
+            stats.n_encoding = len(self.encoding)
             stats.n_swapped = len(self.swapped)
             stats.blocks_free = self.allocator.num_free
             self.last_stats = stats
@@ -951,6 +1091,7 @@ class Scheduler:
         stats.n_running = len(self.running)
         stats.n_waiting = len(self.waiting)
         stats.n_swapped = len(self.swapped)
+        stats.n_encoding = len(self.encoding)
         stats.n_prefill = sum(1 for q in query_lens if q > 1)
         stats.n_decode = sum(1 for q in query_lens if q == 1)
         stats.tokens_in_batch = sum(query_lens)
@@ -982,7 +1123,7 @@ class Scheduler:
         total_ms = (t_done - t_start) * 1e3
         if total_ms < self.config.slow_step_ms:
             return
-        from serving.scheduler.output import SwapIn, SwapOut
+        from serving.scheduler.output import EncodeImages, SwapIn, SwapOut
 
         ops = out.ops
         self.slow_steps.append({
@@ -999,6 +1140,8 @@ class Scheduler:
             "n_prefill": sum(1 for q in query_lens if q > 1),
             "n_decode": sum(1 for q in query_lens if q == 1),
             "tokens": sum(query_lens),
+            "encode_tiles": sum(o.n_tiles for o in ops if isinstance(o, EncodeImages)),
+            "encode_ms": round(1e3 * sum(result.encode_seconds.values()), 1),
             "gc_ms": round(gc_ms, 1),
             "reserved_delta_mb": round(reserved_delta / 2**20, 1),
         })
@@ -1046,6 +1189,8 @@ class Scheduler:
                 return                      # more prompt to go; no token yet
             req.output_ids.append(token_id)
             req.state = RequestState.DECODE
+            if not req.first_token_at:
+                req.first_token_at = time.perf_counter()
         else:
             req.output_ids.append(token_id)
 
@@ -1488,6 +1633,10 @@ class Scheduler:
         # tokens published here are prompt PLUS generated, so turn n+1, whose
         # prompt contains turn n's full history, walks straight down the trie.
         self._cache_insert(req)
+        if req.images is not None:
+            self.encode_stage.on_retire(req)
+        if not req.finished_at:
+            req.finished_at = time.perf_counter()
         if req.session_id is not None:
             if req.session_returns and req.state == RequestState.FINISHED:
                 self._session_service[req.session_id] = (
@@ -1638,13 +1787,21 @@ class Scheduler:
             if req.request_id == request_id and not req.is_terminal():
                 req.state = RequestState.CANCELLED
                 return True
+        for req in self.encoding:
+            if req.request_id == request_id and not req.is_terminal():
+                req.state = RequestState.CANCELLED
+                return True
         return False
 
     # -- introspection ------------------------------------------------------
 
     @property
     def has_work(self) -> bool:
-        return bool(self.running or self.waiting or self.swapped or self.injecting)
+        if self.running or self.waiting or self.swapped or self.injecting:
+            return True
+        # Requests in ENCODING count only while a step could do something for
+        # them. While they wait on CPU preprocessing there is nothing to step.
+        return bool(self.encoding) and self.encode_stage.actionable()
 
     def snapshot(self) -> dict[str, Any]:
         snap = {
@@ -1678,6 +1835,10 @@ class Scheduler:
                 {f"cache_{k}": v for k, v in self.prefix_cache.snapshot().items()
                  if k != "definitions"}
             )
+        if self.encode_stage.seen:
+            snap.update({f"mm_{k}": v for k, v in self.encode_stage.snapshot().items()})
+            snap.update({f"image_cache_{k}": v
+                         for k, v in self.image_cache.stats().as_dict().items()})
         if self._swap is not None:
             snap["swap_bytes_in_use"] = self._swap.bytes_in_use
             snap["swap_bytes_peak"] = self._swap.peak_bytes

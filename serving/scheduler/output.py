@@ -53,6 +53,7 @@ if TYPE_CHECKING:
 __all__ = [
     "BlockOp",
     "CopyBlock",
+    "EncodeImages",
     "InjectKV",
     "ReleaseSwap",
     "SchedulerOutput",
@@ -117,7 +118,35 @@ class InjectKV:
     block_ids: tuple[int, ...]
 
 
-BlockOp = SwapOut | SwapIn | ReleaseSwap | CopyBlock | InjectKV
+@dataclass(frozen=True, eq=False)
+class EncodeImages:
+    """
+    Run the vision encoder and connector on some tiles of one image (the image
+    path's encode stage, serving/scheduler/encode_stage.py).
+
+    `pixel_values` is `(n, 3, tile, tile)` float32 on the CPU: tiles
+    `[first_tile, first_tile + n)` of the image whose hash is `key`. The
+    executor returns the resulting `(n * tokens_per_tile, hidden)` vectors in
+    `StepResult.encoded[job_id]`.
+
+    It is an op, and not a separate call, so that the encoder and the language
+    model take turns on the GPU inside one step: ops replay before the forward
+    pass. `SchedulerConfig.max_encode_tiles_per_step` bounds the tiles one step
+    may carry, the encoder's counterpart of chunked prefill. Like `InjectKV` it
+    carries a tensor, so it is uniprocess only.
+    """
+
+    job_id: int
+    key: int
+    pixel_values: object
+    first_tile: int = 0
+
+    @property
+    def n_tiles(self) -> int:
+        return int(self.pixel_values.shape[0])
+
+
+BlockOp = SwapOut | SwapIn | ReleaseSwap | CopyBlock | InjectKV | EncodeImages
 
 
 @dataclass
@@ -140,6 +169,9 @@ class SchedulerOutput:
     """Per sequence. All greedy -> the executor takes the plain argmax path."""
     token_index: list[int] = field(default_factory=list)
     """Per sequence: tokens already generated. Keys a seeded request's noise."""
+    has_embeds: bool = False
+    """True when some sequence carries image vectors to splice this step
+    (`ScheduledSeq.embed_sources`). False on every text-only step."""
 
     @property
     def has_forward(self) -> bool:
@@ -153,3 +185,7 @@ class StepResult:
     next_token_ids: list[int] = field(default_factory=list)
     swap_out_seconds: dict[int, float] = field(default_factory=dict)
     swap_in_seconds: dict[int, float] = field(default_factory=dict)
+    encoded: dict[int, object] = field(default_factory=dict)
+    """`EncodeImages.job_id` -> `(n_tiles * tokens_per_tile, hidden)` vectors."""
+    encode_seconds: dict[int, float] = field(default_factory=dict)
+    """`EncodeImages.job_id` -> its share of this step's measured encoder time."""
