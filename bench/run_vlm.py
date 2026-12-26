@@ -432,6 +432,16 @@ def build_experiment(name: str, rates: tuple[float, ...] | None = None) -> Exper
             "h2h_prefix": _env(prefix=True, image_cache_bytes=0,
                                prefix_max_blocks=budget // (KV_BYTES_PER_TOKEN * xe.KV_BLOCK_SIZE)),
             "h2h_image": _env(prefix=False, image_cache_bytes=budget),
+            # Lazy mode: look the prefix cache up before encoding, and skip the
+            # encoder when cached KV already covers the image. Added after the
+            # first E5 run showed that a prefix hit without it still encodes
+            # (FINDINGS V-031).
+            "prefix_lazy": {**_env(prefix=True, image_cache_bytes=0),
+                            xe.OURS_ENV_IMAGE_CACHE_LAZY: "1"},
+            "h2h_prefix_lazy": {**_env(prefix=True, image_cache_bytes=0,
+                                       prefix_max_blocks=budget // (
+                                           KV_BYTES_PER_TOKEN * xe.KV_BLOCK_SIZE)),
+                                xe.OURS_ENV_IMAGE_CACHE_LAZY: "1"},
         }
         o = ("ours",)
         pts = [
@@ -449,7 +459,14 @@ def build_experiment(name: str, rates: tuple[float, ...] | None = None) -> Exper
                   params={"what": "new image after a shared 200-token system prompt"},
                   system_prompt_tokens=200, engines=o),
         ]
-        for g in ("h2h_prefix", "h2h_image"):
+        pts += [
+            Point("chat_lazy", "prefix_lazy", "chat", _wl(n_requests=40, turns=4),
+                  params={"what": "4-turn chats with lazy image encoding"}, engines=o),
+            Point("image_first_newq_lazy", "prefix_lazy", "probe",
+                  _wl(n_requests=40, repeat_mode="fixed", repeat_rate=0.5),
+                  params={"what": "same image, new question, image first, lazy"}, engines=o),
+        ]
+        for g in ("h2h_prefix", "h2h_image", "h2h_prefix_lazy"):
             pts.append(Point(
                 g, g, "probe",
                 _wl(n_requests=1000, repeat_mode="zipf", popular_set=1000, max_tokens=16),

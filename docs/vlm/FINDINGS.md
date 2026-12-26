@@ -705,3 +705,33 @@ from the vision encoder.
   25% 2 to 16; 50% 1 to 12; 100% 1 to 8; E3 2, 4, 8; E4 2 to 12; E6 2 and 8.
   The predictions file is unchanged; rates are run parameters, not
   predictions. Rerun E2, E3 and the open-loop points of E4 and E6.
+
+## V-031 — first E5 run: a prefix-cache hit still runs the encoder unless lazy mode is on
+
+- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `1ce118d`,
+  job 17684247. Files: `results/vlm/E5/NVIDIA_L40S/ours-mm/`. All six points
+  valid.
+- **Same image, new question, image first:** the repeat reuses 1,072 of 1,107
+  prompt tokens (predicted about 1,083; reuse is in whole 16-token blocks, 67
+  of them). Prefill falls from 51.6 ms to 14.5 ms. But the encoder still runs
+  (70 ms) and so does preprocessing (21 ms), so time to first token only
+  falls from 150 ms to 113 ms.
+- **Question first, image last:** 0 tokens reused, as predicted.
+- **New image after a shared system prompt:** 208 tokens reused, not the
+  predicted 192. The system prompt with its template is longer than 200
+  tokens; 208 is 13 whole blocks.
+- **Four-turn chat:** follow-up turns reuse 1,229 of 1,290, 1,301 of 1,376 and
+  1,379 of 1,460 tokens (95.3%, 94.5%, 94.5%; predicted at least 95%). Time
+  to first token stays near 138 ms against 150 ms for the first turn, again
+  because the image is encoded on every turn.
+- **Head to head, 1,000 requests over a Zipf-popular set, 4 GiB each:** the
+  image cache held all 283 distinct images in 1.25 GB, hit on all 717
+  repeats, and cut median time to first token on repeats to 54 ms. The prefix
+  cache reused 39.5% of prompt tokens with 42,356 block evictions, and its
+  repeats still had a median of 143 ms.
+- **Reading:** the plan's lesson ("a prefix hit skips both the encoder and
+  prefill") is only true with lazy mode, which is off by default. The first
+  E5 design never turned it on, so it could not show that case.
+- **Action:** E5 gets three lazy-mode points (`chat_lazy`,
+  `image_first_newq_lazy`, `h2h_prefix_lazy`). Added after seeing results;
+  the existing points and their files are unchanged.
