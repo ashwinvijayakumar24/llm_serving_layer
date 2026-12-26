@@ -676,3 +676,32 @@ from the vision encoder.
   accepts connections. (3) It checks that its own server process is alive
   after the health check and after every point, and does not write a point
   measured while it was not. Rerun E4 and E6.
+
+## V-030 — first E2 and E3 runs: steady-state check fails at low rates, and no image mix saturates
+
+- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `1ce118d`,
+  jobs 17684244 (E2) and 17684245 (E3). Files moved to
+  `results/vlm/short_window/`.
+- **What was seen:** every request completed in every point, but 16 of 22 E2
+  points and all 12 E3 points are marked not valid: "in-flight count trends
+  across the window".
+- **Cause, checked:** not a server slowdown. Mean request time per 15-second
+  slice is flat (text at 16 requests/s: 2,066, 2,106, 2,113, 2,128, 2,134,
+  2,074 ms). The arrivals per slice are not (text at 4 requests/s: 39, 54, 50,
+  52, 60, 40). With about 6 requests in flight, a 60-second window is too
+  short for the trend test to tell Poisson noise from a ramp.
+- **Second fault, in my placeholder rates:** text saturates between 16 and 32
+  requests/s (median time to first token 92 ms at 16, 7,852 ms at 32). No
+  image mix saturated: 100% images at 4 requests/s still had a median time to
+  first token of 372 ms. So the first run cannot answer E2's question about
+  sustainable rate.
+- **Observation, not yet explained:** the gap between tokens is about 13 ms
+  for a lone request (E1) and about 27 ms as soon as a few requests overlap,
+  then only 31 ms at 33 in flight. Something doubles the step time between
+  one and a few concurrent requests. Existing-server behaviour, outside this
+  project's scope; noted for the write-up.
+- **Action:** open-loop window 150 s (warm-up 20 s). Rates raised so each
+  series brackets its saturation point: text 8 to 32; 10% images 4 to 24;
+  25% 2 to 16; 50% 1 to 12; 100% 1 to 8; E3 2, 4, 8; E4 2 to 12; E6 2 and 8.
+  The predictions file is unchanged; rates are run parameters, not
+  predictions. Rerun E2, E3 and the open-loop points of E4 and E6.

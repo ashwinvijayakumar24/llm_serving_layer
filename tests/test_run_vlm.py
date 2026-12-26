@@ -102,7 +102,7 @@ def test_e1_prompt_length_follows_longest_edge(all_runs):
 def test_e2_mixes_text_and_image_requests_and_keeps_the_open_loop_verdict(all_runs):
     arts = artifacts(all_runs, "E2")
     assert all(a["mode"] == "open_loop" and a["loadgen"]["validity"] for a in arts.values())
-    assert {r["kind"] for r in arts["img0_r2"]["requests"]} == {"text"}
+    assert {r["kind"] for r in arts["img0_r8"]["requests"]} == {"text"}
     assert {r["kind"] for r in arts["img100_r1"]["requests"]} == {"image"}
     mixed = arts["img50_r1"]
     assert {r["kind"] for r in mixed["requests"]} == {"text", "image"}
@@ -116,7 +116,7 @@ def test_e3_sweeps_the_tile_cap_through_the_server_environment(all_runs):
     caps = {a["config"]["server_env_requested"]["SERVING_MAX_ENCODE_TILES_PER_STEP"]
             for a in arts.values()}
     assert caps == {"0", "13", "4", "1"}
-    snap = arts["cap4_img25_r1"]["server"]["metrics_after"]["multimodal"]
+    snap = arts["cap4_img25_r2"]["server"]["metrics_after"]["multimodal"]
     assert snap["max_encode_tiles_per_step"] == 4
 
 
@@ -160,7 +160,7 @@ def test_e6_runs_the_same_points_on_the_vllm_arm(tmp_path):
     assert dry_run(tmp_path, "E6", "--engine", "vllm") == run_vlm.EXIT_OK
     arts = artifacts(tmp_path, "E6", arm="vllm-mm")
     assert set(arts) == {"text50", "edge384", "edge768", "edge1152", "edge1536",
-                         "img25_r1", "img25_r8"}
+                         "img25_r2", "img25_r8"}
     for art in arts.values():
         assert run_vlm.validate_artifact(art) == []
         assert art["engine"] == "vllm" and art["arm"] == "vllm-mm"
@@ -211,7 +211,7 @@ def test_time_budget_stops_before_starting_and_reports_incomplete(tmp_path):
 
 
 def test_validate_artifact_rejects_broken_files(all_runs):
-    good = artifacts(all_runs, "E2")["img25_r1"]
+    good = artifacts(all_runs, "E2")["img25_r2"]
     assert run_vlm.validate_artifact(good) == []
     assert run_vlm.validate_artifact([]) == ["artifact is not a JSON object"]
     for mutate in (

@@ -263,9 +263,11 @@ class Point:
     params: dict[str, Any] = field(default_factory=dict)
     """The sweep coordinates, for whoever reads the file."""
     rate_rps: float | None = None
-    duration_s: float = 60.0
-    warmup_s: float = 15.0
+    duration_s: float = 150.0
+    warmup_s: float = 20.0
     drain_s: float = 10.0
+    """Open-loop window. 150 s, because 60 s windows at 1 to 4 requests/s held
+    too few arrivals for the steady-state check (FINDINGS V-030)."""
     series: str | None = None
     """Open-loop points with the same series are one rate sweep, lowest rate
     first. Once a point of a series is saturated the higher rates are skipped."""
@@ -315,11 +317,14 @@ COLD = _env(prefix=False, image_cache_bytes=0)
 
 E2_FRACTIONS = (0.0, 0.10, 0.25, 0.50, 1.0)
 E2_DEFAULT_RATES: dict[float, tuple[float, ...]] = {
-    0.0: (2, 4, 8, 16, 32),
-    0.10: (1, 2, 4, 8, 16),
-    0.25: (1, 2, 4, 8),
-    0.50: (0.5, 1, 2, 4),
-    1.0: (0.5, 1, 2, 4),
+    # Chosen after the first E2 run (FINDINGS V-030) so that each series reaches
+    # its saturation point: text saturated between 16 and 32 requests/s, and no
+    # image mix had saturated at the old top rates.
+    0.0: (8, 16, 24, 32),
+    0.10: (4, 8, 16, 24),
+    0.25: (2, 4, 8, 12, 16),
+    0.50: (1, 2, 4, 8, 12),
+    1.0: (1, 2, 4, 6, 8),
 }
 
 
@@ -390,7 +395,7 @@ def build_experiment(name: str, rates: tuple[float, ...] | None = None) -> Exper
         for cap in (0, 13, 4, 1):
             g = "cap_none" if cap == 0 else f"cap{cap}"
             groups[g] = {**COLD, **_env(tile_cap=cap)}
-            pts += _load_points(f"{g}_img25", g, 0.25, rates or (1, 2, 4), _wl(),
+            pts += _load_points(f"{g}_img25", g, 0.25, rates or (2, 4, 8), _wl(),
                                 {"tile_cap": "none" if cap == 0 else cap}, engines=("ours",))
         return Experiment(name, "How should the encoder and the language model share one GPU?",
                           groups, pts)
@@ -413,7 +418,7 @@ def build_experiment(name: str, rates: tuple[float, ...] | None = None) -> Exper
                     engines=("ours",)))
             for h in load_hits:
                 pts += _load_points(
-                    f"{g}_hit{_pct(h)}", g, 1.0, rates or (1, 2, 4, 8),
+                    f"{g}_hit{_pct(h)}", g, 1.0, rates or (2, 4, 8, 12),
                     _wl(repeat_mode="fixed", repeat_rate=h, repeat_pool=10),
                     {"repeat_rate": h, "popular_set": 10,
                      "image_cache_bytes": int(groups[g][xe.OURS_ENV_IMAGE_CACHE_BYTES])},
@@ -455,7 +460,7 @@ def build_experiment(name: str, rates: tuple[float, ...] | None = None) -> Exper
     if name == "E6":
         g = "defaults"
         pts = _e1_points(g)
-        lo, hi = (rates[0], rates[-1]) if rates else (1.0, 8.0)
+        lo, hi = (rates[0], rates[-1]) if rates else (2.0, 8.0)
         pts += _load_points("img25", g, 0.25, (lo, hi) if hi != lo else (lo,), _wl(),
                             {"what": "two E2 points: low load and near saturation"})
         return Experiment(name, "How does vLLM compare on E1 and two E2 points?", {g: {}}, pts)
