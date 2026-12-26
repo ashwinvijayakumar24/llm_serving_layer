@@ -565,3 +565,17 @@ from the vision encoder.
   `scripts/vlm/text_throughput.py` and `m4_text_throughput.sbatch` for the
   second M4 criterion (text-only throughput within 2% of commit `6503ec8`,
   the last one before the VLM work), measured on Llama-3.2-3B-Instruct.
+
+## V-025 — dry runs of experiments E1 to E6 write valid artifacts
+
+- **When / where:** 2026-12-26, development Mac, commit `4a0b388`, no GPU.
+  `python3 bench/run_vlm.py all --dry-run --out results/vlm/dryrun --tag local`
+  for our engine, and `E1,E2,E6 --engine vllm --dry-run` for the vLLM arm.
+- **Result:** both exit 0; 127 point files under `results/vlm/dryrun/`.
+- **What this does and does not show:** the dry run uses an in-process stub
+  server and generated images. It checks the workload generator, the point
+  list, the artifact format and the resume logic. It does not check that the
+  real server starts with each experiment's settings, and its timings mean
+  nothing. The first real job (E1) is the first test of the launch path.
+- **Order of events:** `docs/vlm/PREDICTIONS.md` was committed at `5b1a0b6`,
+  before any measured experiment run.

@@ -1,0 +1,1733 @@
+{
+ "arm": "ours-mm",
+ "config": {
+  "group": "prefix_only",
+  "image_offset": 11,
+  "images_synthetic": true,
+  "loadgen": {
+   "drain_s": 0.02,
+   "drift_percentile": 99.0,
+   "duration_s": 0.08,
+   "extra_body": {
+    "stream_options": {
+     "include_usage": true
+    }
+   },
+   "ignore_eos": true,
+   "inflight_sample_interval_s": 0.05,
+   "loop_model": "OPEN \u2014 dispatch schedule is independent of responses",
+   "max_concurrency": 0,
+   "max_dispatch_drift_ms": 50.0,
+   "model": "smolvlm2",
+   "name": "vlm_image_first_newq",
+   "output_max_tokens": 2048,
+   "output_mean_tokens": 128,
+   "output_sigma": 1.0,
+   "process": "poisson",
+   "prompt_cap_tokens": 8000,
+   "prompt_mean_tokens": 256,
+   "prompt_prefix": "You are a helpful assistant. Answer concisely.",
+   "prompt_sigma": 0.8,
+   "prompt_unit": "word",
+   "rate_rps": 1.0,
+   "request_timeout_s": 120.0,
+   "seed": 20261225,
+   "slo_itl_ms": 100.0,
+   "slo_itl_percentile": 95.0,
+   "slo_ttft_ms": 2000.0,
+   "stationarity_tolerance": 0.25,
+   "url": "http://stub/v1/chat/completions",
+   "warmup_s": 0.02
+  },
+  "params": {
+   "what": "same image, new question, image first"
+  },
+  "point": {
+   "drain_s": 0.02,
+   "duration_s": 0.08,
+   "engines": [
+    "ours"
+   ],
+   "group": "prefix_only",
+   "ignore_eos": true,
+   "label": "image_first_newq",
+   "mode": "probe",
+   "params": {
+    "what": "same image, new question, image first"
+   },
+   "rate_rps": null,
+   "series": null,
+   "system_prompt_tokens": null,
+   "warmup_s": 0.02,
+   "workload": {
+    "image_fraction": 1.0,
+    "image_offset": 0,
+    "image_position": "image_first",
+    "images_per_request": 1,
+    "longest_edge": null,
+    "max_tokens": 4,
+    "n_requests": 6,
+    "name": "vlm",
+    "popular_set": 10,
+    "question_mode": "unique",
+    "repeat_mode": "fixed",
+    "repeat_pool": 0,
+    "repeat_rate": 0.5,
+    "seed": 0,
+    "system_prompt": null,
+    "text_prompt_words": 16,
+    "turns": 1,
+    "zipf_s": 1.1
+   }
+  },
+  "request_format": {
+   "image": "OpenAI chat image_url content part, base64 data URL of the file bytes",
+   "longest_edge": "mm_processor_kwargs.size.longest_edge, omitted at the default",
+   "stream_options": {
+    "include_usage": true
+   }
+  },
+  "server_env_requested": {
+   "SERVING_IMAGE_CACHE_BYTES": "0",
+   "SERVING_PREFIX_CACHE": "1"
+  },
+  "system_prompt": null
+ },
+ "dry_run": true,
+ "engine": "ours",
+ "experiment": "E5",
+ "fingerprint": "f8d3349780662b718e21e6a3",
+ "kind": "vlm_point",
+ "loadgen": null,
+ "mode": "probe",
+ "point": "image_first_newq",
+ "prediction": {
+  "file": "docs/vlm/PREDICTIONS.md",
+  "file_last_commit": "5b1a0b66da2ccb5922923510b26516980e1698e4",
+  "file_sha256": "6b36bff4628dbca0ab16bed480485a07ffe28199af0ce4a9c5d13f8c4426921c",
+  "text": "Follow-up chat turns reuse at least 95% of earlier positions. Image first, new question: about 1,083 of 1,097 positions reused. Question first, image last: no image positions reused. New image after a shared 200-token system prompt: exactly 192 positions reused. Under a 4 GB budget and 1,000 images, the prefix cache saves more per hit and the image cache saves more in total"
+ },
+ "provenance": {
+  "command": [
+   "bench/run_vlm.py",
+   "all",
+   "--dry-run",
+   "--out",
+   "results/vlm/dryrun",
+   "--tag",
+   "local"
+  ],
+  "cuda_version": null,
+  "engine_sha": "a3d0ab80f41d8ad834a385fa81744574e31b2eed",
+  "engine_tag": "v0.2.1",
+  "flashinfer_version": null,
+  "git_commit": "4a0b3884e3f3e51b3d8834f221365a3c43ac199b",
+  "git_dirty": false,
+  "gpu_count": null,
+  "gpu_name": null,
+  "hostname": "ipsec-10-2-129-2.vpn.gatech.edu",
+  "platform": "macOS-27.3.1-arm64-arm-64bit-Mach-O",
+  "python_version": "3.13.7",
+  "repo_dirty": false,
+  "repo_sha": "4a0b3884e3f3e51b3d8834f221365a3c43ac199b",
+  "seed": 20261225,
+  "slurm_job_id": null,
+  "slurm_node": null,
+  "slurm_partition": null,
+  "slurm_qos": null,
+  "timestamp_utc": "2026-12-26T10:45:12.108423+00:00",
+  "torch_version": "2.12.0",
+  "versions": {
+   "flashinfer-python": null,
+   "httpx": "0.28.1",
+   "numpy": "2.4.2",
+   "pillow": "12.1.1",
+   "python": "3.13.7",
+   "tokenizers": "0.22.2",
+   "torch": "2.12.0",
+   "transformers": "5.10.1",
+   "vllm": null
+  }
+ },
+ "question": "When does the prefix cache reuse an image's KV?",
+ "requests": [
+  {
+   "actual_send_time": 3.7208003050182015e-05,
+   "cached_tokens": 0,
+   "completion_tokens": 4,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.03516700235195458,
+   "e2e_ms": 7.089375001669396,
+   "empty_chunks": 2,
+   "error": null,
+   "finish_reason": "length",
+   "intended_send_time": 2.0410006982274354e-06,
+   "itl_max_ms": 0.3243750034016557,
+   "kind": "image",
+   "max_tokens": 4,
+   "outcome": "completed",
+   "output_tokens": 4,
+   "phase": "steady",
+   "prompt_chars": 40,
+   "prompt_tokens": 1093,
+   "request_id": 0,
+   "server_mm": {
+    "encode_ms": 19.5,
+    "encode_wait_ms": 0.0,
+    "image_cache_hits": 0,
+    "image_cache_misses": 1,
+    "image_tokens": 1053,
+    "images": 1,
+    "prefill_ms": 21.86,
+    "preprocess_ms": 2.0,
+    "tiles": 13
+   },
+   "status_code": 200,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000398905.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "5ea3fcf5e1315fe04b9091cb53042a569acd05b1e41ad5a8d70f38e8c250ded6",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": null,
+    "turn_index": 0,
+    "workload_request_id": "image_first_newq-20261225-000000"
+   },
+   "tpot_ms": 0.3051110009740417,
+   "ttft_ms": 5.585083999903873,
+   "usage": {
+    "completion_tokens": 4,
+    "prompt_tokens": 1093,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1097
+   }
+  },
+  {
+   "actual_send_time": 0.007500666004489176,
+   "cached_tokens": 1072,
+   "completion_tokens": 4,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.028250004106666893,
+   "e2e_ms": 7.201042004453484,
+   "empty_chunks": 2,
+   "error": null,
+   "finish_reason": "length",
+   "intended_send_time": 0.007472416000382509,
+   "itl_max_ms": 0.3116250009043142,
+   "kind": "image",
+   "max_tokens": 4,
+   "outcome": "completed",
+   "output_tokens": 4,
+   "phase": "steady",
+   "prompt_chars": 43,
+   "prompt_tokens": 1093,
+   "request_id": 1,
+   "server_mm": {
+    "encode_ms": 19.5,
+    "encode_wait_ms": 0.0,
+    "image_cache_hits": 0,
+    "image_cache_misses": 1,
+    "image_tokens": 1053,
+    "images": 1,
+    "prefill_ms": 0.42,
+    "preprocess_ms": 2.0,
+    "tiles": 13
+   },
+   "status_code": 200,
+   "tags": {
+    "any_repeat": true,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000398905.jpg",
+      "image_tokens": 1053,
+      "is_repeat": true,
+      "sha256": "5ea3fcf5e1315fe04b9091cb53042a569acd05b1e41ad5a8d70f38e8c250ded6",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": null,
+    "turn_index": 0,
+    "workload_request_id": "image_first_newq-20261225-000001"
+   },
+   "tpot_ms": 0.2962219999365819,
+   "ttft_ms": 5.717459003790282,
+   "usage": {
+    "completion_tokens": 4,
+    "prompt_tokens": 1093,
+    "prompt_tokens_details": {
+     "cached_tokens": 1072
+    },
+    "total_tokens": 1097
+   }
+  },
+  {
+   "actual_send_time": 0.015093207999598235,
+   "cached_tokens": 1072,
+   "completion_tokens": 4,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.03174999437760562,
+   "e2e_ms": 6.929416995262727,
+   "empty_chunks": 2,
+   "error": null,
+   "finish_reason": "length",
+   "intended_send_time": 0.01506145800522063,
+   "itl_max_ms": 0.29041599918855354,
+   "kind": "image",
+   "max_tokens": 4,
+   "outcome": "completed",
+   "output_tokens": 4,
+   "phase": "steady",
+   "prompt_chars": 49,
+   "prompt_tokens": 1093,
+   "request_id": 2,
+   "server_mm": {
+    "encode_ms": 19.5,
+    "encode_wait_ms": 0.0,
+    "image_cache_hits": 0,
+    "image_cache_misses": 1,
+    "image_tokens": 1053,
+    "images": 1,
+    "prefill_ms": 0.42,
+    "preprocess_ms": 2.0,
+    "tiles": 13
+   },
+   "status_code": 200,
+   "tags": {
+    "any_repeat": true,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000398905.jpg",
+      "image_tokens": 1053,
+      "is_repeat": true,
+      "sha256": "5ea3fcf5e1315fe04b9091cb53042a569acd05b1e41ad5a8d70f38e8c250ded6",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": null,
+    "turn_index": 0,
+    "workload_request_id": "image_first_newq-20261225-000002"
+   },
+   "tpot_ms": 0.2894303324865177,
+   "ttft_ms": 5.475792000652291,
+   "usage": {
+    "completion_tokens": 4,
+    "prompt_tokens": 1093,
+    "prompt_tokens_details": {
+     "cached_tokens": 1072
+    },
+    "total_tokens": 1097
+   }
+  },
+  {
+   "actual_send_time": 0.022312041000986937,
+   "cached_tokens": 0,
+   "completion_tokens": 4,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.01166600122814998,
+   "e2e_ms": 6.59516599989729,
+   "empty_chunks": 2,
+   "error": null,
+   "finish_reason": "length",
+   "intended_send_time": 0.022300374999758787,
+   "itl_max_ms": 0.2925829976447858,
+   "kind": "image",
+   "max_tokens": 4,
+   "outcome": "completed",
+   "output_tokens": 4,
+   "phase": "steady",
+   "prompt_chars": 37,
+   "prompt_tokens": 1092,
+   "request_id": 3,
+   "server_mm": {
+    "encode_ms": 19.5,
+    "encode_wait_ms": 0.0,
+    "image_cache_hits": 0,
+    "image_cache_misses": 1,
+    "image_tokens": 1053,
+    "images": 1,
+    "prefill_ms": 21.84,
+    "preprocess_ms": 2.0,
+    "tiles": 13
+   },
+   "status_code": 200,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1084,
+      "file_name": "000000180135.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "83e639239c37b94134ebf2248043d12c90b50852db6fc4a02427ddd0959050f1",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": null,
+    "turn_index": 0,
+    "workload_request_id": "image_first_newq-20261225-000003"
+   },
+   "tpot_ms": 0.28973600031652796,
+   "ttft_ms": 5.14787500287639,
+   "usage": {
+    "completion_tokens": 4,
+    "prompt_tokens": 1092,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1096
+   }
+  },
+  {
+   "actual_send_time": 0.029214916001365054,
+   "cached_tokens": 0,
+   "completion_tokens": 4,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.010415998985990882,
+   "e2e_ms": 6.492166001407895,
+   "empty_chunks": 2,
+   "error": null,
+   "finish_reason": "length",
+   "intended_send_time": 0.029204500002379064,
+   "itl_max_ms": 0.28987500263610855,
+   "kind": "image",
+   "max_tokens": 4,
+   "outcome": "completed",
+   "output_tokens": 4,
+   "phase": "steady",
+   "prompt_chars": 41,
+   "prompt_tokens": 1093,
+   "request_id": 4,
+   "server_mm": {
+    "encode_ms": 19.5,
+    "encode_wait_ms": 0.0,
+    "image_cache_hits": 0,
+    "image_cache_misses": 1,
+    "image_tokens": 1053,
+    "images": 1,
+    "prefill_ms": 21.86,
+    "preprocess_ms": 2.0,
+    "tiles": 13
+   },
+   "status_code": 200,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1084,
+      "file_name": "000000243204.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "d181d6cf8249031cfe14c1077e99e4dec2b3871da1ee6564fc22f5d106820e84",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": null,
+    "turn_index": 0,
+    "workload_request_id": "image_first_newq-20261225-000004"
+   },
+   "tpot_ms": 0.28750000152892125,
+   "ttft_ms": 5.014832997403573,
+   "usage": {
+    "completion_tokens": 4,
+    "prompt_tokens": 1093,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1097
+   }
+  },
+  {
+   "actual_send_time": 0.03605866600264562,
+   "cached_tokens": 1072,
+   "completion_tokens": 4,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.0249579970841296,
+   "e2e_ms": 7.040666998364031,
+   "empty_chunks": 2,
+   "error": null,
+   "finish_reason": "length",
+   "intended_send_time": 0.03603370800556149,
+   "itl_max_ms": 0.3140839980915189,
+   "kind": "image",
+   "max_tokens": 4,
+   "outcome": "completed",
+   "output_tokens": 4,
+   "phase": "steady",
+   "prompt_chars": 45,
+   "prompt_tokens": 1094,
+   "request_id": 5,
+   "server_mm": {
+    "encode_ms": 19.5,
+    "encode_wait_ms": 0.0,
+    "image_cache_hits": 0,
+    "image_cache_misses": 1,
+    "image_tokens": 1053,
+    "images": 1,
+    "prefill_ms": 0.44,
+    "preprocess_ms": 2.0,
+    "tiles": 13
+   },
+   "status_code": 200,
+   "tags": {
+    "any_repeat": true,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1084,
+      "file_name": "000000243204.jpg",
+      "image_tokens": 1053,
+      "is_repeat": true,
+      "sha256": "d181d6cf8249031cfe14c1077e99e4dec2b3871da1ee6564fc22f5d106820e84",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": null,
+    "turn_index": 0,
+    "workload_request_id": "image_first_newq-20261225-000005"
+   },
+   "tpot_ms": 0.30029166615956154,
+   "ttft_ms": 5.552957998588681,
+   "usage": {
+    "completion_tokens": 4,
+    "prompt_tokens": 1094,
+    "prompt_tokens_details": {
+     "cached_tokens": 1072
+    },
+    "total_tokens": 1098
+   }
+  }
+ ],
+ "samples": {
+  "itl_ms_image": [
+   0.324,
+   0.3,
+   0.291,
+   0.312,
+   0.292,
+   0.285,
+   0.29,
+   0.289,
+   0.288,
+   0.293,
+   0.289,
+   0.288,
+   0.289,
+   0.284,
+   0.29,
+   0.314,
+   0.292,
+   0.294
+  ],
+  "itl_ms_text": []
+ },
+ "schema_version": 1,
+ "seed": 20261225,
+ "server": {
+  "counters": {
+   "evictions": null,
+   "preemptions": 0.0,
+   "prefix_hit_rate": 0.49264705882352944,
+   "raw": {
+    "after": {
+     "multimodal": {
+      "image_cache": {
+       "bytes_budget": 0,
+       "bytes_used": 0,
+       "entries": 0,
+       "evictions_total": 0,
+       "hits_total": 0,
+       "misses_total": 15
+      },
+      "image_requests_total": 15,
+      "max_encode_tiles_per_step": 0,
+      "tiles_encoded_total": 211
+     },
+     "scheduler": {
+      "cache_blocks_required": 1112,
+      "cache_blocks_reused": 678,
+      "preemptions_total": 0,
+      "running": 0,
+      "waiting": 0
+     },
+     "server": {
+      "requests_total": 17
+     }
+    },
+    "before": {
+     "multimodal": {
+      "image_cache": {
+       "bytes_budget": 0,
+       "bytes_used": 0,
+       "entries": 0,
+       "evictions_total": 0,
+       "hits_total": 0,
+       "misses_total": 9
+      },
+      "image_requests_total": 9,
+      "max_encode_tiles_per_step": 0,
+      "tiles_encoded_total": 133
+     },
+     "scheduler": {
+      "cache_blocks_required": 704,
+      "cache_blocks_reused": 477,
+      "preemptions_total": 0,
+      "running": 0,
+      "waiting": 0
+     },
+     "server": {
+      "requests_total": 11
+     }
+    },
+    "definitions": {
+     "evictions": "delta scheduler.cache_evictions (radix block evictions); None when the prefix cache is off",
+     "preemptions": "delta scheduler.preemptions_total",
+     "prefix_hit_rate": "delta cache_blocks_reused / delta cache_blocks_required (BLOCK granularity)"
+    }
+   }
+  },
+  "launch": {
+   "env": {
+    "SERVING_IMAGE_CACHE_BYTES": "0",
+    "SERVING_PREFIX_CACHE": "1"
+   },
+   "group": "prefix_only",
+   "kind": "stub",
+   "warmup": [
+    {
+     "error": null,
+     "outcome": "completed",
+     "ttft_ms": 1.934374995471444
+    },
+    {
+     "error": null,
+     "outcome": "completed",
+     "ttft_ms": 1.7908329973579384
+    },
+    {
+     "error": null,
+     "outcome": "completed",
+     "ttft_ms": 5.648375001328532
+    }
+   ]
+  },
+  "metrics_after": {
+   "multimodal": {
+    "image_cache": {
+     "bytes_budget": 0,
+     "bytes_used": 0,
+     "entries": 0,
+     "evictions_total": 0,
+     "hits_total": 0,
+     "misses_total": 15
+    },
+    "image_requests_total": 15,
+    "max_encode_tiles_per_step": 0,
+    "tiles_encoded_total": 211
+   },
+   "scheduler": {
+    "cache_blocks_required": 1112,
+    "cache_blocks_reused": 678,
+    "preemptions_total": 0,
+    "running": 0,
+    "waiting": 0
+   },
+   "server": {
+    "requests_total": 17
+   }
+  },
+  "metrics_before": {
+   "multimodal": {
+    "image_cache": {
+     "bytes_budget": 0,
+     "bytes_used": 0,
+     "entries": 0,
+     "evictions_total": 0,
+     "hits_total": 0,
+     "misses_total": 9
+    },
+    "image_requests_total": 9,
+    "max_encode_tiles_per_step": 0,
+    "tiles_encoded_total": 133
+   },
+   "scheduler": {
+    "cache_blocks_required": 704,
+    "cache_blocks_reused": 477,
+    "preemptions_total": 0,
+    "running": 0,
+    "waiting": 0
+   },
+   "server": {
+    "requests_total": 11
+   }
+  },
+  "metrics_delta": {
+   "multimodal": {
+    "image_cache": {
+     "bytes_budget": 0,
+     "bytes_used": 0,
+     "entries": 0,
+     "evictions_total": 0,
+     "hits_total": 0,
+     "misses_total": 6
+    },
+    "image_requests_total": 6,
+    "max_encode_tiles_per_step": 0,
+    "tiles_encoded_total": 78
+   },
+   "scheduler": {
+    "cache_blocks_required": 408,
+    "cache_blocks_reused": 201,
+    "preemptions_total": 0,
+    "running": 0,
+    "waiting": 0
+   },
+   "server": {
+    "requests_total": 6
+   }
+  },
+  "version": "stub"
+ },
+ "started_utc": "2026-12-26T10:45:20Z",
+ "status": "complete",
+ "summary": {
+  "all": {
+   "cached_tokens": {
+    "max": 1072.0,
+    "mean": 536.0,
+    "metric": "cached_tokens",
+    "min": 0.0,
+    "n": 6,
+    "p50": 536.0,
+    "p90": 1072.0,
+    "p95": 1072.0,
+    "p99": 1072.0,
+    "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 536.0
+   },
+   "e2e_ms": {
+    "max": 7.201042004453484,
+    "mean": 6.891305500175804,
+    "metric": "e2e_ms",
+    "min": 6.492166001407895,
+    "n": 6,
+    "p50": 6.985041996813379,
+    "p90": 7.14520850306144,
+    "p95": 7.173125253757462,
+    "p99": 7.19545865431428,
+    "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.26010911678395504
+   },
+   "itl_ms": {
+    "max": 0.3243750034016557,
+    "mean": 0.2947151669003587,
+    "metric": "itl_ms",
+    "min": 0.28383299650158733,
+    "n": 18,
+    "p50": 0.29052050012978725,
+    "p90": 0.3123627000604756,
+    "p95": 0.3156276488880394,
+    "p99": 0.32262553249893244,
+    "p99_note": "n=18: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.010644830674753625
+   },
+   "n": 6,
+   "outcomes": {
+    "completed": 6
+   },
+   "prompt_tokens": {
+    "max": 1094.0,
+    "mean": 1093.0,
+    "metric": "prompt_tokens",
+    "min": 1092.0,
+    "n": 6,
+    "p50": 1093.0,
+    "p90": 1093.5,
+    "p95": 1093.75,
+    "p99": 1093.95,
+    "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.5773502691896257
+   },
+   "server_mm": {
+    "encode_ms": {
+     "max": 19.5,
+     "mean": 19.5,
+     "metric": "encode_ms",
+     "min": 19.5,
+     "n": 6,
+     "p50": 19.5,
+     "p90": 19.5,
+     "p95": 19.5,
+     "p99": 19.5,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "encode_wait_ms": {
+     "max": 0.0,
+     "mean": 0.0,
+     "metric": "encode_wait_ms",
+     "min": 0.0,
+     "n": 6,
+     "p50": 0.0,
+     "p90": 0.0,
+     "p95": 0.0,
+     "p99": 0.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_cache_hits": {
+     "max": 0.0,
+     "mean": 0.0,
+     "metric": "image_cache_hits",
+     "min": 0.0,
+     "n": 6,
+     "p50": 0.0,
+     "p90": 0.0,
+     "p95": 0.0,
+     "p99": 0.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_cache_misses": {
+     "max": 1.0,
+     "mean": 1.0,
+     "metric": "image_cache_misses",
+     "min": 1.0,
+     "n": 6,
+     "p50": 1.0,
+     "p90": 1.0,
+     "p95": 1.0,
+     "p99": 1.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_tokens": {
+     "max": 1053.0,
+     "mean": 1053.0,
+     "metric": "image_tokens",
+     "min": 1053.0,
+     "n": 6,
+     "p50": 1053.0,
+     "p90": 1053.0,
+     "p95": 1053.0,
+     "p99": 1053.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "images": {
+     "max": 1.0,
+     "mean": 1.0,
+     "metric": "images",
+     "min": 1.0,
+     "n": 6,
+     "p50": 1.0,
+     "p90": 1.0,
+     "p95": 1.0,
+     "p99": 1.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "prefill_ms": {
+     "max": 21.86,
+     "mean": 11.14,
+     "metric": "prefill_ms",
+     "min": 0.42,
+     "n": 6,
+     "p50": 11.139999999999999,
+     "p90": 21.86,
+     "p95": 21.86,
+     "p99": 21.86,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 10.713337481849434
+    },
+    "preprocess_ms": {
+     "max": 2.0,
+     "mean": 2.0,
+     "metric": "preprocess_ms",
+     "min": 2.0,
+     "n": 6,
+     "p50": 2.0,
+     "p90": 2.0,
+     "p95": 2.0,
+     "p99": 2.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "tiles": {
+     "max": 13.0,
+     "mean": 13.0,
+     "metric": "tiles",
+     "min": 13.0,
+     "n": 6,
+     "p50": 13.0,
+     "p90": 13.0,
+     "p95": 13.0,
+     "p99": 13.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    }
+   },
+   "tpot_ms": {
+    "max": 0.3051110009740417,
+    "mean": 0.29471516690035865,
+    "metric": "tpot_ms",
+    "min": 0.28750000152892125,
+    "n": 6,
+    "p50": 0.2929790001265549,
+    "p90": 0.3027013335668016,
+    "p95": 0.30390616727042163,
+    "p99": 0.3048700342333177,
+    "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.006406005539894272
+   },
+   "ttft_ms": {
+    "max": 5.717459003790282,
+    "mean": 5.415666833869182,
+    "metric": "ttft_ms",
+    "min": 5.014832997403573,
+    "n": 6,
+    "p50": 5.514374999620486,
+    "p90": 5.651271501847077,
+    "p95": 5.684365252818679,
+    "p99": 5.710840253595961,
+    "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.24987490829274814
+   }
+  },
+  "image": {
+   "cached_tokens": {
+    "max": 1072.0,
+    "mean": 536.0,
+    "metric": "cached_tokens",
+    "min": 0.0,
+    "n": 6,
+    "p50": 536.0,
+    "p90": 1072.0,
+    "p95": 1072.0,
+    "p99": 1072.0,
+    "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 536.0
+   },
+   "e2e_ms": {
+    "max": 7.201042004453484,
+    "mean": 6.891305500175804,
+    "metric": "e2e_ms",
+    "min": 6.492166001407895,
+    "n": 6,
+    "p50": 6.985041996813379,
+    "p90": 7.14520850306144,
+    "p95": 7.173125253757462,
+    "p99": 7.19545865431428,
+    "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.26010911678395504
+   },
+   "itl_ms": {
+    "max": 0.3243750034016557,
+    "mean": 0.2947151669003587,
+    "metric": "itl_ms",
+    "min": 0.28383299650158733,
+    "n": 18,
+    "p50": 0.29052050012978725,
+    "p90": 0.3123627000604756,
+    "p95": 0.3156276488880394,
+    "p99": 0.32262553249893244,
+    "p99_note": "n=18: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.010644830674753625
+   },
+   "n": 6,
+   "outcomes": {
+    "completed": 6
+   },
+   "prompt_tokens": {
+    "max": 1094.0,
+    "mean": 1093.0,
+    "metric": "prompt_tokens",
+    "min": 1092.0,
+    "n": 6,
+    "p50": 1093.0,
+    "p90": 1093.5,
+    "p95": 1093.75,
+    "p99": 1093.95,
+    "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.5773502691896257
+   },
+   "server_mm": {
+    "encode_ms": {
+     "max": 19.5,
+     "mean": 19.5,
+     "metric": "encode_ms",
+     "min": 19.5,
+     "n": 6,
+     "p50": 19.5,
+     "p90": 19.5,
+     "p95": 19.5,
+     "p99": 19.5,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "encode_wait_ms": {
+     "max": 0.0,
+     "mean": 0.0,
+     "metric": "encode_wait_ms",
+     "min": 0.0,
+     "n": 6,
+     "p50": 0.0,
+     "p90": 0.0,
+     "p95": 0.0,
+     "p99": 0.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_cache_hits": {
+     "max": 0.0,
+     "mean": 0.0,
+     "metric": "image_cache_hits",
+     "min": 0.0,
+     "n": 6,
+     "p50": 0.0,
+     "p90": 0.0,
+     "p95": 0.0,
+     "p99": 0.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_cache_misses": {
+     "max": 1.0,
+     "mean": 1.0,
+     "metric": "image_cache_misses",
+     "min": 1.0,
+     "n": 6,
+     "p50": 1.0,
+     "p90": 1.0,
+     "p95": 1.0,
+     "p99": 1.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_tokens": {
+     "max": 1053.0,
+     "mean": 1053.0,
+     "metric": "image_tokens",
+     "min": 1053.0,
+     "n": 6,
+     "p50": 1053.0,
+     "p90": 1053.0,
+     "p95": 1053.0,
+     "p99": 1053.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "images": {
+     "max": 1.0,
+     "mean": 1.0,
+     "metric": "images",
+     "min": 1.0,
+     "n": 6,
+     "p50": 1.0,
+     "p90": 1.0,
+     "p95": 1.0,
+     "p99": 1.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "prefill_ms": {
+     "max": 21.86,
+     "mean": 11.14,
+     "metric": "prefill_ms",
+     "min": 0.42,
+     "n": 6,
+     "p50": 11.139999999999999,
+     "p90": 21.86,
+     "p95": 21.86,
+     "p99": 21.86,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 10.713337481849434
+    },
+    "preprocess_ms": {
+     "max": 2.0,
+     "mean": 2.0,
+     "metric": "preprocess_ms",
+     "min": 2.0,
+     "n": 6,
+     "p50": 2.0,
+     "p90": 2.0,
+     "p95": 2.0,
+     "p99": 2.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "tiles": {
+     "max": 13.0,
+     "mean": 13.0,
+     "metric": "tiles",
+     "min": 13.0,
+     "n": 6,
+     "p50": 13.0,
+     "p90": 13.0,
+     "p95": 13.0,
+     "p99": 13.0,
+     "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    }
+   },
+   "tpot_ms": {
+    "max": 0.3051110009740417,
+    "mean": 0.29471516690035865,
+    "metric": "tpot_ms",
+    "min": 0.28750000152892125,
+    "n": 6,
+    "p50": 0.2929790001265549,
+    "p90": 0.3027013335668016,
+    "p95": 0.30390616727042163,
+    "p99": 0.3048700342333177,
+    "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.006406005539894272
+   },
+   "ttft_ms": {
+    "max": 5.717459003790282,
+    "mean": 5.415666833869182,
+    "metric": "ttft_ms",
+    "min": 5.014832997403573,
+    "n": 6,
+    "p50": 5.514374999620486,
+    "p90": 5.651271501847077,
+    "p95": 5.684365252818679,
+    "p99": 5.710840253595961,
+    "p99_note": "n=6: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.24987490829274814
+   }
+  },
+  "image_first_send": {
+   "cached_tokens": {
+    "max": 0.0,
+    "mean": 0.0,
+    "metric": "cached_tokens",
+    "min": 0.0,
+    "n": 3,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0
+   },
+   "e2e_ms": {
+    "max": 7.089375001669396,
+    "mean": 6.725569000991527,
+    "metric": "e2e_ms",
+    "min": 6.492166001407895,
+    "n": 3,
+    "p50": 6.59516599989729,
+    "p90": 6.990533201314975,
+    "p95": 7.039954101492185,
+    "p99": 7.079490821633954,
+    "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.2606637099394836
+   },
+   "itl_ms": {
+    "max": 0.3243750034016557,
+    "mean": 0.294115667606497,
+    "metric": "itl_ms",
+    "min": 0.28383299650158733,
+    "n": 9,
+    "p50": 0.28987500263610855,
+    "p90": 0.30514139943988994,
+    "p95": 0.3147582014207728,
+    "p99": 0.3224516430054791,
+    "p99_note": "n=9: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.011492846555275266
+   },
+   "n": 3,
+   "outcomes": {
+    "completed": 3
+   },
+   "prompt_tokens": {
+    "max": 1093.0,
+    "mean": 1092.6666666666667,
+    "metric": "prompt_tokens",
+    "min": 1092.0,
+    "n": 3,
+    "p50": 1093.0,
+    "p90": 1093.0,
+    "p95": 1093.0,
+    "p99": 1093.0,
+    "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.4714045207910317
+   },
+   "server_mm": {
+    "encode_ms": {
+     "max": 19.5,
+     "mean": 19.5,
+     "metric": "encode_ms",
+     "min": 19.5,
+     "n": 3,
+     "p50": 19.5,
+     "p90": 19.5,
+     "p95": 19.5,
+     "p99": 19.5,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "encode_wait_ms": {
+     "max": 0.0,
+     "mean": 0.0,
+     "metric": "encode_wait_ms",
+     "min": 0.0,
+     "n": 3,
+     "p50": 0.0,
+     "p90": 0.0,
+     "p95": 0.0,
+     "p99": 0.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_cache_hits": {
+     "max": 0.0,
+     "mean": 0.0,
+     "metric": "image_cache_hits",
+     "min": 0.0,
+     "n": 3,
+     "p50": 0.0,
+     "p90": 0.0,
+     "p95": 0.0,
+     "p99": 0.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_cache_misses": {
+     "max": 1.0,
+     "mean": 1.0,
+     "metric": "image_cache_misses",
+     "min": 1.0,
+     "n": 3,
+     "p50": 1.0,
+     "p90": 1.0,
+     "p95": 1.0,
+     "p99": 1.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_tokens": {
+     "max": 1053.0,
+     "mean": 1053.0,
+     "metric": "image_tokens",
+     "min": 1053.0,
+     "n": 3,
+     "p50": 1053.0,
+     "p90": 1053.0,
+     "p95": 1053.0,
+     "p99": 1053.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "images": {
+     "max": 1.0,
+     "mean": 1.0,
+     "metric": "images",
+     "min": 1.0,
+     "n": 3,
+     "p50": 1.0,
+     "p90": 1.0,
+     "p95": 1.0,
+     "p99": 1.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "prefill_ms": {
+     "max": 21.86,
+     "mean": 21.853333333333335,
+     "metric": "prefill_ms",
+     "min": 21.84,
+     "n": 3,
+     "p50": 21.86,
+     "p90": 21.86,
+     "p95": 21.86,
+     "p99": 21.86,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.009428090415820432
+    },
+    "preprocess_ms": {
+     "max": 2.0,
+     "mean": 2.0,
+     "metric": "preprocess_ms",
+     "min": 2.0,
+     "n": 3,
+     "p50": 2.0,
+     "p90": 2.0,
+     "p95": 2.0,
+     "p99": 2.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "tiles": {
+     "max": 13.0,
+     "mean": 13.0,
+     "metric": "tiles",
+     "min": 13.0,
+     "n": 3,
+     "p50": 13.0,
+     "p90": 13.0,
+     "p95": 13.0,
+     "p99": 13.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    }
+   },
+   "tpot_ms": {
+    "max": 0.3051110009740417,
+    "mean": 0.29411566760649693,
+    "metric": "tpot_ms",
+    "min": 0.28750000152892125,
+    "n": 3,
+    "p50": 0.28973600031652796,
+    "p90": 0.30203600084253895,
+    "p95": 0.30357350090829033,
+    "p99": 0.3048035009608914,
+    "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.007828279484966736
+   },
+   "ttft_ms": {
+    "max": 5.585083999903873,
+    "mean": 5.249264000061278,
+    "metric": "ttft_ms",
+    "min": 5.014832997403573,
+    "n": 3,
+    "p50": 5.14787500287639,
+    "p90": 5.497642200498376,
+    "p95": 5.541363100201124,
+    "p99": 5.576339819963323,
+    "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.2435930322289852
+   }
+  },
+  "image_repeat": {
+   "cached_tokens": {
+    "max": 1072.0,
+    "mean": 1072.0,
+    "metric": "cached_tokens",
+    "min": 1072.0,
+    "n": 3,
+    "p50": 1072.0,
+    "p90": 1072.0,
+    "p95": 1072.0,
+    "p99": 1072.0,
+    "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0
+   },
+   "e2e_ms": {
+    "max": 7.201042004453484,
+    "mean": 7.057041999360081,
+    "metric": "e2e_ms",
+    "min": 6.929416995262727,
+    "n": 3,
+    "p50": 7.040666998364031,
+    "p90": 7.168967003235593,
+    "p95": 7.185004503844539,
+    "p99": 7.197834504331695,
+    "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.11149332385898016
+   },
+   "itl_ms": {
+    "max": 0.3140839980915189,
+    "mean": 0.29531466619422037,
+    "metric": "itl_ms",
+    "min": 0.2854999984265305,
+    "n": 9,
+    "p50": 0.29154100047890097,
+    "p90": 0.31211680034175515,
+    "p95": 0.313100399216637,
+    "p99": 0.3138872783165425,
+    "p99_note": "n=9: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.009686099289113625
+   },
+   "n": 3,
+   "outcomes": {
+    "completed": 3
+   },
+   "prompt_tokens": {
+    "max": 1094.0,
+    "mean": 1093.3333333333333,
+    "metric": "prompt_tokens",
+    "min": 1093.0,
+    "n": 3,
+    "p50": 1093.0,
+    "p90": 1093.8,
+    "p95": 1093.9,
+    "p99": 1093.98,
+    "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.4714045207910317
+   },
+   "server_mm": {
+    "encode_ms": {
+     "max": 19.5,
+     "mean": 19.5,
+     "metric": "encode_ms",
+     "min": 19.5,
+     "n": 3,
+     "p50": 19.5,
+     "p90": 19.5,
+     "p95": 19.5,
+     "p99": 19.5,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "encode_wait_ms": {
+     "max": 0.0,
+     "mean": 0.0,
+     "metric": "encode_wait_ms",
+     "min": 0.0,
+     "n": 3,
+     "p50": 0.0,
+     "p90": 0.0,
+     "p95": 0.0,
+     "p99": 0.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_cache_hits": {
+     "max": 0.0,
+     "mean": 0.0,
+     "metric": "image_cache_hits",
+     "min": 0.0,
+     "n": 3,
+     "p50": 0.0,
+     "p90": 0.0,
+     "p95": 0.0,
+     "p99": 0.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_cache_misses": {
+     "max": 1.0,
+     "mean": 1.0,
+     "metric": "image_cache_misses",
+     "min": 1.0,
+     "n": 3,
+     "p50": 1.0,
+     "p90": 1.0,
+     "p95": 1.0,
+     "p99": 1.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "image_tokens": {
+     "max": 1053.0,
+     "mean": 1053.0,
+     "metric": "image_tokens",
+     "min": 1053.0,
+     "n": 3,
+     "p50": 1053.0,
+     "p90": 1053.0,
+     "p95": 1053.0,
+     "p99": 1053.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "images": {
+     "max": 1.0,
+     "mean": 1.0,
+     "metric": "images",
+     "min": 1.0,
+     "n": 3,
+     "p50": 1.0,
+     "p90": 1.0,
+     "p95": 1.0,
+     "p99": 1.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "prefill_ms": {
+     "max": 0.44,
+     "mean": 0.4266666666666667,
+     "metric": "prefill_ms",
+     "min": 0.42,
+     "n": 3,
+     "p50": 0.42,
+     "p90": 0.436,
+     "p95": 0.438,
+     "p99": 0.4396,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.009428090415820642
+    },
+    "preprocess_ms": {
+     "max": 2.0,
+     "mean": 2.0,
+     "metric": "preprocess_ms",
+     "min": 2.0,
+     "n": 3,
+     "p50": 2.0,
+     "p90": 2.0,
+     "p95": 2.0,
+     "p99": 2.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    },
+    "tiles": {
+     "max": 13.0,
+     "mean": 13.0,
+     "metric": "tiles",
+     "min": 13.0,
+     "n": 3,
+     "p50": 13.0,
+     "p90": 13.0,
+     "p95": 13.0,
+     "p99": 13.0,
+     "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+     "p99_resolvable": false,
+     "percentile_method": "linear interpolation between order statistics",
+     "stdev": 0.0
+    }
+   },
+   "tpot_ms": {
+    "max": 0.30029166615956154,
+    "mean": 0.29531466619422037,
+    "metric": "tpot_ms",
+    "min": 0.2894303324865177,
+    "n": 3,
+    "p50": 0.2962219999365819,
+    "p90": 0.2994777329149656,
+    "p95": 0.2998846995372636,
+    "p99": 0.30021027283510193,
+    "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.004480296357706683
+   },
+   "ttft_ms": {
+    "max": 5.717459003790282,
+    "mean": 5.582069667677085,
+    "metric": "ttft_ms",
+    "min": 5.475792000652291,
+    "n": 3,
+    "p50": 5.552957998588681,
+    "p90": 5.684558802749962,
+    "p95": 5.701008903270122,
+    "p99": 5.71416898368625,
+    "p99_note": "n=3: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.10078476094879603
+   }
+  },
+  "requests_completed": 6,
+  "requests_total": 6,
+  "steady_completed_fraction": 1.0,
+  "steady_requests": 6
+ },
+ "validity": {
+  "reasons": [
+   "dry run against a stub server: not a measurement"
+  ],
+  "valid": false
+ },
+ "wall_seconds": 0.04345087499677902,
+ "workload": {
+  "fingerprint": "f989069cda623194f4da5929710dd6c5",
+  "manifest_seed": 20261225,
+  "name": "image_first_newq",
+  "realized": {
+   "degeneracy_warnings": [],
+   "distinct_images": 3,
+   "expected_cache_hit_rate_note": "repeat_rate is the hit rate of an image cache that is empty at the start, never evicts, and has finished encoding an image before its repeat arrives. The server's own hit counters are the measurement.",
+   "image_fraction": 1.0,
+   "image_send_counts_top10": [
+    3,
+    2,
+    1
+   ],
+   "image_slots": 6,
+   "image_tokens": {
+    "cv": 0.0,
+    "max": 1053,
+    "mean": 1053.0,
+    "min": 1053,
+    "n": 6,
+    "p50": 1053.0,
+    "p90": 1053.0,
+    "p99": 1053.0,
+    "p99_over_p50": 1.0,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0
+   },
+   "n_image_requests": 6,
+   "n_requests": 6,
+   "n_text_requests": 0,
+   "repeat_rate": 0.5,
+   "repeat_slots": 3,
+   "tiles": {
+    "cv": 0.0,
+    "max": 13,
+    "mean": 13.0,
+    "min": 13,
+    "n": 6,
+    "p50": 13.0,
+    "p90": 13.0,
+    "p99": 13.0,
+    "p99_over_p50": 1.0,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0
+   },
+   "top_image_share": 0.5
+  },
+  "requested": {
+   "image_fraction": 1.0,
+   "image_offset": 11,
+   "image_position": "image_first",
+   "images_per_request": 1,
+   "longest_edge": null,
+   "max_tokens": 4,
+   "n_requests": 6,
+   "name": "image_first_newq",
+   "popular_set": 10,
+   "question_mode": "unique",
+   "repeat_mode": "fixed",
+   "repeat_pool": 0,
+   "repeat_rate": 0.5,
+   "seed": 20261225,
+   "system_prompt": null,
+   "text_prompt_words": 16,
+   "turns": 1,
+   "zipf_s": 1.1
+  }
+ }
+}

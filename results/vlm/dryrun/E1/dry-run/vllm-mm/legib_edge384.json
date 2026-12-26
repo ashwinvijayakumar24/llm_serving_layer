@@ -1,0 +1,853 @@
+{
+ "arm": "vllm-mm",
+ "config": {
+  "group": "cold",
+  "image_offset": 158,
+  "images_synthetic": true,
+  "legibility_images": {
+   "n": 5,
+   "note": "some pictures are blank placeholders (dry run or Pillow missing); exact-match scores from this file mean nothing",
+   "rendered_with_pillow": 0
+  },
+  "loadgen": {
+   "capture_text": true,
+   "drain_s": 0.02,
+   "drift_percentile": 99.0,
+   "duration_s": 0.08,
+   "extra_body": {
+    "stream_options": {
+     "include_usage": true
+    }
+   },
+   "ignore_eos": false,
+   "inflight_sample_interval_s": 0.05,
+   "loop_model": "OPEN \u2014 dispatch schedule is independent of responses",
+   "max_concurrency": 0,
+   "max_dispatch_drift_ms": 50.0,
+   "model": "smolvlm2",
+   "name": "vlm_legib_edge384",
+   "output_max_tokens": 2048,
+   "output_mean_tokens": 128,
+   "output_sigma": 1.0,
+   "process": "poisson",
+   "prompt_cap_tokens": 8000,
+   "prompt_mean_tokens": 256,
+   "prompt_prefix": "You are a helpful assistant. Answer concisely.",
+   "prompt_sigma": 0.8,
+   "prompt_unit": "word",
+   "rate_rps": 1.0,
+   "request_timeout_s": 120.0,
+   "seed": 20261225,
+   "slo_itl_ms": 100.0,
+   "slo_itl_percentile": 95.0,
+   "slo_ttft_ms": 2000.0,
+   "stationarity_tolerance": 0.25,
+   "url": "http://stub/v1/chat/completions",
+   "warmup_s": 0.02
+  },
+  "params": {
+   "font_px": [
+    12,
+    16,
+    24,
+    32,
+    48
+   ],
+   "longest_edge": 384
+  },
+  "point": {
+   "drain_s": 0.02,
+   "duration_s": 0.08,
+   "engines": [
+    "ours",
+    "vllm"
+   ],
+   "group": "cold",
+   "ignore_eos": false,
+   "label": "legib_edge384",
+   "mode": "legibility",
+   "params": {
+    "font_px": [
+     12,
+     16,
+     24,
+     32,
+     48
+    ],
+    "longest_edge": 384
+   },
+   "rate_rps": null,
+   "series": null,
+   "system_prompt_tokens": null,
+   "warmup_s": 0.02,
+   "workload": {
+    "image_fraction": 1.0,
+    "image_offset": 0,
+    "image_position": "image_first",
+    "images_per_request": 1,
+    "longest_edge": 384,
+    "max_tokens": 4,
+    "n_requests": 5,
+    "name": "vlm",
+    "popular_set": 10,
+    "question_mode": "unique",
+    "repeat_mode": "none",
+    "repeat_pool": 0,
+    "repeat_rate": 0.0,
+    "seed": 0,
+    "system_prompt": null,
+    "text_prompt_words": 16,
+    "turns": 1,
+    "zipf_s": 1.1
+   }
+  },
+  "request_format": {
+   "image": "OpenAI chat image_url content part, base64 data URL of the file bytes",
+   "longest_edge": "mm_processor_kwargs.size.longest_edge, omitted at the default",
+   "stream_options": {
+    "include_usage": true
+   }
+  },
+  "server_env_requested": {},
+  "system_prompt": null
+ },
+ "dry_run": true,
+ "engine": "vllm",
+ "experiment": "E1",
+ "fingerprint": "ecd6083d3cc9f0cb3b5c3def",
+ "kind": "vlm_point",
+ "loadgen": null,
+ "mode": "legibility",
+ "point": "legib_edge384",
+ "prediction": {
+  "file": "docs/vlm/PREDICTIONS.md",
+  "file_last_commit": "5b1a0b66da2ccb5922923510b26516980e1698e4",
+  "file_sha256": "6b36bff4628dbca0ab16bed480485a07ffe28199af0ce4a9c5d13f8c4426921c",
+  "text": "Token counts match `tiles.py` exactly. Encoder time grows linearly with tiles. At default settings GPU encoding takes 1.5 to 2.5 times as long as prefill. CPU preprocessing is the largest or second-largest stage. Time to first token is 8 to 15 times that of a 50-token text request. Reading small text drops sharply at 81 tokens per image"
+ },
+ "provenance": {
+  "command": [
+   "bench/run_vlm.py",
+   "E1,E2,E6",
+   "--engine",
+   "vllm",
+   "--dry-run",
+   "--out",
+   "results/vlm/dryrun",
+   "--tag",
+   "local"
+  ],
+  "cuda_version": null,
+  "engine_sha": "a3d0ab80f41d8ad834a385fa81744574e31b2eed",
+  "engine_tag": "v0.2.1",
+  "flashinfer_version": null,
+  "git_commit": "4a0b3884e3f3e51b3d8834f221365a3c43ac199b",
+  "git_dirty": true,
+  "gpu_count": null,
+  "gpu_name": null,
+  "hostname": "ipsec-10-2-129-2.vpn.gatech.edu",
+  "platform": "macOS-27.3.1-arm64-arm-64bit-Mach-O",
+  "python_version": "3.13.7",
+  "repo_dirty": true,
+  "repo_sha": "4a0b3884e3f3e51b3d8834f221365a3c43ac199b",
+  "seed": 20261225,
+  "slurm_job_id": null,
+  "slurm_node": null,
+  "slurm_partition": null,
+  "slurm_qos": null,
+  "timestamp_utc": "2026-12-26T10:45:29.220157+00:00",
+  "torch_version": "2.12.0",
+  "versions": {
+   "flashinfer-python": null,
+   "httpx": "0.28.1",
+   "numpy": "2.4.2",
+   "pillow": "12.1.1",
+   "python": "3.13.7",
+   "tokenizers": "0.22.2",
+   "torch": "2.12.0",
+   "transformers": "5.10.1",
+   "vllm": null
+  }
+ },
+ "question": "What does one image cost, by stage?",
+ "requests": [
+  {
+   "actual_send_time": 4.250003257766366e-06,
+   "cached_tokens": 0,
+   "completion_tokens": 3,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.003916000423487276,
+   "e2e_ms": 2.7642499990179203,
+   "empty_chunks": 2,
+   "error": null,
+   "exact_match": false,
+   "finish_reason": "length",
+   "intended_send_time": 3.3400283427909017e-07,
+   "itl_max_ms": 0.28145899705123156,
+   "kind": "legibility",
+   "max_tokens": 4,
+   "outcome": "completed",
+   "output_tokens": 3,
+   "phase": "steady",
+   "prompt_chars": 61,
+   "prompt_tokens": 98,
+   "request_id": 0,
+   "server_mm": null,
+   "status_code": 200,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "expected_text": "PRJ9VE",
+    "font_px": 12,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 84,
+      "file_name": "legibility_000.png",
+      "image_tokens": 81,
+      "is_repeat": false,
+      "sha256": "1b11da45fec744a814b1c0e732af402d6cfdd9e128e46e278c2394d685b22d59",
+      "tiles": 1
+     }
+    ],
+    "kind": "legibility",
+    "longest_edge": 384,
+    "turn_index": 0
+   },
+   "text": "t0 t1 t2 ",
+   "tpot_ms": 0.27981249877484515,
+   "ttft_ms": 1.6575409972574562,
+   "usage": {
+    "completion_tokens": 3,
+    "prompt_tokens": 98,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 101
+   }
+  },
+  {
+   "actual_send_time": 0.003047874997719191,
+   "cached_tokens": 0,
+   "completion_tokens": 3,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.0037909994716756046,
+   "e2e_ms": 2.7673750009853393,
+   "empty_chunks": 2,
+   "error": null,
+   "exact_match": false,
+   "finish_reason": "length",
+   "intended_send_time": 0.0030440839982475154,
+   "itl_max_ms": 0.2779589995043352,
+   "kind": "legibility",
+   "max_tokens": 4,
+   "outcome": "completed",
+   "output_tokens": 3,
+   "phase": "steady",
+   "prompt_chars": 61,
+   "prompt_tokens": 98,
+   "request_id": 1,
+   "server_mm": null,
+   "status_code": 200,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "expected_text": "P5EGH4",
+    "font_px": 16,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 84,
+      "file_name": "legibility_001.png",
+      "image_tokens": 81,
+      "is_repeat": false,
+      "sha256": "5f4f9d773fbcc6749a155b00d989af8855ae473ad28026c4c4abc3e7e40d2cf5",
+      "tiles": 1
+     }
+    ],
+    "kind": "legibility",
+    "longest_edge": 384,
+    "turn_index": 0
+   },
+   "text": "t0 t1 t2 ",
+   "tpot_ms": 0.27735450203181244,
+   "ttft_ms": 1.663791001192294,
+   "usage": {
+    "completion_tokens": 3,
+    "prompt_tokens": 98,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 101
+   }
+  },
+  {
+   "actual_send_time": 0.006096208999224473,
+   "cached_tokens": 0,
+   "completion_tokens": 3,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.0039590013329871,
+   "e2e_ms": 2.7735840048990212,
+   "empty_chunks": 2,
+   "error": null,
+   "exact_match": false,
+   "finish_reason": "length",
+   "intended_send_time": 0.006092249997891486,
+   "itl_max_ms": 0.27758299984270707,
+   "kind": "legibility",
+   "max_tokens": 4,
+   "outcome": "completed",
+   "output_tokens": 3,
+   "phase": "steady",
+   "prompt_chars": 61,
+   "prompt_tokens": 98,
+   "request_id": 2,
+   "server_mm": null,
+   "status_code": 200,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "expected_text": "CVX33U",
+    "font_px": 24,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 84,
+      "file_name": "legibility_002.png",
+      "image_tokens": 81,
+      "is_repeat": false,
+      "sha256": "654df69405f1bc1a22e5871ce33973ed0346b4528a320d9416798665399188b7",
+      "tiles": 1
+     }
+    ],
+    "kind": "legibility",
+    "longest_edge": 384,
+    "turn_index": 0
+   },
+   "text": "t0 t1 t2 ",
+   "tpot_ms": 0.2772705011011567,
+   "ttft_ms": 1.6589590013609268,
+   "usage": {
+    "completion_tokens": 3,
+    "prompt_tokens": 98,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 101
+   }
+  },
+  {
+   "actual_send_time": 0.009148124998318963,
+   "cached_tokens": 0,
+   "completion_tokens": 3,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.0036659985198639333,
+   "e2e_ms": 2.8548330010380596,
+   "empty_chunks": 2,
+   "error": null,
+   "exact_match": false,
+   "finish_reason": "length",
+   "intended_send_time": 0.009144458999799099,
+   "itl_max_ms": 0.28083299548598006,
+   "kind": "legibility",
+   "max_tokens": 4,
+   "outcome": "completed",
+   "output_tokens": 3,
+   "phase": "steady",
+   "prompt_chars": 61,
+   "prompt_tokens": 98,
+   "request_id": 3,
+   "server_mm": null,
+   "status_code": 200,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "expected_text": "5TL5DU",
+    "font_px": 32,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 84,
+      "file_name": "legibility_003.png",
+      "image_tokens": 81,
+      "is_repeat": false,
+      "sha256": "f0c1bab0a61f47b09acd6a8848fdf23fbdfc1c396c222bc5d0edfe21ddd6891b",
+      "tiles": 1
+     }
+    ],
+    "kind": "legibility",
+    "longest_edge": 384,
+    "turn_index": 0
+   },
+   "text": "t0 t1 t2 ",
+   "tpot_ms": 0.2787704979709815,
+   "ttft_ms": 1.7481250033597462,
+   "usage": {
+    "completion_tokens": 3,
+    "prompt_tokens": 98,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 101
+   }
+  },
+  {
+   "actual_send_time": 0.01228475000243634,
+   "cached_tokens": 0,
+   "completion_tokens": 3,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.0037080026231706142,
+   "e2e_ms": 2.7741669982788153,
+   "empty_chunks": 2,
+   "error": null,
+   "exact_match": false,
+   "finish_reason": "length",
+   "intended_send_time": 0.01228104199981317,
+   "itl_max_ms": 0.27679200138663873,
+   "kind": "legibility",
+   "max_tokens": 4,
+   "outcome": "completed",
+   "output_tokens": 3,
+   "phase": "steady",
+   "prompt_chars": 61,
+   "prompt_tokens": 98,
+   "request_id": 4,
+   "server_mm": null,
+   "status_code": 200,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "expected_text": "468FUA",
+    "font_px": 48,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 84,
+      "file_name": "legibility_004.png",
+      "image_tokens": 81,
+      "is_repeat": false,
+      "sha256": "34e95624ff6f7093af9f466e79b8b48b3b329e1a765fc445cc5076d86966a38d",
+      "tiles": 1
+     }
+    ],
+    "kind": "legibility",
+    "longest_edge": 384,
+    "turn_index": 0
+   },
+   "text": "t0 t1 t2 ",
+   "tpot_ms": 0.2763960001175292,
+   "ttft_ms": 1.6638750021229498,
+   "usage": {
+    "completion_tokens": 3,
+    "prompt_tokens": 98,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 101
+   }
+  }
+ ],
+ "samples": {
+  "itl_ms_image": [],
+  "itl_ms_text": []
+ },
+ "schema_version": 1,
+ "seed": 20261225,
+ "server": {
+  "counters": {
+   "evictions": null,
+   "preemptions": 0.0,
+   "prefix_hit_rate": 0.0,
+   "raw": {
+    "after": {
+     "scheduler": {
+      "cache_blocks_required": 1043,
+      "cache_blocks_reused": 0,
+      "preemptions_total": 0,
+      "running": 0,
+      "waiting": 0
+     },
+     "server": {
+      "requests_total": 38
+     }
+    },
+    "before": {
+     "scheduler": {
+      "cache_blocks_required": 1013,
+      "cache_blocks_reused": 0,
+      "preemptions_total": 0,
+      "running": 0,
+      "waiting": 0
+     },
+     "server": {
+      "requests_total": 33
+     }
+    },
+    "definitions": {
+     "evictions": "delta scheduler.cache_evictions (radix block evictions); None when the prefix cache is off",
+     "preemptions": "delta scheduler.preemptions_total",
+     "prefix_hit_rate": "delta cache_blocks_reused / delta cache_blocks_required (BLOCK granularity)"
+    }
+   }
+  },
+  "launch": {
+   "env": {},
+   "group": "default",
+   "kind": "stub",
+   "warmup": [
+    {
+     "error": null,
+     "outcome": "completed",
+     "ttft_ms": 2.223084004072007
+    },
+    {
+     "error": null,
+     "outcome": "completed",
+     "ttft_ms": 1.467540998419281
+    },
+    {
+     "error": null,
+     "outcome": "completed",
+     "ttft_ms": 5.76441700104624
+    }
+   ]
+  },
+  "metrics_after": {
+   "scheduler": {
+    "cache_blocks_required": 1043,
+    "cache_blocks_reused": 0,
+    "preemptions_total": 0,
+    "running": 0,
+    "waiting": 0
+   },
+   "server": {
+    "requests_total": 38
+   }
+  },
+  "metrics_before": {
+   "scheduler": {
+    "cache_blocks_required": 1013,
+    "cache_blocks_reused": 0,
+    "preemptions_total": 0,
+    "running": 0,
+    "waiting": 0
+   },
+   "server": {
+    "requests_total": 33
+   }
+  },
+  "metrics_delta": {
+   "scheduler": {
+    "cache_blocks_required": 30,
+    "cache_blocks_reused": 0,
+    "preemptions_total": 0,
+    "running": 0,
+    "waiting": 0
+   },
+   "server": {
+    "requests_total": 5
+   }
+  },
+  "version": "stub"
+ },
+ "started_utc": "2026-12-26T10:45:29Z",
+ "status": "complete",
+ "summary": {
+  "all": {
+   "cached_tokens": {
+    "max": 0.0,
+    "mean": 0.0,
+    "metric": "cached_tokens",
+    "min": 0.0,
+    "n": 5,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "p99_note": "n=5: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0
+   },
+   "e2e_ms": {
+    "max": 2.8548330010380596,
+    "mean": 2.786841800843831,
+    "metric": "e2e_ms",
+    "min": 2.7642499990179203,
+    "n": 5,
+    "p50": 2.7735840048990212,
+    "p90": 2.822566599934362,
+    "p95": 2.8386998004862107,
+    "p99": 2.85160636092769,
+    "p99_note": "n=5: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.03420107859030123
+   },
+   "itl_ms": {
+    "max": 0.28145899705123156,
+    "mean": 0.277920799999265,
+    "metric": "itl_ms",
+    "min": 0.27599999884841964,
+    "n": 10,
+    "p50": 0.2772705011011567,
+    "p90": 0.2808955956425052,
+    "p95": 0.2811772963468684,
+    "p99": 0.28140265691035893,
+    "p99_note": "n=10: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0017293842754718162
+   },
+   "n": 5,
+   "outcomes": {
+    "completed": 5
+   },
+   "prompt_tokens": {
+    "max": 98.0,
+    "mean": 98.0,
+    "metric": "prompt_tokens",
+    "min": 98.0,
+    "n": 5,
+    "p50": 98.0,
+    "p90": 98.0,
+    "p95": 98.0,
+    "p99": 98.0,
+    "p99_note": "n=5: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0
+   },
+   "server_mm": {},
+   "tpot_ms": {
+    "max": 0.27981249877484515,
+    "mean": 0.277920799999265,
+    "metric": "tpot_ms",
+    "min": 0.2763960001175292,
+    "n": 5,
+    "p50": 0.27735450203181244,
+    "p90": 0.2793956984532997,
+    "p95": 0.2796040986140724,
+    "p99": 0.2797708187426906,
+    "p99_note": "n=5: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0012140105127085147
+   },
+   "ttft_ms": {
+    "max": 1.7481250033597462,
+    "mean": 1.6784582010586746,
+    "metric": "ttft_ms",
+    "min": 1.6575409972574562,
+    "n": 5,
+    "p50": 1.663791001192294,
+    "p90": 1.7144250028650276,
+    "p95": 1.731275003112387,
+    "p99": 1.7447550033102743,
+    "p99_note": "n=5: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.03492565816041332
+   }
+  },
+  "image_first_send": {
+   "cached_tokens": {
+    "max": 0.0,
+    "mean": 0.0,
+    "metric": "cached_tokens",
+    "min": 0.0,
+    "n": 5,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "p99_note": "n=5: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0
+   },
+   "e2e_ms": {
+    "max": 2.8548330010380596,
+    "mean": 2.786841800843831,
+    "metric": "e2e_ms",
+    "min": 2.7642499990179203,
+    "n": 5,
+    "p50": 2.7735840048990212,
+    "p90": 2.822566599934362,
+    "p95": 2.8386998004862107,
+    "p99": 2.85160636092769,
+    "p99_note": "n=5: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.03420107859030123
+   },
+   "itl_ms": {
+    "max": 0.28145899705123156,
+    "mean": 0.277920799999265,
+    "metric": "itl_ms",
+    "min": 0.27599999884841964,
+    "n": 10,
+    "p50": 0.2772705011011567,
+    "p90": 0.2808955956425052,
+    "p95": 0.2811772963468684,
+    "p99": 0.28140265691035893,
+    "p99_note": "n=10: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0017293842754718162
+   },
+   "n": 5,
+   "outcomes": {
+    "completed": 5
+   },
+   "prompt_tokens": {
+    "max": 98.0,
+    "mean": 98.0,
+    "metric": "prompt_tokens",
+    "min": 98.0,
+    "n": 5,
+    "p50": 98.0,
+    "p90": 98.0,
+    "p95": 98.0,
+    "p99": 98.0,
+    "p99_note": "n=5: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0
+   },
+   "server_mm": {},
+   "tpot_ms": {
+    "max": 0.27981249877484515,
+    "mean": 0.277920799999265,
+    "metric": "tpot_ms",
+    "min": 0.2763960001175292,
+    "n": 5,
+    "p50": 0.27735450203181244,
+    "p90": 0.2793956984532997,
+    "p95": 0.2796040986140724,
+    "p99": 0.2797708187426906,
+    "p99_note": "n=5: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.0012140105127085147
+   },
+   "ttft_ms": {
+    "max": 1.7481250033597462,
+    "mean": 1.6784582010586746,
+    "metric": "ttft_ms",
+    "min": 1.6575409972574562,
+    "n": 5,
+    "p50": 1.663791001192294,
+    "p90": 1.7144250028650276,
+    "p95": 1.731275003112387,
+    "p99": 1.7447550033102743,
+    "p99_note": "n=5: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.03492565816041332
+   }
+  },
+  "image_repeat": {
+   "cached_tokens": {
+    "metric": "cached_tokens",
+    "n": 0,
+    "note": "no samples"
+   },
+   "e2e_ms": {
+    "metric": "e2e_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "itl_ms": {
+    "metric": "itl_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "n": 0,
+   "outcomes": {},
+   "prompt_tokens": {
+    "metric": "prompt_tokens",
+    "n": 0,
+    "note": "no samples"
+   },
+   "server_mm": {},
+   "tpot_ms": {
+    "metric": "tpot_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "ttft_ms": {
+    "metric": "ttft_ms",
+    "n": 0,
+    "note": "no samples"
+   }
+  },
+  "legibility": {
+   "by_font_px": {
+    "12": {
+     "exact_match_rate": 0.0,
+     "n": 1
+    },
+    "16": {
+     "exact_match_rate": 0.0,
+     "n": 1
+    },
+    "24": {
+     "exact_match_rate": 0.0,
+     "n": 1
+    },
+    "32": {
+     "exact_match_rate": 0.0,
+     "n": 1
+    },
+    "48": {
+     "exact_match_rate": 0.0,
+     "n": 1
+    }
+   },
+   "exact_match_rate": 0.0,
+   "n": 5
+  },
+  "requests_completed": 5,
+  "requests_total": 5,
+  "steady_completed_fraction": 1.0,
+  "steady_requests": 5
+ },
+ "validity": {
+  "reasons": [
+   "dry run against a stub server: not a measurement"
+  ],
+  "valid": false
+ },
+ "wall_seconds": 0.01533479100180557,
+ "workload": {
+  "fingerprint": null,
+  "manifest_seed": null,
+  "name": "legib_edge384",
+  "realized": {
+   "n": 5,
+   "note": "some pictures are blank placeholders (dry run or Pillow missing); exact-match scores from this file mean nothing",
+   "rendered_with_pillow": 0
+  },
+  "requested": {
+   "image_fraction": 1.0,
+   "image_offset": 158,
+   "image_position": "image_first",
+   "images_per_request": 1,
+   "longest_edge": 384,
+   "max_tokens": 4,
+   "n_requests": 5,
+   "name": "legib_edge384",
+   "popular_set": 10,
+   "question_mode": "unique",
+   "repeat_mode": "none",
+   "repeat_pool": 0,
+   "repeat_rate": 0.0,
+   "seed": 20261225,
+   "system_prompt": null,
+   "text_prompt_words": 16,
+   "turns": 1,
+   "zipf_s": 1.1
+  }
+ }
+}
