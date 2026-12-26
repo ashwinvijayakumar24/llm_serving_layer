@@ -153,3 +153,32 @@ from the vision encoder.
 - **Action:** process checks use a pattern that cannot match itself
   (`[h]f_reference`), waits watch for a result file or a Slurm job state, and
   SSH calls are spaced out and carry keep-alive timeouts.
+
+## V-010 — correction to V-008: the processor check did finish, and it passed
+
+- **When / where:** 2026-12-25, PACE login node.
+- **What:** V-008 says the check never finished. That was wrong. The result
+  file appeared at 16:46, about 25 minutes after the start, after I had stopped
+  looking. All 60 probe cases match `serving/multimodal/tiles.py` (0
+  mismatches), and the 640 x 480 example prompt is 1,097 tokens, as predicted.
+- **Why it matters:** the tile arithmetic is confirmed against the real
+  processor (transformers 5.17.0). The slowness finding in V-008 still holds.
+- **Action:** the result is at `results/vlm/m0/login/processor_check.json` on
+  the cluster and will be committed with the other M0 results.
+
+## V-011 — a half-precision Hugging Face model does not use position ids 0 to 728
+
+- **When / where:** 2026-12-25, development Mac, transformers 5.10.1, found
+  while writing the vision encoder.
+- **What:** `SmolVLMVisionEmbeddings.forward` casts patch coordinates to the
+  model's number format before bucketing them, while the bucket boundaries stay
+  in fp32. In fp32 the position ids are 0 to 728. In fp16, 560 of the 729
+  positions get a repeated or shifted id (a row starts 0, 1, 2, 2, 4, 4, 5, 7).
+  In bf16, 288 positions are wrong. Not yet checked on transformers 5.17.0.
+- **Why it matters:** gate G2 compares our output with Hugging Face fp16
+  token by token. If our encoder uses the correct ids (0 to 728) and the
+  reference does not, a mismatch could be the reference's rounding, not our bug.
+- **Action:** `encode_images` defaults to 0 to 728 and accepts explicit ids;
+  `hf_position_ids(dtype)` reproduces the Hugging Face arithmetic. The G1 gate
+  measures fp16 both ways (`same_ids` and `arange`) and records the ids Hugging
+  Face used at run time. The choice of reference for G2 is made after G1 runs.
