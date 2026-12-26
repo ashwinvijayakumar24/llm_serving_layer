@@ -177,8 +177,9 @@ def main() -> int:
            "new_over_old": ratio, "all_runs_clean": clean, "same_token_counts_every_run": same_work,
            "pass": passed}
     (args.out / "text_throughput.json").write_text(json.dumps(out, indent=2))
-    print(f"\nmedian tok/s old {med['old']:.1f} (range {spread['old'][0]:.1f}-{spread['old'][1]:.1f})"
-          f"  new {med['new']:.1f} (range {spread['new'][0]:.1f}-{spread['new'][1]:.1f})"
+    lo, hi = spread["old"], spread["new"]
+    print(f"\nmedian tok/s old {med['old']:.1f} (range {lo[0]:.1f}-{lo[1]:.1f})"
+          f"  new {med['new']:.1f} (range {hi[0]:.1f}-{hi[1]:.1f})"
           f"  new/old {ratio:.4f}  same token counts every run: {same_work}")
     print("TEXT THROUGHPUT " + ("PASS" if passed else "FAIL"))
     return 0 if passed else 1
