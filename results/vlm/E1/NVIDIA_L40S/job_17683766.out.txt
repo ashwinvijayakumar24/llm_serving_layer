@@ -1,0 +1,64 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-26-2026 08:10:50
+Job ID:    17683766
+User ID:   USER
+Account:   paceship-simpliearn
+Job name:  vlm_e1
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17683766 qos embers node atl1-1-01-002-4-0.pace.gatech.edu gpu NVIDIA_L40S sha 1ce118d exp E1 engines 'ours' attempt 1 ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python bench/run_vlm.py E1 --engine ours --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --images $HOME/ps-simpliearn-0/datasets/coco/val2017 --out results/vlm --tag NVIDIA_L40S --time-budget-s 2099
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/fused_moe/cute_dsl/blackwell/blockscaled_contiguous_gather_grouped_gemm_act_fusion.py:3197: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:429: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  epi_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:2393: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/blackwell/gated_delta_net_chunked.py:95: DSLDeprecationWarning: cutlass.utils.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/delta_rule_dsl/collective_store_tma.py:6: DSLDeprecationWarning: cutlass.utils.tensormap_manager.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils.tensormap_manager import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/cute_dsl/utils.py:86: DSLDeprecationWarning: Arch from arch.py is deprecated. Use Arch from enums.py instead.
+  from cutlass.base_dsl.arch import Arch
+[E1] group cold: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0'}
+  [E1/text50] probe ...
+  [E1/text50] complete: 20/20 completed, ttft p50 17.6 ms -> results/vlm/E1/NVIDIA_L40S/ours-mm/text50.json
+  [E1/edge384] probe ...
+  [E1/edge384] complete: 20/20 completed, ttft p50 34.9 ms -> results/vlm/E1/NVIDIA_L40S/ours-mm/edge384.json
+  [E1/edge768] probe ...
+  [E1/edge768] complete: 20/20 completed, ttft p50 60.1 ms -> results/vlm/E1/NVIDIA_L40S/ours-mm/edge768.json
+  [E1/edge1152] probe ...
+  [E1/edge1152] complete: 20/20 completed, ttft p50 118.0 ms -> results/vlm/E1/NVIDIA_L40S/ours-mm/edge1152.json
+  [E1/edge1536] probe ...
+  [E1/edge1536] complete: 20/20 completed, ttft p50 147.8 ms -> results/vlm/E1/NVIDIA_L40S/ours-mm/edge1536.json
+  [E1/count2] probe ...
+  [E1/count2] complete: 12/12 completed, ttft p50 311.3 ms -> results/vlm/E1/NVIDIA_L40S/ours-mm/count2.json
+  [E1/count4] probe ...
+  [E1/count4] complete: 12/12 completed, ttft p50 599.1 ms -> results/vlm/E1/NVIDIA_L40S/ours-mm/count4.json
+  [E1/legib_edge384] legibility ...
+  [E1/legib_edge384] complete: 100/100 completed, ttft p50 31.6 ms -> results/vlm/E1/NVIDIA_L40S/ours-mm/legib_edge384.json
+  [E1/legib_edge768] legibility ...
+  [E1/legib_edge768] complete: 100/100 completed, ttft p50 57.2 ms -> results/vlm/E1/NVIDIA_L40S/ours-mm/legib_edge768.json
+  [E1/legib_edge1152] legibility ...
+  [E1/legib_edge1152] complete: 100/100 completed, ttft p50 119.2 ms -> results/vlm/E1/NVIDIA_L40S/ours-mm/legib_edge1152.json
+  [E1/legib_edge1536] legibility ...
+  [E1/legib_edge1536] complete: 100/100 completed, ttft p50 142.0 ms -> results/vlm/E1/NVIDIA_L40S/ours-mm/legib_edge1536.json
+run_vlm: E1 engine=ours exit=0
+=== vlm E1 done FAIL=0 INCOMPLETE=0 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-26-2026 08:14:17
+Job ID:        17683766
+User ID:       USER
+Account:       paceship-simpliearn
+Job name:      vlm_e1
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=00:14:08,vmem=0,walltime=00:03:32,mem=2876064K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-01-002-4-0
+---------------------------------------

@@ -629,3 +629,23 @@ from the vision encoder.
   `--g2-rule near_tie`, off by default, which accepts a baseline-versus-G2
   difference only at a measured near-tie under the same rule as every other
   difference. The strict count stays in the artifact. Rerun with it.
+
+## V-028 — gate G3 passes on FlashInfer; experiment E1 ran (our engine)
+
+- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `1ce118d`.
+  Jobs 17683762 (gate G3, `G2_RULE=near_tie`) and 17683766 (E1).
+- **Gate G3 on FlashInfer: PASS.** Baseline versus G2: 19 of 20 identical, the
+  one difference (`p05` step 54) accepted as a measured near-tie, none
+  rejected. Files: `results/vlm/m4/NVIDIA_L40S/flashinfer/`.
+- **E1:** all 11 points complete and valid in 3.5 minutes of job time, on
+  `FlashInferBackend`. Files: `results/vlm/E1/NVIDIA_L40S/ours-mm/`.
+  First readings, to be analysed properly in the write-up:
+  - Prompt tokens: 384-pixel edge 103 to 109; 768: 437 to 443; 1152: 608 to
+    610 or 853 to 857; 1536: 1,105 to 1,109 or 1,435 to 1,440 (the two groups
+    are the 13-tile and 17-tile grids).
+  - One 17-tile request at edge 1536: preprocess 22 ms, encode 91 ms,
+    prefill 52 ms, 64 decoded tokens 812 ms.
+  - Legibility at 81 image tokens (edge 384): exact match 15% at 12-pixel
+    text, 70% at 16, 95% at 24 and 32, 100% at 48.
+- **Note:** this was the first launch of the real server from the experiment
+  runner. It worked without changes.
