@@ -1,8 +1,10 @@
 #!/bin/bash
 # M4: gate G3, the full HTTP server on the 20 gate pairs across prefill chunk
 # sizes 64, 512 and whole prompt, batching, both caches on and off, lazy mode,
-# the tile cap and forced preemption. Tokens must be identical in every
-# configuration and equal to gate G2's.
+# the tile cap and forced preemption. In every configuration each request must
+# be identical to the baseline or first differ at a near-tie the gate measures
+# itself (FINDINGS V-021); the baseline must equal gate G2's; a preemption and
+# a lazy skip must actually happen.
 # Artifacts: results/vlm/m4/<GPU>/g3_gate.json and one server log per configuration.
 # Needs results/vlm/m3/<GPU>/g2_gate.json. POSITION_IDS must be the G2 variant
 # that passed.
@@ -45,6 +47,7 @@ G2_ARGS=()
 [ -e "$G2" ] && G2_ARGS=(--g2 "$G2")
 REF_ARGS=()
 [ -e "$REF/reference_fp16.json" ] && REF_ARGS=(--reference "$REF/reference_fp16.json")
+[ -e "$REF/reference_fp32.json" ] && REF_ARGS+=(--reference-fp32 "$REF/reference_fp32.json")
 run "$PY" scripts/vlm/g3_gate.py --weights "$W" --images "$IMAGES" \
     --position-ids "${POSITION_IDS:-arange}" ${G2_ARGS[@]+"${G2_ARGS[@]}"} ${REF_ARGS[@]+"${REF_ARGS[@]}"} \
     --port "${PORT:-8077}" --out "$OUT"

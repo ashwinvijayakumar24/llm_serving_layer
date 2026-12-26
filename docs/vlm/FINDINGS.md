@@ -501,3 +501,31 @@ from the vision encoder.
   preemption logic; the tests never got to run.
 - **Action:** size the test pools to what the tests need, release each stack,
   diagnose the one assertion, rerun.
+
+## V-023 — corrected rules for gate G3 and the GPU tests, before their second run
+
+- **When / where:** 2026-12-26, development Mac. No GPU run yet.
+- **What changed, check code only (nothing under `serving/`):**
+  - Gate G3 passes when (1) every request in every configuration equals the
+    baseline or first differs at a measured near-tie, (2) the baseline equals
+    gate G2's output exactly, (3) a preemption happened, and (4) a lazy skip
+    happened. A near-tie needs our own fp16 top-2 margin at that position to
+    be below 0.05 **and** both disputed tokens to be our top two. The gate
+    measures this itself after all servers have exited, for text and image
+    requests. A missing answer, an unmeasurable position or a rebuilt prompt
+    of the wrong length is a failure. The strict count stays in the artifact.
+  - New configuration `lazy_no_image_cache` (prefix cache on, lazy on, image
+    cache budget 0), the only arrangement in which lazy mode is consulted.
+  - GPU tests: pools sized per test (0.4 to 6.1 GiB, down from 12.3 GiB each),
+    released deterministically; comparisons labelled strict (equal shapes) or
+    near-tie (shapes differ by design), using the gate's own rule.
+  - `test_image_changes_the_answer` was a weak test, not a server bug: its
+    two "images" were uniform noise, and the model described both as " The
+    image is a completely black". Every equality test in that file could have
+    passed with a cache that mixed images up. The tests now use ten distinct
+    synthetic scenes and three controls (405 spliced rows, first-step logits
+    move between images, at least 5 distinct descriptions).
+- **Why it matters:** these rules were written after the first runs. The open
+  risks are named in advance: the text request `text2` at step 18 has no
+  measured margin, and if it is not a near-tie the gate fails and batching
+  has a real problem.
