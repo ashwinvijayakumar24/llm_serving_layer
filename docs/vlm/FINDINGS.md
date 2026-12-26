@@ -182,3 +182,36 @@ from the vision encoder.
   `hf_position_ids(dtype)` reproduces the Hugging Face arithmetic. The G1 gate
   measures fp16 both ways (`same_ids` and `arange`) and records the ids Hugging
   Face used at run time. The choice of reference for G2 is made after G1 runs.
+
+## V-012 — lazy mode rarely applies to a new question about a known image
+
+- **When / where:** 2026-12-25, development Mac, found while wiring the image
+  cache into the scheduler. A design finding, not a measurement.
+- **What:** lazy mode skips the encoder when the prefix cache already holds the
+  key-value state covering the image. The prefix cache shares whole 16-token
+  blocks, so the cached state covers an image only if a block boundary falls
+  after the image's last position inside the part of the prompt two requests
+  share. In SmolVLM2's layout one marker token follows the image before the
+  question starts, so two different questions about the same image usually do
+  not qualify. Identical prompts and multi-turn history do.
+- **Why it matters:** the plan expected lazy mode to help the "same image, new
+  question" workload. For that workload the saving will come from the image
+  cache (encode skipped) and from the prefix cache up to the last full block,
+  not from lazy mode.
+- **Action:** kept as designed; the experiments will show the size of the
+  effect. Predictions are not edited after the fact.
+
+## V-013 — all code for M1 to M6 written before any GPU check has run
+
+- **When / where:** 2026-12-25, development Mac.
+- **What:** while the M0 jobs waited in the queue, the code for M1 to M6 was
+  written and tested on CPU with fake models: 1,458 tests pass, 89 are skipped
+  (they need a GPU, the weights or the real tokenizer). No gate (M1 text gate,
+  G1, G2, G3) and no GPU test has run. Not measured: text-only throughput
+  within 2%, encoder memory per tile (32 MiB is an estimate from shapes),
+  whether an fp16 encode is bit-identical across batch compositions.
+- **Why it matters:** the milestone tags `vlm-m1` to `vlm-m6` mean "gate
+  passed", so none of them exists yet. Expect fixes when the gates first run.
+- **Known flaky test (not from this work):**
+  `tests/test_loadgen.py::test_dispatch_continues_while_the_server_is_stalled`
+  failed once and passed on rerun; it is timing-based.
