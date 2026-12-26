@@ -409,3 +409,28 @@ from the vision encoder.
 - **M0 done criteria, all met:** reference outputs for 20 pairs in fp32, fp16
   and bf16 (V-014); token counts match, including 1,097 for the 640 x 480
   example (V-010, V-014); vLLM serves one image (this entry).
+
+## V-020 — gate G2 passed on the corrected rules
+
+- **When / where:** 2026-12-26, PACE job 17675891, NVIDIA L40S, `embers`,
+  commit `99ad155`. Ran 1 minute 58 seconds.
+- **Files:** `results/vlm/m3/NVIDIA_L40S/` (`g2_gate.json`,
+  `job_17675891.out.txt`); the first run is in `attempt1/`.
+- **What:**
+  - Same wiring (`hf_fp16` ids against Hugging Face fp16): 19 of 20
+    identical, first token 20 of 20, teacher-forced 471 of 473 (99.58%), both
+    disagreements at exact ties in the reference. PASS on the fallback rule.
+  - Faithful to the model (`arange` ids against Hugging Face fp32): 17 of 20
+    identical, first token 20 of 20, teacher-forced 453 of 456 (99.34%), all
+    three disagreements near-ties. PASS on the fallback rule.
+  - The two cross readings fail, as they should: `hf_fp16` ids against fp32
+    (9 of 20, 13 disagreements that are not near-ties) and `arange` ids
+    against fp16 (10 of 20, 16 not near-ties).
+  - Controls: swapped image changes 18 of 20 outputs; shuffled tiles fail the
+    gate.
+- **Why it matters:** image vectors travel through virtual ids, batch
+  assembly and the embedding override into the language model and produce the
+  reference's tokens. The server default (`arange`) is the faithful variant.
+- **Not covered by this gate:** the HTTP server, chunked prefill, batching,
+  caches and preemption on a GPU. Those are gate G3 (M4) and the GPU tests
+  (M5). The CPU versions of plan tests 1 to 6, 9 and 11 pass locally.
