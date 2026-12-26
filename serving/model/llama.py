@@ -32,6 +32,7 @@ from engine.components_gpu import (
     swiglu_ffn_gpu,
 )
 
+from serving.model.profile import profile_of
 from serving.parallel.context import ParallelContext, single_process
 
 __all__ = ["LlamaServing"]
@@ -50,6 +51,12 @@ class LlamaServing:
         self.device = torch.device(device)
         self.parallel = parallel or single_process()
         t = self.parallel.world_size
+        # Per-model facts (serving/model/profile.py). The stop ids are read
+        # from here by the generation loop and the server wiring. Nothing in
+        # the forward pass depends on the profile: the loader has already
+        # renamed tensors and loaded an untied head as its own tensor.
+        self.profile = profile_of(config)
+        self.stop_ids = self.profile.stop_ids
 
         self.n_heads_total = config["num_attention_heads"]
         self.n_kv_total = config["num_key_value_heads"]

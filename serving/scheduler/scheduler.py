@@ -113,6 +113,8 @@ def _gc_callback(phase: str, info: dict) -> None:
 if _gc_callback not in _gc.callbacks:
     _gc.callbacks.append(_gc_callback)
 
+# Llama 3 stop ids: the DEFAULT for `SchedulerConfig.stop_ids`. A server for
+# another model family sets that field from its profile (serving/model/profile.py).
 EOS_IDS = {128001, 128008, 128009}
 
 
@@ -279,6 +281,9 @@ class SchedulerConfig:
     """
     max_waiting: int = 1024
     """Queue depth beyond which new requests are SHED rather than queued."""
+    stop_ids: frozenset[int] = frozenset(EOS_IDS)
+    """Token ids that end a request (unless it set `ignore_eos`). Per model:
+    Llama 3 by default, the model profile's ids otherwise."""
     max_injecting_host_bytes: int = 16 << 30
     """Host memory that queued host-staged P/D payloads may hold before new
     transfers are shed. A request count is the wrong unit here: one 6k-token
@@ -1047,7 +1052,7 @@ class Scheduler:
         if req.on_token:
             req.on_token(token_id)
 
-        hit_eos = token_id in EOS_IDS and not req.ignore_eos
+        hit_eos = token_id in self.config.stop_ids and not req.ignore_eos
         if hit_eos or len(req.output_ids) >= req.max_tokens:
             req.state = RequestState.FINISHED
 

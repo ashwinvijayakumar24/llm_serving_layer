@@ -27,7 +27,7 @@ time. The differences are exactly the paged parts.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Collection, Generator
 from typing import TYPE_CHECKING
 
 import torch
@@ -42,6 +42,8 @@ __all__ = ["paged_generate", "PagedSession"]
 
 # Matches engine/model_gpu.py:19. Duplicated rather than imported so the stop
 # condition is visible at the point it is used; asserted equal in tests.
+# These are the Llama 3 ids and only the DEFAULT: a model that carries a profile
+# (`LlamaServing.stop_ids`, from serving/model/profile.py) supplies its own.
 EOS_IDS = {128001, 128008, 128009}
 
 
@@ -110,6 +112,7 @@ def paged_generate(
     sampler_fn: Callable[[torch.Tensor], int],
     max_tokens: int = 64,
     seq_id: int = 0,
+    stop_ids: Collection[int] | None = None,
 ) -> Generator[int, None, None]:
     """
     Greedy/sampled generation over the paged path. Mirrors
@@ -125,20 +128,26 @@ def paged_generate(
     `sampler_fn` takes a (vocab,) tensor and returns a token id, matching the
     engine's sampler contract except that the tensor is on-device rather than
     CPU numpy — forward_varlen deliberately keeps logits on the GPU.
+
+    `stop_ids` defaults to the model's own (`model.stop_ids`, set from its
+    profile), and to the Llama 3 ids for a model that has none — the engine's
+    `LlamaModelGPU`, which this loop is compared against.
     """
+    if stop_ids is None:
+        stop_ids = getattr(model, "stop_ids", EOS_IDS)
     session = PagedSession(allocator, model, backend, seq_id=seq_id)
     try:
         logits = session.prefill(list(prompt_ids))
         next_id = sampler_fn(logits)
         yield next_id
-        if next_id in EOS_IDS:
+        if next_id in stop_ids:
             return
 
         for _ in range(max_tokens - 1):
             logits = session.decode(next_id)
             next_id = sampler_fn(logits)
             yield next_id
-            if next_id in EOS_IDS:
+            if next_id in stop_ids:
                 return
     finally:
         # Runs on normal exit, on early return, AND on generator close/abandon.

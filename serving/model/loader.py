@@ -29,6 +29,21 @@ SPLIT RULES (Megatron-style, one all-reduce after each row-parallel layer)
 Head-aligned: q/o split on n_heads × head_dim boundaries and k/v on
 n_kv_heads × head_dim, so each rank owns whole heads and GQA groups stay
 together (rank r's query heads map to rank r's KV heads).
+
+MORE THAN ONE MODEL FAMILY
+--------------------------
+`serving/model/profile.py` carries what differs between families. SmolVLM2's
+language model is Llama-shaped but its checkpoint (a) prefixes text tensors with
+`model.text_model.`, (b) nests the config under `text_config` and omits the head
+counts, (c) stores `lm_head.weight` as its own tensor that is NOT the embedding
+table, and (d) is stored in fp32. The loader renames (a) to the internal names
+`LlamaServing` indexes, so the weights dict has the same keys for every family;
+(b) is `load_config`; (c) means the head is loaded, never aliased; (d) is the
+`.to(dtype)` every tensor already goes through.
+
+Vision encoder and connector tensors are a separate dict from a separate call
+(`load_vision_weights`), under their unmodified checkpoint names. The language
+model never sees them and a text-only server never reads them.
 """
 
 from __future__ import annotations
@@ -39,13 +54,29 @@ from typing import Any
 
 import torch
 
+from serving.model.profile import ModelProfile, detect_profile
 from serving.parallel.context import ParallelContext, single_process
 
-__all__ = ["load_config", "load_llama_weights", "expected_local_shapes", "split_rule"]
+__all__ = [
+    "load_config",
+    "load_llama_weights",
+    "load_vision_weights",
+    "expected_local_shapes",
+    "split_rule",
+]
 
 
 def load_config(weights_path: str | Path) -> dict[str, Any]:
-    cfg = json.loads((Path(weights_path) / "config.json").read_text())
+    """
+    The FLAT language-model config, whatever shape config.json has.
+
+    For Llama this is config.json itself. For SmolVLM2 it is the nested
+    `text_config` with the omitted head counts filled in and the top-level
+    `tie_word_embeddings` carried down. Either way the result is stamped with
+    `serving_profile`, so `profile_of(cfg)` recovers the profile later.
+    """
+    raw = json.loads((Path(weights_path) / "config.json").read_text())
+    cfg = detect_profile(raw).text_config(raw)
     cfg.setdefault("head_dim", cfg["hidden_size"] // cfg["num_attention_heads"])
     return cfg
 
@@ -138,26 +169,35 @@ def load_llama_weights(
 
     Every tensor is checked against `expected_local_shapes` — a wrong slice is
     a fluent-wrong-output bug, so shape agreement is asserted, not assumed.
+
+    Keys of the returned dict are the INTERNAL names (`model.embed_tokens.weight`,
+    `model.layers.N...`, `model.norm.weight`, `lm_head.weight`) for every model
+    family; the profile maps the checkpoint's own names onto them.
     """
     from safetensors import safe_open
 
     root = Path(weights_path)
     cfg = cfg or load_config(root)
     pc = parallel or single_process()
+    profile = detect_profile(cfg)
     files = _shard_files(root)
     want = expected_local_shapes(cfg, pc)
-    tied = bool(cfg.get("tie_word_embeddings", False))
+    # A profile that says "untied" outranks the config flag: aliasing the
+    # embedding table as the head of a model that has its own is fluent garbage.
+    tied = bool(cfg.get("tie_word_embeddings", False)) and profile.lm_head_tied is not False
 
-    by_file: dict[Path, list[str]] = {}
-    for name, fpath in files.items():
+    # file -> [(checkpoint name, internal name)]
+    by_file: dict[Path, list[tuple[str, str]]] = {}
+    for ckpt_name, fpath in files.items():
+        name = profile.internal_name(ckpt_name)
         if name in want:
-            by_file.setdefault(fpath, []).append(name)
+            by_file.setdefault(fpath, []).append((ckpt_name, name))
 
     weights: dict[str, torch.Tensor] = {}
     for fpath, names in by_file.items():
         with safe_open(str(fpath), framework="pt") as f:
-            for name in names:
-                sl = f.get_slice(name)
+            for ckpt_name, name in names:
+                sl = f.get_slice(ckpt_name)
                 full = sl.get_shape()
                 split_dim = split_rule(name)[0]
                 dim, bounds = _slice_bounds(
@@ -173,7 +213,11 @@ def load_llama_weights(
 
     if "lm_head.weight" not in weights:
         if not tied:
-            raise ValueError("lm_head.weight missing and tie_word_embeddings is false")
+            raise ValueError(
+                "lm_head.weight missing and the output head is not tied "
+                f"(profile {profile.name!r}, tie_word_embeddings="
+                f"{cfg.get('tie_word_embeddings', False)})"
+            )
         emb = weights["model.embed_tokens.weight"]
         if pc.world_size == 1:
             weights["lm_head.weight"] = emb       # alias, as the engine does
@@ -183,9 +227,55 @@ def load_llama_weights(
 
     missing = sorted(set(want) - set(weights))
     if missing:
-        raise ValueError(f"checkpoint is missing {len(missing)} tensors, e.g. {missing[:3]}")
+        named = [profile.checkpoint_name(n) for n in missing[:3]]
+        raise ValueError(f"checkpoint is missing {len(missing)} tensors, e.g. {named}")
     for name, shape in want.items():
         got = tuple(weights[name].shape)
         if got != shape:
             raise ValueError(f"{name}: loaded {got}, expected {shape} for tp={pc.world_size}")
+    return weights
+
+
+def load_vision_weights(
+    weights_path: str | Path,
+    *,
+    device: str | torch.device = "cuda:0",
+    dtype: torch.dtype = torch.float16,
+    profile: ModelProfile | None = None,
+) -> dict[str, torch.Tensor]:
+    """
+    The vision encoder's and connector's tensors as `dtype` on `device`.
+
+    Keys are the checkpoint's OWN names, unmodified (`model.vision_model....`,
+    `model.connector....`): `serving/model/siglip.py` indexes them directly, and
+    keeping the prefixes means this dict can never be mistaken for, or merged
+    into, the language model's. Whole tensors on every rank — the image path is
+    not tensor-parallel.
+
+    `dtype` is a parameter rather than fp16 because the plan's fallback for an
+    fp16 overflow in the encoder is to run it in fp32.
+    """
+    from safetensors import safe_open
+
+    root = Path(weights_path)
+    if profile is None:
+        profile = detect_profile(json.loads((root / "config.json").read_text()))
+    if not (profile.has_vision or profile.has_connector):
+        raise ValueError(f"profile {profile.name!r} has no vision encoder or connector")
+
+    by_file: dict[Path, list[str]] = {}
+    for name, fpath in _shard_files(root).items():
+        if profile.is_vision_tensor(name):
+            by_file.setdefault(fpath, []).append(name)
+
+    weights: dict[str, torch.Tensor] = {}
+    for fpath, names in by_file.items():
+        with safe_open(str(fpath), framework="pt") as f:
+            for name in names:
+                weights[name] = f.get_tensor(name).to(dtype=dtype).to(device)
+
+    for what, prefix in (("vision encoder", profile.vision_prefix),
+                         ("connector", profile.connector_prefix)):
+        if prefix is not None and not any(n.startswith(prefix) for n in weights):
+            raise ValueError(f"checkpoint has no {what} tensors under {prefix!r}")
     return weights

@@ -761,6 +761,9 @@ def create_app(
     guard = CudaGuard(every_n_steps=cfg.cuda_check_every_n_steps)
     loop = SchedulerLoop(scheduler, m, idle_sleep_s=cfg.idle_sleep_s, cuda_guard=guard)
     ids = itertools.count()
+    # Stop ids are per model: the scheduler's config carries the profile's. A
+    # test double without one gets the Llama 3 defaults.
+    stop_ids = getattr(getattr(scheduler, "config", None), "stop_ids", EOS_IDS)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
@@ -882,7 +885,7 @@ def create_app(
 
                 if kind == "token":
                     token_id = int(payload)
-                    if token_id in EOS_IDS:
+                    if token_id in stop_ids:
                         # The stop token is a control signal, not output. The
                         # terminal chunk carries `finish_reason` instead.
                         continue
@@ -1000,7 +1003,7 @@ def create_app(
                 except TimeoutError:
                     continue
                 if kind == "token":
-                    if int(payload) not in EOS_IDS:
+                    if int(payload) not in stop_ids:
                         token_ids.append(int(payload))
                 elif kind == "error":
                     m.requests_failed += 1
@@ -1098,7 +1101,7 @@ def create_app(
         m.requests_completed += 1
         lease = scheduler.leases.get(req.lease_id or "")
         kv = None
-        done = (first in EOS_IDS and not body.ignore_eos) or body.max_tokens <= 1
+        done = (first in stop_ids and not body.ignore_eos) or body.max_tokens <= 1
         if lease is not None and done:
             scheduler.release_lease(lease.lease_id)          # nothing left to decode
         elif lease is not None:
@@ -1115,9 +1118,9 @@ def create_app(
             "id": req.request_id,
             "prompt_ids": req.prompt_ids,
             "first_token": first,
-            "first_text": "" if first in EOS_IDS else tokenizer.decode([first]),
+            "first_text": "" if first in stop_ids else tokenizer.decode([first]),
             "finished": done,
-            "finish_reason": ("stop" if first in EOS_IDS and not body.ignore_eos
+            "finish_reason": ("stop" if first in stop_ids and not body.ignore_eos
                               else "length") if done else None,
             "kv": kv,
         }
@@ -1779,6 +1782,10 @@ def build_default_app(
     if _preempt_env:
         sched_cfg.preemption_policy = PreemptionPolicy(_preempt_env.lower())
     sched_cfg.queue_order = os.environ.get("SERVING_QUEUE_ORDER", "fcfs")
+    # Stop ids from the model profile (Llama 3's for a Llama checkpoint).
+    from serving.model.profile import stop_ids_of
+
+    sched_cfg.stop_ids = stop_ids_of(model_cfg)
     # Phase 3 session retention: SERVING_RETENTION=drop|pin|offload|adaptive.
     # Unset means no manager at all (identical to every earlier phase).
     retention_cfg = None
