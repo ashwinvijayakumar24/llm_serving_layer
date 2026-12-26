@@ -18,6 +18,11 @@ set -uo pipefail
 STORE=$HOME/ps-simpliearn-0
 export HF_HOME=$STORE/.hf_cache HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 module load cuda/12.9.1
+# FlashInfer compiles its sampling kernel on first use and calls `ninja` by bare
+# name; the tool lives in the vLLM environment, which is never activated here
+# (docs/vlm/FINDINGS.md V-015). The build cache stays out of the 20 GB home.
+export PATH=$PATH:$STORE/envs/vlm-vllm/bin
+export FLASHINFER_WORKSPACE_BASE=$STORE/.flashinfer_cache
 cd "$SLURM_SUBMIT_DIR"
 PY=$STORE/envs/vlm-vllm/bin/python
 W=${W:-$STORE/models/SmolVLM2-2.2B-Instruct}

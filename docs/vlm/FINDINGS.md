@@ -215,3 +215,53 @@ from the vision encoder.
 - **Known flaky test (not from this work):**
   `tests/test_loadgen.py::test_dispatch_continues_while_the_server_is_stalled`
   failed once and passed on rerun; it is timing-based.
+
+## V-014 — M0 reference outputs: half precision agrees with full precision on only 9 of 20 pairs
+
+- **When / where:** 2026-12-26, PACE job 17658299, NVIDIA L40S, `embers` queue,
+  commit `7613783`, transformers 5.17.0. The job waited 9.5 hours and ran for
+  2 minutes 53 seconds.
+- **Files:** `results/vlm/m0/NVIDIA_L40S/` (`processor_check.json`,
+  `reference_fp32.json`, `reference_fp16.json`, `reference_bf16.json`,
+  `reference_summary.json`, `job_17658299.out.txt`).
+- **What:**
+  - Processor check: 60 of 60 probe cases match `tiles.py`; the 640 x 480
+    example prompt is 1,097 tokens. Token-count mismatches in the 20 gate
+    pairs: 0 in every precision.
+  - Greedy output, 64 new tokens, against fp32: fp16 is identical on 9 of 20
+    pairs and the first token matches on 18 of 20. bf16 is identical on 10 of
+    20 and the first token matches on 19 of 20.
+  - The fp32 top-2 logit margin at the first fp16 divergence ranges from 0.007
+    to 0.232; only 2 of the 11 divergences are below 0.05. Two pairs (p03,
+    p08) diverge at the very first token.
+  - Peak GPU memory: 10.41 GB in fp32, 5.22 GB in fp16 and bf16. Model load:
+    58 s in fp32 (cold file cache), 1.6 s afterwards. Total generation time
+    for the 20 pairs: 20.9 s fp32, 8.5 s fp16, 8.0 s bf16.
+- **Prediction check:** `PREDICTIONS.md` said fp16 would be identical on at
+  least 17 of 20 pairs, with divergences only where the fp32 margin is below
+  0.05. **Wrong on both counts.**
+- **Why it matters:** the disagreement is far larger than ordinary rounding
+  noise. The likely cause is V-011: in half precision the Hugging Face vision
+  encoder uses distorted position ids, so it computes a slightly different
+  function, not just a noisier one. That is a hypothesis until gate G1 measures
+  it. Either way, "token-identical to Hugging Face fp16" is a weaker statement
+  of correctness than the plan assumed, and G2 must be read with both
+  position-id variants.
+- **Action:** G1 and G2 record both variants. No prediction is edited.
+
+## V-015 — vLLM smoke test failed: FlashInfer could not find `ninja`
+
+- **When / where:** 2026-12-26, PACE job 17658300, NVIDIA L40S, vLLM 0.31.0,
+  FlashInfer 0.7.0.post1. Ran 2 minutes 40 seconds, exit code 1.
+- **Files:** `results/vlm/m0/NVIDIA_L40S/vllm_smoke_attempt1/`.
+- **What:** vLLM recognised SmolVLM2, loaded the weights, finished its
+  multimodal warm-up and captured its CUDA graphs. It then failed in kernel
+  warm-up: FlashInfer compiles its sampling kernel on first use and runs
+  `ninja` by bare name (`FileNotFoundError: 'ninja'`). The tool is installed
+  in the vLLM environment's `bin`, but the job starts Python by absolute path
+  without activating the environment, so that folder is not on `PATH`.
+- **Why it matters:** a job-setup mistake of mine, not a vLLM limitation. The
+  M0 question (does vLLM serve SmolVLM2 with an image) is still open.
+- **Action:** `m0_vllm_smoke.sbatch` and `run_experiment.sh` add the
+  environment's `bin` to `PATH` and point FlashInfer's build cache at project
+  storage. The smoke test is resubmitted.

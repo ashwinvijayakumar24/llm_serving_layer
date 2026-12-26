@@ -24,6 +24,9 @@ set -uo pipefail
 STORE=${STORE:-$HOME/ps-simpliearn-0}
 export HF_HOME=$STORE/.hf_cache HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 module load cuda/12.9.1
+# vLLM's FlashInfer needs `ninja` on PATH (docs/vlm/FINDINGS.md V-015).
+export PATH=$PATH:${STORE:-$HOME/ps-simpliearn-0}/envs/vlm-vllm/bin
+export FLASHINFER_WORKSPACE_BASE=${STORE:-$HOME/ps-simpliearn-0}/.flashinfer_cache
 cd "$SLURM_SUBMIT_DIR"
 PY=${PY:-$STORE/envs/vlm/bin/python}
 VLLM_PY=${VLLM_PY:-$STORE/envs/vlm-vllm/bin/python}
