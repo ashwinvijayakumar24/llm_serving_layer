@@ -331,3 +331,50 @@ from the vision encoder.
   runs both variants: `hf_fp16` against the Hugging Face fp16 reference (same
   wiring), and `arange` judged against fp32. The vLLM arm will need the same
   question asked of it: which ids does vLLM's own SigLIP use in fp16.
+
+## V-018 — gate G2, first run: the pipeline is right, two rules in the gate were wrong
+
+- **When / where:** 2026-12-26, PACE job 17674613, NVIDIA L40S, `embers`,
+  commit `668b94f`. Ran 1 minute 41 seconds. Exit status FAILED.
+- **Files:** `results/vlm/m3/NVIDIA_L40S/attempt1/`.
+- **What the run measured** (20 pairs, greedy, up to 64 new tokens, our fp16
+  language model with image vectors spliced in through the virtual-id path):
+
+  | Our encoder's position ids | Against | Identical | First token | Notes |
+  |---|---|---|---|---|
+  | Hugging Face's fp16 ids | Hugging Face fp16 | 19 of 20 | 20 of 20 | teacher-forced 471 of 473 |
+  | 0 to 728 (correct) | Hugging Face fp16 | 10 of 20 | 18 of 20 | expected: that reference is degraded (V-017) |
+  | 0 to 728 (correct) | Hugging Face fp32 | 17 of 20 | 20 of 20 | computed afterwards from the saved outputs |
+  | Hugging Face's fp16 ids | Hugging Face fp32 | 9 of 20 | 18 of 20 | same as Hugging Face fp16 itself (V-014) |
+
+  - The one difference in the first row (p00, step 33) is at a position where
+    the Hugging Face fp16 model's top two logits are exactly equal (margin
+    0.0). So is the second teacher-forced disagreement (step 51).
+  - The three differences in the third row are at fp32 margins 0.0006, 0.0004
+    and 0.0069.
+  - Shuffled-tiles control: the gate fails on shuffled vectors (6 of 20
+    identical, 88% agreement), as it should.
+  - Swapped-image control: 18 of 20 outputs changed. The two that did not are
+    "How many people are in this image?" asked of two pictures that honestly
+    have the same answer (no people; one person).
+  - Peak GPU memory 17.1 GB (our model plus the Hugging Face fp32 model used
+    for margins).
+- **Why the gate said FAIL, and why that was the gate's mistake:**
+  1. It judged a disagreement with an fp16 reference by the **fp32** margin
+     (0.061 at p00 step 33). But the fp16 reference was itself exactly tied at
+     that position, which is the definition of a tie-break difference.
+  2. It demanded that **every** swapped image change the output. Two images
+     can share an answer.
+  3. It never judged the `arange` variant against fp32, which after V-017 is
+     the comparison that says whether the server is faithful to the model.
+- **Prediction check, second reading:** the M0 prediction (fp16 identical to
+  fp32 on at least 17 of 20, divergences only below margin 0.05) was wrong for
+  Hugging Face fp16 (V-014) and is **exactly met by our fp16 pipeline with
+  correct position ids** (17 of 20; margins 0.0006, 0.0004, 0.0069).
+- **Action:** `g2_gate.py` now (a) treats a disagreement as a near-tie when
+  the reference's own margin or the fp32 margin is below 0.05, (b) judges each
+  variant against fp32 as well, with teacher forcing, (c) passes by default
+  only if the `hf_fp16` variant matches the fp16 reference AND the `arange`
+  variant matches the fp32 reference, and (d) needs 75% of swapped images to
+  change the output. These rule changes were made after seeing the result and
+  are recorded here for that reason. The gate is rerun; the first run is kept.

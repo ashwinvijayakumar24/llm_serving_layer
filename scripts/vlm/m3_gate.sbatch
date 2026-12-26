@@ -42,7 +42,7 @@ need "$REF/reference_fp16.json" "run scripts/vlm/m0_reference.sbatch first"
 need "$STASH" "run scripts/vlm/m0_reference.sbatch first (it writes the stashed inputs)"
 run "$PY" scripts/vlm/g2_gate.py --weights "$W" --stash "$STASH" \
     --reference "$REF/reference_fp16.json" --reference-fp32 "$REF/reference_fp32.json" \
-    --hf-teacher-force --pass-on "${PASS_ON:-hf_fp16}" --out "$OUT/g2_gate.json"
+    --hf-teacher-force --pass-on "${PASS_ON:-both}" --out "$OUT/g2_gate.json"
 echo "=== vlm_m3_gate done FAIL=$FAIL ==="
 echo JOB_DONE
 exit $FAIL

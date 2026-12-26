@@ -129,3 +129,19 @@ def test_g3_request_bodies_and_configurations():
 def test_decode_matches_virtual_id_module():
     pytest.importorskip("torch")
     assert g2.IMAGE_TOKEN_ID == 49190 and g2.NEAR_TIE_MARGIN == 0.05 and g2.MIN_AGREEMENT == 0.99
+
+
+def test_g2_a_tie_in_the_reference_itself_is_a_near_tie():
+    # FINDINGS V-018: the fp16 reference's top two logits were exactly equal at
+    # the one position where we differed, while the fp32 margin there was 0.061.
+    r = rows()
+    r[0]["teacher_forced_top1"][7] = -1
+    r[0]["our_output_ids"][7] = -1
+    r[0]["fp32_margin"][7] = 0.061
+    assert not g2.judge(r)["pass"]
+    r[0]["ref_margin"] = [1.0] * len(r[0]["ref_output_ids"])
+    assert not g2.judge(r)["pass"], "a decided reference does not excuse the difference"
+    r[0]["ref_margin"][7] = 0.0
+    v = g2.judge(r)
+    assert v["pass"] and v["rule_used"] == "fallback"
+    assert v["disagreement_detail"][0]["ref_margin"] == 0.0

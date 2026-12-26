@@ -1,0 +1,77 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-26-2026 03:00:49
+Job ID:    17674613
+User ID:   USER
+Account:   paceship-simpliearn
+Job name:  vlm_m3_gate
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17674613 qos embers node atl1-1-03-007-31-0.pace.gatech.edu gpu NVIDIA_L40S sha 668b94f ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python scripts/vlm/g2_gate.py --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --stash $HOME/ps-simpliearn-0/vlm_scratch/ref_inputs --reference $HOME/ps-simpliearn-0/llm_serving_layer/results/vlm/m0/NVIDIA_L40S/reference_fp16.json --reference-fp32 $HOME/ps-simpliearn-0/llm_serving_layer/results/vlm/m0/NVIDIA_L40S/reference_fp32.json --hf-teacher-force --pass-on hf_fp16 --out results/vlm/m3/NVIDIA_L40S/g2_gate.json
+ours loaded in 1.37s; profile smolvlm2; stop ids [49279]; fp16 position ids differ from 0..728 at 560 of 729 positions
+[hf_fp16] [ 1/20] p00 tiles 13 prompt 1097  DIVERGES at 33  teacher-forced 62/64
+[hf_fp16] [ 2/20] p01 tiles 13 prompt 1100  match  teacher-forced 12/12
+[hf_fp16] [ 3/20] p02 tiles 13 prompt 1099  match  teacher-forced 10/10
+[hf_fp16] [ 4/20] p03 tiles 13 prompt 1099  match  teacher-forced 17/17
+[hf_fp16] [ 5/20] p04 tiles 13 prompt 1099  match  teacher-forced 12/12
+[hf_fp16] [ 6/20] p05 tiles 13 prompt 1097  match  teacher-forced 64/64
+[hf_fp16] [ 7/20] p06 tiles 13 prompt 1100  match  teacher-forced 21/21
+[hf_fp16] [ 8/20] p07 tiles 13 prompt 1099  match  teacher-forced 9/9
+[hf_fp16] [ 9/20] p08 tiles 13 prompt 1100  match  teacher-forced 25/25
+[hf_fp16] [10/20] p09 tiles 13 prompt 1100  match  teacher-forced 16/16
+[hf_fp16] [11/20] p10 tiles 13 prompt 1098  match  teacher-forced 64/64
+[hf_fp16] [12/20] p11 tiles 13 prompt 1101  match  teacher-forced 13/13
+[hf_fp16] [13/20] p12 tiles 13 prompt 1100  match  teacher-forced 9/9
+[hf_fp16] [14/20] p13 tiles 17 prompt 1432  match  teacher-forced 17/17
+[hf_fp16] [15/20] p14 tiles 17 prompt 1432  match  teacher-forced 11/11
+[hf_fp16] [16/20] p15 tiles 17 prompt 1430  match  teacher-forced 64/64
+[hf_fp16] [17/20] p16 tiles 17 prompt 1433  match  teacher-forced 12/12
+[hf_fp16] [18/20] p17 tiles 17 prompt 1432  match  teacher-forced 9/9
+[hf_fp16] [19/20] p18 tiles  9 prompt  766  match  teacher-forced 12/12
+[hf_fp16] [20/20] p19 tiles  9 prompt  768  match  teacher-forced 12/12
+[arange] [ 1/20] p00 tiles 13 prompt 1097  DIVERGES at 33  teacher-forced 60/64
+[arange] [ 2/20] p01 tiles 13 prompt 1100  match  teacher-forced 12/12
+[arange] [ 3/20] p02 tiles 13 prompt 1099  match  teacher-forced 10/10
+[arange] [ 4/20] p03 tiles 13 prompt 1099  DIVERGES at 0  teacher-forced 15/17
+[arange] [ 5/20] p04 tiles 13 prompt 1099  match  teacher-forced 12/12
+[arange] [ 6/20] p05 tiles 13 prompt 1097  DIVERGES at 22  teacher-forced 60/64
+[arange] [ 7/20] p06 tiles 13 prompt 1100  DIVERGES at 4  teacher-forced 19/21
+[arange] [ 8/20] p07 tiles 13 prompt 1099  match  teacher-forced 9/9
+[arange] [ 9/20] p08 tiles 13 prompt 1100  DIVERGES at 0  teacher-forced 23/25
+[arange] [10/20] p09 tiles 13 prompt 1100  match  teacher-forced 16/16
+[arange] [11/20] p10 tiles 13 prompt 1098  DIVERGES at 23  teacher-forced 61/64
+[arange] [12/20] p11 tiles 13 prompt 1101  match  teacher-forced 13/13
+[arange] [13/20] p12 tiles 13 prompt 1100  match  teacher-forced 9/9
+[arange] [14/20] p13 tiles 17 prompt 1432  match  teacher-forced 17/17
+[arange] [15/20] p14 tiles 17 prompt 1432  DIVERGES at 7  teacher-forced 10/11
+[arange] [16/20] p15 tiles 17 prompt 1430  DIVERGES at 20  teacher-forced 59/64
+[arange] [17/20] p16 tiles 17 prompt 1433  DIVERGES at 10  teacher-forced 11/12
+[arange] [18/20] p17 tiles 17 prompt 1432  match  teacher-forced 9/9
+[arange] [19/20] p18 tiles  9 prompt  766  DIVERGES at 8  teacher-forced 11/12
+[arange] [20/20] p19 tiles  9 prompt  768  match  teacher-forced 12/12
+[transformers] Model config: pad_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 128002. This may result in unexpected behavior.
+Loading weights:   0%|          | 0/657 [00:00<?, ?it/s]Loading weights: 100%|██████████| 657/657 [00:00<00:00, 11932.25it/s]
+hf_fp16: 19/20 identical; teacher-forced 471/473 = 0.995772; first tokens 20/20; disagreements not near-tie 1; FAIL (none)
+arange: 10/20 identical; teacher-forced 448/473 = 0.947146; first tokens 18/20; disagreements not near-tie 20; FAIL (none)
+control, swapped image: 18/20 outputs changed -> CONTROL FAILED
+control, shuffled tiles: gate says fail on shuffled vectors -> ok
+G2 FAIL (decided on hf_fp16; controls FAILED) -> results/vlm/m3/NVIDIA_L40S/g2_gate.json
+!!! FAILED (1): $HOME/ps-simpliearn-0/envs/vlm/bin/python scripts/vlm/g2_gate.py --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --stash $HOME/ps-simpliearn-0/vlm_scratch/ref_inputs --reference $HOME/ps-simpliearn-0/llm_serving_layer/results/vlm/m0/NVIDIA_L40S/reference_fp16.json --reference-fp32 $HOME/ps-simpliearn-0/llm_serving_layer/results/vlm/m0/NVIDIA_L40S/reference_fp32.json --hf-teacher-force --pass-on hf_fp16 --out results/vlm/m3/NVIDIA_L40S/g2_gate.json
+=== vlm_m3_gate done FAIL=1 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-26-2026 03:02:28
+Job ID:        17674613
+User ID:       USER
+Account:       paceship-simpliearn
+Job name:      vlm_m3_gate
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=00:06:44,vmem=0,walltime=00:01:41,mem=3254796K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-03-007-31-0
+---------------------------------------

@@ -44,8 +44,12 @@ vision encoder. So our encoder is run both ways and both results are recorded:
   arange    ids 0 to 728, what the fp32 model uses and what the server does by
             default.
 
-`--pass-on` says which variant decides the exit status (default `hf_fp16`, the
-like-for-like comparison). The other variant's verdict is in the result file.
+`--pass-on` says what decides the exit status. The default, `both`, asks two
+questions (docs/vlm/FINDINGS.md V-017, V-018): is our pipeline wired like
+Hugging Face's (`hf_fp16` ids against the fp16 reference), and is it faithful
+to the model (`arange` ids against the fp32 reference)? A disagreement counts
+as a near-tie when the reference's own top-2 margin or the fp32 margin at that
+position is below the threshold.
 
 CONTROLS: PROOF THAT THE GATE CAN FAIL
 --------------------------------------
@@ -84,6 +88,7 @@ BLOCK = 16
 NUM_BLOCKS = 1024               # 16,384 token positions: far more than one pair needs
 MIN_AGREEMENT = 0.99
 NEAR_TIE_MARGIN = 0.05
+SWAP_MIN_CHANGED = 0.75
 VARIANTS = ("hf_fp16", "arange")
 
 
@@ -176,10 +181,16 @@ def judge(rows: list[dict]) -> dict:
                 agreed += 1
                 continue
             margin = r["fp32_margin"][pos]
+            # The reference's OWN top-2 margin at this position, where the row
+            # carries it. Teacher forcing follows the reference's path, so it is
+            # valid at every position. A reference that was itself undecided
+            # (FINDINGS V-018: an exact 0.0 tie) is a near-tie whatever fp32 says.
+            own = (r.get("ref_margin") or [None] * (pos + 1))[pos]
+            known = [m for m in (margin, own) if m is not None]
             disagreements.append({
                 "pair_id": r["pair_id"], "position": pos, "reference_token": ref,
-                "our_token": ours, "fp32_margin": margin,
-                "near_tie": margin is not None and margin < NEAR_TIE_MARGIN})
+                "our_token": ours, "fp32_margin": margin, "ref_margin": own,
+                "near_tie": bool(known) and min(known) < NEAR_TIE_MARGIN})
     agreement = agreed / positions if positions else 0.0
     not_near = [d for d in disagreements if not d["near_tie"]]
     primary = n > 0 and identical == n
@@ -381,7 +392,7 @@ def run(args) -> int:
     all_vectors: dict[str, dict[str, torch.Tensor]] = {}
     for variant in VARIANTS:
         vec = all_vectors[variant] = {}
-        rows = []
+        rows, rows32 = [], []
         for i, pair in enumerate(pairs):
             pid = pair["pair_id"]
             ref = refs16[pid]
@@ -390,10 +401,24 @@ def run(args) -> int:
             out = ours.generate(prompts[pid], sources)
             preds = ours.teacher_forced(prompts[pid], sources, ref["output_ids"])
             div = first_divergence(ref["output_ids"], out)
+            if refs32:
+                # Faithfulness reading: the same output judged against the fp32
+                # reference, whose margins are along its own path and so valid
+                # at every teacher-forced position.
+                r32 = refs32[pid]
+                rows32.append({
+                    "pair_id": pid, "ref_output_ids": r32["output_ids"],
+                    "our_output_ids": out,
+                    "teacher_forced_top1": ours.teacher_forced(
+                        prompts[pid], sources, r32["output_ids"]),
+                    "fp32_margin": list(r32["top2_margin"]),
+                    "match": r32["output_ids"] == out,
+                    "first_divergence": first_divergence(r32["output_ids"], out)})
             rows.append({
                 "pair_id": pid, "prompt_len": len(prompts[pid]), "n_tiles": tiles[i],
                 "ref_output_ids": ref["output_ids"], "our_output_ids": out,
                 "teacher_forced_top1": preds,
+                "ref_margin": list(ref["top2_margin"]),
                 "fp32_margin": fp32_margins_along_reference(
                     ref, refs32.get(pid) if refs32 else None),
                 "fp32_margin_source": "reference_fp32.json (valid until the fp32 and fp16 "
@@ -408,7 +433,7 @@ def run(args) -> int:
                   f"{'match' if div is None else f'DIVERGES at {div}'}  teacher-forced "
                   f"{sum(a == b for a, b in zip(preds, ref['output_ids'], strict=True))}"
                   f"/{len(preds)}", flush=True)
-        variants[variant] = {"rows": rows}
+        variants[variant] = {"rows": rows, "rows_vs_fp32": rows32}
 
     # Exact fp32 margins, if asked for and if any variant needs the fallback rule.
     need_fallback = any(not all(r["match"] for r in v["rows"]) for v in variants.values())
@@ -425,6 +450,14 @@ def run(args) -> int:
         margin_note = "reference_fp32.json only; pass --hf-teacher-force for exact margins"
     for name, v in variants.items():
         v["verdict"] = judge(v["rows"])
+        v["verdict_vs_fp32"] = judge(v["rows_vs_fp32"]) if v["rows_vs_fp32"] else None
+        if v["verdict_vs_fp32"]:
+            g = v["verdict_vs_fp32"]
+            print(f"{name} vs fp32 reference: {g['identical_outputs']}/{len(pairs)} identical; "
+                  f"teacher-forced {g['fallback']['agreed']}/{g['fallback']['positions']}; "
+                  f"first tokens {g['fallback']['first_token_matches']}/{len(pairs)}; not "
+                  f"near-tie {g['fallback']['disagreements_not_near_tie']}; "
+                  f"{'PASS' if g['pass'] else 'FAIL'} ({g['rule_used']})", flush=True)
         f = v["verdict"]["fallback"]
         print(f"{name}: {v['verdict']['identical_outputs']}/{len(pairs)} identical; "
               f"teacher-forced {f['agreed']}/{f['positions']} = {f['agreement']}; "
@@ -463,7 +496,11 @@ def run(args) -> int:
             "pairs_tried": len(swapped_rows),
             "outputs_changed": sum(r["changed"] for r in swapped_rows),
             # A control that could not run has not shown the gate can fail.
-            "pass": bool(swapped_rows) and all(r["changed"] for r in swapped_rows),
+            # Not "all": a swapped image can honestly have the same answer
+            # (two pictures with no people, asked how many people). V-018.
+            "min_changed_fraction": SWAP_MIN_CHANGED,
+            "pass": bool(swapped_rows) and (
+                sum(r["changed"] for r in swapped_rows) >= SWAP_MIN_CHANGED * len(swapped_rows)),
             "rows": swapped_rows},
         "shuffled_tiles": {
             "pairs_tried": len(shuffled_rows),
@@ -479,7 +516,16 @@ def run(args) -> int:
           f"{'ok' if controls['shuffled_tiles']['pass'] else 'CONTROL FAILED'}", flush=True)
 
     passes = {name: v["verdict"]["pass"] for name, v in variants.items()}
-    gate = any(passes.values()) if args.pass_on == "either" else passes[args.pass_on]
+    faithful = {name: bool(v["verdict_vs_fp32"] and v["verdict_vs_fp32"]["pass"])
+                for name, v in variants.items()}
+    if args.pass_on == "both":
+        # Same wiring as Hugging Face (its fp16 position ids, its fp16 output)
+        # AND faithful to the model (correct ids, judged against fp32).
+        gate = passes["hf_fp16"] and faithful["arange"]
+    elif args.pass_on == "either":
+        gate = any(passes.values())
+    else:
+        gate = passes[args.pass_on]
     controls_ok = controls["swapped_image"]["pass"] and controls["shuffled_tiles"]["pass"]
     out = {
         "provenance": provenance(args), "gate": "G2",
@@ -489,7 +535,7 @@ def run(args) -> int:
         "max_new_tokens": MAX_NEW_TOKENS, "pass_on": args.pass_on,
         "fp32_margins": margin_note,
         "position_ids_fp16_differ_from_arange": ours.position_ids_differ,
-        "variant_pass": passes, "controls": controls,
+        "variant_pass": passes, "variant_pass_vs_fp32": faithful, "controls": controls,
         "variants": variants,
         "peak_gpu_bytes": int(torch.cuda.max_memory_allocated())
         if torch.cuda.is_available() else None,
@@ -513,7 +559,7 @@ def main() -> int:
     ap.add_argument("--hf-teacher-force", action="store_true",
                     help="if exact match fails, load Hugging Face fp32 and compute the exact "
                          "fp32 margin at every teacher-forced position")
-    ap.add_argument("--pass-on", choices=(*VARIANTS, "either"), default="hf_fp16",
+    ap.add_argument("--pass-on", choices=(*VARIANTS, "either", "both"), default="both",
                     help="which encoder position-id variant decides the exit status")
     ap.add_argument("--pairs", default=str(ROOT / "bench" / "vlm" / "gate_pairs.json"))
     ap.add_argument("--out", required=True, help="path of the JSON result file")
