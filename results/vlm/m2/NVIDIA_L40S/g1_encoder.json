@@ -1,0 +1,955 @@
+{
+ "gate": "G1",
+ "passed": true,
+ "verdict": {
+  "prompt_ids_equal": true,
+  "fp32": true,
+  "fp16_same_ids": true,
+  "fp16_arange": false
+ },
+ "vision_config": {
+  "n_layers": 27,
+  "hidden": 1152,
+  "n_heads": 16,
+  "mlp": 4304,
+  "patch": 14,
+  "image": 384,
+  "scale": 3,
+  "eps": 1e-06,
+  "out_dim": 2048
+ },
+ "rule": {
+  "fp32_max_abs_diff_below": 0.0001,
+  "fp16_min_cosine_above": 0.999,
+  "fp16_reading_used_for_pass": "same_ids"
+ },
+ "summary": {
+  "pairs": 20,
+  "fp32_worst_max_abs_diff": 0.0,
+  "fp16_same_ids_worst_min_cosine": 0.9999999999999996,
+  "fp16_arange_worst_min_cosine": 0.28874498921695135,
+  "reference_fp16_uses_arange_position_ids": false,
+  "hf_position_ids_emulation_matches": true
+ },
+ "provenance": {
+  "git_sha": "668b94ff53ae56e7168a427026ccf551fe71026a",
+  "git_dirty": true,
+  "slurm_job_id": "17666855",
+  "slurm_qos": "embers",
+  "node": "atl1-1-03-004-29-0.pace.gatech.edu",
+  "python": "3.12.16",
+  "weights": "$HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct",
+  "stash": "$HOME/ps-simpliearn-0/vlm_scratch/ref_inputs",
+  "time_utc": "2026-12-26T07:36:44Z",
+  "torch": "2.13.0+cu130",
+  "torchvision": "0.28.0+cu130",
+  "transformers": "5.17.0",
+  "tokenizers": "0.23.3",
+  "safetensors": "0.8.0",
+  "cuda": "13.0",
+  "gpu": "NVIDIA L40S"
+ },
+ "peak_gpu_bytes": 11503285760,
+ "results": [
+  {
+   "pair_id": "p00",
+   "file_name": "000000000139.jpg",
+   "prompt": {
+    "grid": [
+     3,
+     4
+    ],
+    "prompt_len_ours": 1097,
+    "prompt_len_hf": 1097,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 42.94744873046875,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.46375946025122283,
+     "pass": false,
+     "max_abs_diff": 15.359375
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.4635917975078492,
+     "ours_fp16_same_ids": 0.4635917975078492,
+     "ours_fp16_arange": 0.9994043567922316
+    }
+   }
+  },
+  {
+   "pair_id": "p01",
+   "file_name": "000000000885.jpg",
+   "prompt": {
+    "grid": [
+     3,
+     4
+    ],
+    "prompt_len_ours": 1100,
+    "prompt_len_hf": 1100,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 47.8949089050293,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.41763828970290595,
+     "pass": false,
+     "max_abs_diff": 15.90625
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.41703163134239407,
+     "ours_fp16_same_ids": 0.41703163134239407,
+     "ours_fp16_arange": 0.9991176583550976
+    }
+   }
+  },
+  {
+   "pair_id": "p02",
+   "file_name": "000000001532.jpg",
+   "prompt": {
+    "grid": [
+     3,
+     4
+    ],
+    "prompt_len_ours": 1099,
+    "prompt_len_hf": 1099,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 57.21760940551758,
+    "min_cosine": 0.9999999999999994,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999997,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.5250660537215754,
+     "pass": false,
+     "max_abs_diff": 27.0
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.5244379905541121,
+     "ours_fp16_same_ids": 0.5244379905541121,
+     "ours_fp16_arange": 0.9980645651754594
+    }
+   }
+  },
+  {
+   "pair_id": "p03",
+   "file_name": "000000001675.jpg",
+   "prompt": {
+    "grid": [
+     3,
+     4
+    ],
+    "prompt_len_ours": 1099,
+    "prompt_len_hf": 1099,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 45.283119201660156,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.48144745479981665,
+     "pass": false,
+     "max_abs_diff": 15.734375
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.4810847055626433,
+     "ours_fp16_same_ids": 0.4810847055626433,
+     "ours_fp16_arange": 0.9993149839822646
+    }
+   }
+  },
+  {
+   "pair_id": "p04",
+   "file_name": "000000002153.jpg",
+   "prompt": {
+    "grid": [
+     3,
+     4
+    ],
+    "prompt_len_ours": 1099,
+    "prompt_len_hf": 1099,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 53.113712310791016,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999997,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.48182652520964736,
+     "pass": false,
+     "max_abs_diff": 24.375
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.4813543039821397,
+     "ours_fp16_same_ids": 0.4813543039821397,
+     "ours_fp16_arange": 0.9995441441387748
+    }
+   }
+  },
+  {
+   "pair_id": "p05",
+   "file_name": "000000002157.jpg",
+   "prompt": {
+    "grid": [
+     3,
+     4
+    ],
+    "prompt_len_ours": 1097,
+    "prompt_len_hf": 1097,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 50.63949203491211,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999997,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.36835087409800915,
+     "pass": false,
+     "max_abs_diff": 17.453125
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.36832664038136004,
+     "ours_fp16_same_ids": 0.36832664038136004,
+     "ours_fp16_arange": 0.9992235783976331
+    }
+   }
+  },
+  {
+   "pair_id": "p06",
+   "file_name": "000000002592.jpg",
+   "prompt": {
+    "grid": [
+     3,
+     4
+    ],
+    "prompt_len_ours": 1100,
+    "prompt_len_hf": 1100,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 46.1512336730957,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.4917731083080867,
+     "pass": false,
+     "max_abs_diff": 28.203125
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.4916927196921982,
+     "ours_fp16_same_ids": 0.4916927196921982,
+     "ours_fp16_arange": 0.999649724080073
+    }
+   }
+  },
+  {
+   "pair_id": "p07",
+   "file_name": "000000004495.jpg",
+   "prompt": {
+    "grid": [
+     3,
+     4
+    ],
+    "prompt_len_ours": 1099,
+    "prompt_len_hf": 1099,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 47.85853958129883,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.45367387394313247,
+     "pass": false,
+     "max_abs_diff": 19.40625
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.45429098502991827,
+     "ours_fp16_same_ids": 0.45429098502991827,
+     "ours_fp16_arange": 0.9996761241894578
+    }
+   }
+  },
+  {
+   "pair_id": "p08",
+   "file_name": "000000000802.jpg",
+   "prompt": {
+    "grid": [
+     4,
+     3
+    ],
+    "prompt_len_ours": 1100,
+    "prompt_len_hf": 1100,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 37.674861907958984,
+    "min_cosine": 0.9999999999999994,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.48380614099655983,
+     "pass": false,
+     "max_abs_diff": 15.4140625
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.4841002311678306,
+     "ours_fp16_same_ids": 0.4841002311678306,
+     "ours_fp16_arange": 0.9998531862604827
+    }
+   }
+  },
+  {
+   "pair_id": "p09",
+   "file_name": "000000001296.jpg",
+   "prompt": {
+    "grid": [
+     4,
+     3
+    ],
+    "prompt_len_ours": 1100,
+    "prompt_len_hf": 1100,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 41.16963195800781,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999997,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.4882753505829221,
+     "pass": false,
+     "max_abs_diff": 18.8125
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.48541287401829714,
+     "ours_fp16_same_ids": 0.48541287401829714,
+     "ours_fp16_arange": 0.997168101768124
+    }
+   }
+  },
+  {
+   "pair_id": "p10",
+   "file_name": "000000003934.jpg",
+   "prompt": {
+    "grid": [
+     4,
+     3
+    ],
+    "prompt_len_ours": 1098,
+    "prompt_len_hf": 1098,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 52.425376892089844,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999997,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.47229017269739504,
+     "pass": false,
+     "max_abs_diff": 31.390625
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.47233069022927054,
+     "ours_fp16_same_ids": 0.47233069022927054,
+     "ours_fp16_arange": 0.9998384033706105
+    }
+   }
+  },
+  {
+   "pair_id": "p11",
+   "file_name": "000000015746.jpg",
+   "prompt": {
+    "grid": [
+     4,
+     3
+    ],
+    "prompt_len_ours": 1101,
+    "prompt_len_hf": 1101,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 40.521671295166016,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999997,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.4643646737637528,
+     "pass": false,
+     "max_abs_diff": 13.984375
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.46530501020638537,
+     "ours_fp16_same_ids": 0.46530501020638537,
+     "ours_fp16_arange": 0.9990508306545873
+    }
+   }
+  },
+  {
+   "pair_id": "p12",
+   "file_name": "000000016598.jpg",
+   "prompt": {
+    "grid": [
+     4,
+     3
+    ],
+    "prompt_len_ours": 1100,
+    "prompt_len_hf": 1100,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 13,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 39.836116790771484,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999997,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.5153034779486454,
+     "pass": false,
+     "max_abs_diff": 14.875
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.515067384945899,
+     "ours_fp16_same_ids": 0.515067384945899,
+     "ours_fp16_arange": 0.9985981648328945
+    }
+   }
+  },
+  {
+   "pair_id": "p13",
+   "file_name": "000000006012.jpg",
+   "prompt": {
+    "grid": [
+     4,
+     4
+    ],
+    "prompt_len_ours": 1432,
+    "prompt_len_hf": 1432,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 17,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 62.8638916015625,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.47165210752575415,
+     "pass": false,
+     "max_abs_diff": 22.921875
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.4714332627005272,
+     "ours_fp16_same_ids": 0.4714332627005272,
+     "ours_fp16_arange": 0.9975903269895077
+    }
+   }
+  },
+  {
+   "pair_id": "p14",
+   "file_name": "000000006614.jpg",
+   "prompt": {
+    "grid": [
+     4,
+     4
+    ],
+    "prompt_len_ours": 1432,
+    "prompt_len_hf": 1432,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 17,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 54.60901641845703,
+    "min_cosine": 0.9999999999999994,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.28874498921695135,
+     "pass": false,
+     "max_abs_diff": 37.09375
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.28860287390464173,
+     "ours_fp16_same_ids": 0.28860287390464173,
+     "ours_fp16_arange": 0.9993427251882969
+    }
+   }
+  },
+  {
+   "pair_id": "p15",
+   "file_name": "000000008277.jpg",
+   "prompt": {
+    "grid": [
+     4,
+     4
+    ],
+    "prompt_len_ours": 1430,
+    "prompt_len_hf": 1430,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 17,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 39.52454376220703,
+    "min_cosine": 0.9999999999999994,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.4567173375318351,
+     "pass": false,
+     "max_abs_diff": 13.359375
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.45662675540444764,
+     "ours_fp16_same_ids": 0.45662675540444764,
+     "ours_fp16_arange": 0.9618292593622233
+    }
+   }
+  },
+  {
+   "pair_id": "p16",
+   "file_name": "000000018519.jpg",
+   "prompt": {
+    "grid": [
+     4,
+     4
+    ],
+    "prompt_len_ours": 1433,
+    "prompt_len_hf": 1433,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 17,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 42.70380783081055,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.47723483226768404,
+     "pass": false,
+     "max_abs_diff": 20.03125
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.47708381552725854,
+     "ours_fp16_same_ids": 0.47708381552725854,
+     "ours_fp16_arange": 0.9997663879478619
+    }
+   }
+  },
+  {
+   "pair_id": "p17",
+   "file_name": "000000020571.jpg",
+   "prompt": {
+    "grid": [
+     4,
+     4
+    ],
+    "prompt_len_ours": 1432,
+    "prompt_len_hf": 1432,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 17,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 54.76821517944336,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.5286213053116243,
+     "pass": false,
+     "max_abs_diff": 23.6875
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.5279072442645222,
+     "ours_fp16_same_ids": 0.5279072442645222,
+     "ours_fp16_arange": 0.9961933136206375
+    }
+   }
+  },
+  {
+   "pair_id": "p18",
+   "file_name": "000000044590.jpg",
+   "prompt": {
+    "grid": [
+     2,
+     4
+    ],
+    "prompt_len_ours": 766,
+    "prompt_len_hf": 766,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 9,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 36.93177795410156,
+    "min_cosine": 0.9999999999999994,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999997,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.4169571875266891,
+     "pass": false,
+     "max_abs_diff": 13.7578125
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.41650401589035513,
+     "ours_fp16_same_ids": 0.41650401589035513,
+     "ours_fp16_arange": 0.998702008037432
+    }
+   }
+  },
+  {
+   "pair_id": "p19",
+   "file_name": "000000452515.jpg",
+   "prompt": {
+    "grid": [
+     4,
+     2
+    ],
+    "prompt_len_ours": 768,
+    "prompt_len_hf": 768,
+    "equal": true,
+    "first_difference": null,
+    "virtual_form_round_trips": true
+   },
+   "n_tiles": 9,
+   "fp32": {
+    "max_abs_diff": 0.0,
+    "reference_max_abs": 63.00416564941406,
+    "min_cosine": 0.9999999999999996,
+    "reference_position_ids_are_arange": true,
+    "pass": true
+   },
+   "fp16": {
+    "reference_position_ids_differ_from_arange": 560,
+    "reference_position_ids_same_for_every_tile": true,
+    "hf_position_ids_emulation_matches": true,
+    "ours_finite": true,
+    "reference_finite": true,
+    "same_ids": {
+     "min_cosine": 0.9999999999999996,
+     "pass": true,
+     "max_abs_diff": 0.0
+    },
+    "arange": {
+     "min_cosine": 0.30653205045208476,
+     "pass": false,
+     "max_abs_diff": 25.796875
+    },
+    "min_cosine_vs_fp32_reference": {
+     "reference_fp16": 0.3072800801899229,
+     "ours_fp16_same_ids": 0.3072800801899229,
+     "ours_fp16_arange": 0.9996189196286711
+    }
+   }
+  }
+ ]
+}

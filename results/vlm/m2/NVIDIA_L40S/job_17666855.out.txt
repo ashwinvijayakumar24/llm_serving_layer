@@ -1,0 +1,74 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-26-2026 02:36:08
+Job ID:    17666855
+User ID:   USER
+Account:   paceship-simpliearn
+Job name:  vlm_m2_gate
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17666855 qos embers node atl1-1-03-004-29-0.pace.gatech.edu gpu NVIDIA_L40S sha 668b94f ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python scripts/vlm/g1_encoder_gate.py --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --stash $HOME/ps-simpliearn-0/vlm_scratch/ref_inputs --out results/vlm/m2/NVIDIA_L40S/g1_encoder.json
+[transformers] Model config: pad_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 128002. This may result in unexpected behavior.
+Loading weights:   0%|          | 0/657 [00:00<?, ?it/s]Loading weights: 100%|██████████| 657/657 [00:00<00:00, 11519.73it/s]
+vision config VisionConfig(n_layers=27, hidden=1152, n_heads=16, mlp=4304, patch=14, image=384, scale=3, eps=1e-06, out_dim=2048)
+fp32 p00 tiles 13 max abs diff 0.000e+00 ok
+fp32 p01 tiles 13 max abs diff 0.000e+00 ok
+fp32 p02 tiles 13 max abs diff 0.000e+00 ok
+fp32 p03 tiles 13 max abs diff 0.000e+00 ok
+fp32 p04 tiles 13 max abs diff 0.000e+00 ok
+fp32 p05 tiles 13 max abs diff 0.000e+00 ok
+fp32 p06 tiles 13 max abs diff 0.000e+00 ok
+fp32 p07 tiles 13 max abs diff 0.000e+00 ok
+fp32 p08 tiles 13 max abs diff 0.000e+00 ok
+fp32 p09 tiles 13 max abs diff 0.000e+00 ok
+fp32 p10 tiles 13 max abs diff 0.000e+00 ok
+fp32 p11 tiles 13 max abs diff 0.000e+00 ok
+fp32 p12 tiles 13 max abs diff 0.000e+00 ok
+fp32 p13 tiles 17 max abs diff 0.000e+00 ok
+fp32 p14 tiles 17 max abs diff 0.000e+00 ok
+fp32 p15 tiles 17 max abs diff 0.000e+00 ok
+fp32 p16 tiles 17 max abs diff 0.000e+00 ok
+fp32 p17 tiles 17 max abs diff 0.000e+00 ok
+fp32 p18 tiles  9 max abs diff 0.000e+00 ok
+fp32 p19 tiles  9 max abs diff 0.000e+00 ok
+fp16 p00 min cosine same-ids 1.000000 arange 0.463759 (reference ids differ from 0..728 at 560 positions)
+fp16 p01 min cosine same-ids 1.000000 arange 0.417638 (reference ids differ from 0..728 at 560 positions)
+fp16 p02 min cosine same-ids 1.000000 arange 0.525066 (reference ids differ from 0..728 at 560 positions)
+fp16 p03 min cosine same-ids 1.000000 arange 0.481447 (reference ids differ from 0..728 at 560 positions)
+fp16 p04 min cosine same-ids 1.000000 arange 0.481827 (reference ids differ from 0..728 at 560 positions)
+fp16 p05 min cosine same-ids 1.000000 arange 0.368351 (reference ids differ from 0..728 at 560 positions)
+fp16 p06 min cosine same-ids 1.000000 arange 0.491773 (reference ids differ from 0..728 at 560 positions)
+fp16 p07 min cosine same-ids 1.000000 arange 0.453674 (reference ids differ from 0..728 at 560 positions)
+fp16 p08 min cosine same-ids 1.000000 arange 0.483806 (reference ids differ from 0..728 at 560 positions)
+fp16 p09 min cosine same-ids 1.000000 arange 0.488275 (reference ids differ from 0..728 at 560 positions)
+fp16 p10 min cosine same-ids 1.000000 arange 0.472290 (reference ids differ from 0..728 at 560 positions)
+fp16 p11 min cosine same-ids 1.000000 arange 0.464365 (reference ids differ from 0..728 at 560 positions)
+fp16 p12 min cosine same-ids 1.000000 arange 0.515303 (reference ids differ from 0..728 at 560 positions)
+fp16 p13 min cosine same-ids 1.000000 arange 0.471652 (reference ids differ from 0..728 at 560 positions)
+fp16 p14 min cosine same-ids 1.000000 arange 0.288745 (reference ids differ from 0..728 at 560 positions)
+fp16 p15 min cosine same-ids 1.000000 arange 0.456717 (reference ids differ from 0..728 at 560 positions)
+fp16 p16 min cosine same-ids 1.000000 arange 0.477235 (reference ids differ from 0..728 at 560 positions)
+fp16 p17 min cosine same-ids 1.000000 arange 0.528621 (reference ids differ from 0..728 at 560 positions)
+fp16 p18 min cosine same-ids 1.000000 arange 0.416957 (reference ids differ from 0..728 at 560 positions)
+fp16 p19 min cosine same-ids 1.000000 arange 0.306532 (reference ids differ from 0..728 at 560 positions)
+
+verdict {'prompt_ids_equal': True, 'fp32': True, 'fp16_same_ids': True, 'fp16_arange': False}
+G1 PASSED -> results/vlm/m2/NVIDIA_L40S/g1_encoder.json
+=== vlm_m2_gate done FAIL=0 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-26-2026 02:36:48
+Job ID:        17666855
+User ID:       USER
+Account:       paceship-simpliearn
+Job name:      vlm_m2_gate
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=00:02:56,vmem=0,walltime=00:00:44,mem=3111288K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-03-004-29-0
+---------------------------------------

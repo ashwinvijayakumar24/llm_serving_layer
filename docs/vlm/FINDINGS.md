@@ -297,3 +297,37 @@ from the vision encoder.
 - **Also confirmed on real weights:** 32 heads with 32 key-value heads, RoPE
   base 130,000, and the untied output head all work through the existing
   forward pass. Existing profile tests pass on the GPU node (27 passed).
+
+## V-017 — gate G1 passed; the Hugging Face fp16 encoder is confirmed to compute a different function
+
+- **When / where:** 2026-12-26, PACE job 17666855, NVIDIA L40S, `embers`,
+  commit `668b94f`, transformers 5.17.0. Ran 44 seconds.
+- **Files:** `results/vlm/m2/NVIDIA_L40S/` (`g1_encoder.json`,
+  `job_17666855.out.txt`).
+- **What:** our encoder and connector against Hugging Face
+  `get_image_features` on the stashed inputs of the 20 gate pairs (9, 13 and
+  17 tiles):
+  - fp32: maximum absolute difference 0.0 on every pair (rule: below 1e-4).
+    The two computations are independent code but run the same sequence of
+    GPU operations on the same weights, so bit equality is possible.
+  - fp16, ours given the position ids Hugging Face actually used: minimum
+    cosine 1.000000, maximum absolute difference 0.0 (rule: above 0.999).
+  - fp16, ours with the correct ids 0 to 728: minimum cosine against the
+    Hugging Face fp16 output between 0.29 and 0.53 across pairs (median 0.47).
+  - Prompt ids equal the Hugging Face processor's for all 20 pairs.
+  - Peak GPU memory for the gate (fp32 and fp16 copies of the model): 11.5 GB.
+- **V-011 confirmed on 5.17.0:** the Hugging Face fp16 model uses distorted
+  position ids at 560 of 729 positions, for every tile. Measured against the
+  Hugging Face **fp32** output, the worst image-token cosine is 0.46 for
+  Hugging Face fp16 and 0.9994 for our fp16 encoder with correct ids. So the
+  Hugging Face half-precision image vectors are far from the model's real
+  ones, and ours are close.
+- **Why it matters:** this explains V-014 (fp16 agreed with fp32 on only 9 of
+  20 pairs). It also splits "correct" in two. Matching Hugging Face fp16 token
+  for token proves our pipeline is wired the same way, but that reference is
+  itself degraded. Being faithful to the model means using ids 0 to 728 and
+  judging against fp32.
+- **Action:** the server keeps ids 0 to 728 as its default (`arange`). Gate G2
+  runs both variants: `hf_fp16` against the Hugging Face fp16 reference (same
+  wiring), and `arange` judged against fp32. The vLLM arm will need the same
+  question asked of it: which ids does vLLM's own SigLIP use in fp16.
