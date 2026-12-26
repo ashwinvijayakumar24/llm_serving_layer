@@ -378,3 +378,34 @@ from the vision encoder.
   variant matches the fp32 reference, and (d) needs 75% of swapped images to
   change the output. These rule changes were made after seeing the result and
   are recorded here for that reason. The gate is rerun; the first run is kept.
+
+## V-019 — vLLM 0.31.0 serves SmolVLM2 with an image (M0 complete)
+
+- **When / where:** 2026-12-26, PACE job 17674733, NVIDIA L40S, `embers`,
+  commit `9071105`. Ran 3 minutes 33 seconds; second attempt, after the `PATH`
+  fix in V-015.
+- **Files:** `results/vlm/m0/NVIDIA_L40S/vllm_smoke/` (`vllm_smoke.json`,
+  `server_vllm.log`, `job_17674733.out.txt`).
+- **What:** the server became healthy after 192 seconds (this includes
+  FlashInfer compiling its sampling kernel for the first time) and answered 4
+  of 4 image requests with HTTP 200. Its log says the encoder cache was given
+  "a budget of 2048 tokens".
+  - Prompt tokens reported by vLLM equal the Hugging Face processor's count on
+    all 4 pairs (1097, 1100, 1099, 1099). **The second M0 prediction holds.**
+  - Request wall time: 0.54 s for a 64-token answer, about 0.18 s for answers
+    of 9 or 10 tokens (first requests, one at a time; not a benchmark).
+  - Answer text against the references: p02 equals both. p03 equals the fp32
+    reference and not the fp16 one. p00 and p01 equal neither; p01 differs
+    from the first token (" A tennis player is playing on a court." against
+    " The main object in this image is a tennis player.").
+- **Why it matters:** vLLM is a usable comparison arm, which was the open M0
+  question. The text differences are a warning for experiment E6: vLLM's image
+  path is not numerically the same as Hugging Face's or ours, so a comparison
+  between engines must compare speed and token counts, not expect equal text.
+  The p03 result suggests vLLM's fp16 encoder does not share the Hugging Face
+  fp16 position-id problem, but one pair is not evidence enough to say so.
+- **Not established:** why p01 differs from both references. Candidates are a
+  different image resize path or sampling defaults; nothing has been measured.
+- **M0 done criteria, all met:** reference outputs for 20 pairs in fp32, fp16
+  and bf16 (V-014); token counts match, including 1,097 for the 640 x 480
+  example (V-010, V-014); vLLM serves one image (this entry).
