@@ -1,0 +1,424 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-26-2026 03:12:59
+Job ID:    17676091
+User ID:   USER
+Account:   paceship-simpliearn
+Job name:  vlm_m5_gate
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17676091 qos embers node atl1-1-01-002-6-0.pace.gatech.edu gpu NVIDIA_L40S sha 3acdfc6 ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python -m pytest tests/test_mm_gpu.py -v -s -p no:cacheprovider --junitxml results/vlm/m5/NVIDIA_L40S/test_mm_gpu.xml
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- $HOME/ps-simpliearn-0/envs/vlm/bin/python
+rootdir: $HOME/ps-simpliearn-0/llm_serving_layer_gates
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 11 items
+
+tests/test_mm_gpu.py::test_image_changes_the_answer [transformers] Model config: pad_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 128002. This may result in unexpected behavior.
+FAILED
+tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[0-False] [W1226 03:13:43.121887302 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 16318464, total: 47751888896).
+[W1226 03:13:43.131129823 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+FAILED
+tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[0-True] [W1226 03:13:44.283613608 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+[W1226 03:13:44.283770097 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+FAILED
+tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[26542080-False] [W1226 03:13:44.296441131 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+[W1226 03:13:44.296597541 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+FAILED
+tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[26542080-True] [W1226 03:13:44.309024587 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+[W1226 03:13:44.309175789 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+FAILED
+tests/test_mm_gpu.py::test_200_random_requests_match_the_all_caches_off_run [W1226 03:13:44.721416504 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 156827648, total: 47751888896).
+[W1226 03:13:44.726418023 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+FAILED
+tests/test_mm_gpu.py::test_budget_eviction_and_reencode_gives_identical_vectors [W1226 03:13:44.739662303 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+[W1226 03:13:44.739813514 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+FAILED
+tests/test_mm_gpu.py::test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[True] [W1226 03:13:44.751996826 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+[W1226 03:13:44.752162165 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+FAILED
+tests/test_mm_gpu.py::test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[False] [W1226 03:13:44.764425566 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+[W1226 03:13:44.764580427 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+FAILED
+tests/test_mm_gpu.py::test_forced_preemption_recomputes_the_image_prefix [W1226 03:13:44.776781397 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+[W1226 03:13:44.776936524 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 268435456 bytes (free: 158924800, total: 47751888896).
+FAILED
+tests/test_mm_gpu.py::test_encoder_batch_composition 
+encoder alone vs in a batch of 10: bitwise equal False, min cosine 1.000000, max abs diff 0.03125
+PASSED
+
+=================================== FAILURES ===================================
+________________________ test_image_changes_the_answer _________________________
+
+real = (<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>)
+
+    def test_image_changes_the_answer(real):
+        """Control: if two different images gave the same tokens, every equality
+        below would pass with the image path disconnected."""
+>       assert solo(real, 1, 0) != solo(real, 2, 0)
+E       AssertionError: assert [378, 2443, 314, 253, 4036, 2632, ...] != [378, 2443, 314, 253, 4036, 2632, ...]
+E        +  where [378, 2443, 314, 253, 4036, 2632, ...] = solo((<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None', 'architectures': ['VLlama3ForCausalLM'], 'head_dim': 64, ...}, <serving.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>), 1, 0)
+E        +  and   [378, 2443, 314, 253, 4036, 2632, ...] = solo((<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None', 'architectures': ['VLlama3ForCausalLM'], 'head_dim': 64, ...}, <serving.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>), 2, 0)
+
+tests/test_mm_gpu.py:202: AssertionError
+_____________ test_caches_on_and_off_give_the_same_tokens[0-False] _____________
+
+real = (<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>)
+prefix_cache = False, image_cache = 0
+
+    @pytest.mark.parametrize("prefix_cache", [False, True])
+    @pytest.mark.parametrize("image_cache", [0, 16 * ENTRY_BYTES])
+    def test_caches_on_and_off_give_the_same_tokens(real, prefix_cache, image_cache):
+        """Plan test 7."""
+        work = [("a1", 1, 0), ("b", 2, 0), ("a2", 1, 1)]
+>       want = {rid: solo(real, s, q) for rid, s, q in work}
+                     ^^^^^^^^^^^^^^^^
+
+tests/test_mm_gpu.py:210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_mm_gpu.py:189: in solo
+    st = Stack(real, max_prefill_tokens=8192)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_mm_gpu.py:153: in __init__
+    self.backend = PagedTorchBackend(
+serving/backends/paged_torch.py:127: in __init__
+    self.k_pool: list[torch.Tensor] = [self._new_pool() for _ in range(num_layers)]
+                                       ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[AttributeError("'PagedTorchBackend' object has no attribute 'k_pool'") raised in repr()] PagedTorchBackend object at 0x15546fb3a180>
+
+    def _new_pool(self) -> torch.Tensor:
+>       return torch.zeros(
+            (self.num_blocks, self.block_size, self.n_kv_heads, self.head_dim),
+            dtype=self.dtype,
+            device=self.device,
+        )
+E       torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 256.00 MiB. GPU 0 has a total capacity of 44.47 GiB of which 151.56 MiB is free. Including non-PyTorch memory, this process has 44.32 GiB memory in use. Of the allocated memory 43.70 GiB is allocated by PyTorch, and 111.93 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+
+serving/backends/paged_torch.py:133: OutOfMemoryError
+_____________ test_caches_on_and_off_give_the_same_tokens[0-True] ______________
+
+real = (<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>)
+prefix_cache = True, image_cache = 0
+
+    @pytest.mark.parametrize("prefix_cache", [False, True])
+    @pytest.mark.parametrize("image_cache", [0, 16 * ENTRY_BYTES])
+    def test_caches_on_and_off_give_the_same_tokens(real, prefix_cache, image_cache):
+        """Plan test 7."""
+        work = [("a1", 1, 0), ("b", 2, 0), ("a2", 1, 1)]
+>       want = {rid: solo(real, s, q) for rid, s, q in work}
+                     ^^^^^^^^^^^^^^^^
+
+tests/test_mm_gpu.py:210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_mm_gpu.py:189: in solo
+    st = Stack(real, max_prefill_tokens=8192)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_mm_gpu.py:153: in __init__
+    self.backend = PagedTorchBackend(
+serving/backends/paged_torch.py:127: in __init__
+    self.k_pool: list[torch.Tensor] = [self._new_pool() for _ in range(num_layers)]
+                                       ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[AttributeError("'PagedTorchBackend' object has no attribute 'k_pool'") raised in repr()] PagedTorchBackend object at 0x15546fb395b0>
+
+    def _new_pool(self) -> torch.Tensor:
+>       return torch.zeros(
+            (self.num_blocks, self.block_size, self.n_kv_heads, self.head_dim),
+            dtype=self.dtype,
+            device=self.device,
+        )
+E       torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 256.00 MiB. GPU 0 has a total capacity of 44.47 GiB of which 151.56 MiB is free. Including non-PyTorch memory, this process has 44.32 GiB memory in use. Of the allocated memory 43.70 GiB is allocated by PyTorch, and 111.93 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+
+serving/backends/paged_torch.py:133: OutOfMemoryError
+_________ test_caches_on_and_off_give_the_same_tokens[26542080-False] __________
+
+real = (<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>)
+prefix_cache = False, image_cache = 26542080
+
+    @pytest.mark.parametrize("prefix_cache", [False, True])
+    @pytest.mark.parametrize("image_cache", [0, 16 * ENTRY_BYTES])
+    def test_caches_on_and_off_give_the_same_tokens(real, prefix_cache, image_cache):
+        """Plan test 7."""
+        work = [("a1", 1, 0), ("b", 2, 0), ("a2", 1, 1)]
+>       want = {rid: solo(real, s, q) for rid, s, q in work}
+                     ^^^^^^^^^^^^^^^^
+
+tests/test_mm_gpu.py:210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_mm_gpu.py:189: in solo
+    st = Stack(real, max_prefill_tokens=8192)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_mm_gpu.py:153: in __init__
+    self.backend = PagedTorchBackend(
+serving/backends/paged_torch.py:127: in __init__
+    self.k_pool: list[torch.Tensor] = [self._new_pool() for _ in range(num_layers)]
+                                       ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[AttributeError("'PagedTorchBackend' object has no attribute 'k_pool'") raised in repr()] PagedTorchBackend object at 0x15546fb39340>
+
+    def _new_pool(self) -> torch.Tensor:
+>       return torch.zeros(
+            (self.num_blocks, self.block_size, self.n_kv_heads, self.head_dim),
+            dtype=self.dtype,
+            device=self.device,
+        )
+E       torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 256.00 MiB. GPU 0 has a total capacity of 44.47 GiB of which 151.56 MiB is free. Including non-PyTorch memory, this process has 44.32 GiB memory in use. Of the allocated memory 43.70 GiB is allocated by PyTorch, and 111.93 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+
+serving/backends/paged_torch.py:133: OutOfMemoryError
+__________ test_caches_on_and_off_give_the_same_tokens[26542080-True] __________
+
+real = (<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>)
+prefix_cache = True, image_cache = 26542080
+
+    @pytest.mark.parametrize("prefix_cache", [False, True])
+    @pytest.mark.parametrize("image_cache", [0, 16 * ENTRY_BYTES])
+    def test_caches_on_and_off_give_the_same_tokens(real, prefix_cache, image_cache):
+        """Plan test 7."""
+        work = [("a1", 1, 0), ("b", 2, 0), ("a2", 1, 1)]
+>       want = {rid: solo(real, s, q) for rid, s, q in work}
+                     ^^^^^^^^^^^^^^^^
+
+tests/test_mm_gpu.py:210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_mm_gpu.py:189: in solo
+    st = Stack(real, max_prefill_tokens=8192)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_mm_gpu.py:153: in __init__
+    self.backend = PagedTorchBackend(
+serving/backends/paged_torch.py:127: in __init__
+    self.k_pool: list[torch.Tensor] = [self._new_pool() for _ in range(num_layers)]
+                                       ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[AttributeError("'PagedTorchBackend' object has no attribute 'k_pool'") raised in repr()] PagedTorchBackend object at 0x15546fb3afc0>
+
+    def _new_pool(self) -> torch.Tensor:
+>       return torch.zeros(
+            (self.num_blocks, self.block_size, self.n_kv_heads, self.head_dim),
+            dtype=self.dtype,
+            device=self.device,
+        )
+E       torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 256.00 MiB. GPU 0 has a total capacity of 44.47 GiB of which 151.56 MiB is free. Including non-PyTorch memory, this process has 44.32 GiB memory in use. Of the allocated memory 43.70 GiB is allocated by PyTorch, and 111.93 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+
+serving/backends/paged_torch.py:133: OutOfMemoryError
+____________ test_200_random_requests_match_the_all_caches_off_run _____________
+
+real = (<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>)
+
+    def test_200_random_requests_match_the_all_caches_off_run(real):
+        """Plan test 8: 10 images, 5 questions, ragged arrivals, every cache on."""
+        rng = random.Random(8)
+        work = [(f"r{i}", rng.randrange(10), rng.randrange(5)) for i in range(200)]
+        clean = {}
+        for _, s, q in work:
+            if (s, q) not in clean:
+>               clean[(s, q)] = solo(real, s, q, max_tokens=8)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_mm_gpu.py:234: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_mm_gpu.py:189: in solo
+    st = Stack(real, max_prefill_tokens=8192)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_mm_gpu.py:153: in __init__
+    self.backend = PagedTorchBackend(
+serving/backends/paged_torch.py:127: in __init__
+    self.k_pool: list[torch.Tensor] = [self._new_pool() for _ in range(num_layers)]
+                                       ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[AttributeError("'PagedTorchBackend' object has no attribute 'k_pool'") raised in repr()] PagedTorchBackend object at 0x15546fb3c470>
+
+    def _new_pool(self) -> torch.Tensor:
+>       return torch.zeros(
+            (self.num_blocks, self.block_size, self.n_kv_heads, self.head_dim),
+            dtype=self.dtype,
+            device=self.device,
+        )
+E       torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 256.00 MiB. GPU 0 has a total capacity of 44.47 GiB of which 151.56 MiB is free. Including non-PyTorch memory, this process has 44.32 GiB memory in use. Of the allocated memory 43.70 GiB is allocated by PyTorch, and 111.93 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+
+serving/backends/paged_torch.py:133: OutOfMemoryError
+__________ test_budget_eviction_and_reencode_gives_identical_vectors ___________
+
+real = (<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>)
+
+    def test_budget_eviction_and_reencode_gives_identical_vectors(real):
+        """Plan test 10."""
+>       st = Stack(real, image_cache_bytes=2 * ENTRY_BYTES)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_mm_gpu.py:262: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_mm_gpu.py:153: in __init__
+    self.backend = PagedTorchBackend(
+serving/backends/paged_torch.py:127: in __init__
+    self.k_pool: list[torch.Tensor] = [self._new_pool() for _ in range(num_layers)]
+                                       ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[AttributeError("'PagedTorchBackend' object has no attribute 'k_pool'") raised in repr()] PagedTorchBackend object at 0x15546fb3dac0>
+
+    def _new_pool(self) -> torch.Tensor:
+>       return torch.zeros(
+            (self.num_blocks, self.block_size, self.n_kv_heads, self.head_dim),
+            dtype=self.dtype,
+            device=self.device,
+        )
+E       torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 256.00 MiB. GPU 0 has a total capacity of 44.47 GiB of which 151.56 MiB is free. Including non-PyTorch memory, this process has 44.32 GiB memory in use. Of the allocated memory 43.70 GiB is allocated by PyTorch, and 111.93 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+
+serving/backends/paged_torch.py:133: OutOfMemoryError
+_____ test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[True] _____
+
+real = (<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>)
+has_pixels = True
+
+    @pytest.mark.parametrize("has_pixels", [True, False])
+    def test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly(real, has_pixels):
+        """Plan test 12. The repeat is the same prompt, so the shared part runs to
+        the end of it (see LONG_QUESTION for why that matters)."""
+>       want = solo(real, 1, LONG)
+               ^^^^^^^^^^^^^^^^^^^
+
+tests/test_mm_gpu.py:293: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_mm_gpu.py:189: in solo
+    st = Stack(real, max_prefill_tokens=8192)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_mm_gpu.py:153: in __init__
+    self.backend = PagedTorchBackend(
+serving/backends/paged_torch.py:127: in __init__
+    self.k_pool: list[torch.Tensor] = [self._new_pool() for _ in range(num_layers)]
+                                       ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[AttributeError("'PagedTorchBackend' object has no attribute 'k_pool'") raised in repr()] PagedTorchBackend object at 0x15546fb3c9b0>
+
+    def _new_pool(self) -> torch.Tensor:
+>       return torch.zeros(
+            (self.num_blocks, self.block_size, self.n_kv_heads, self.head_dim),
+            dtype=self.dtype,
+            device=self.device,
+        )
+E       torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 256.00 MiB. GPU 0 has a total capacity of 44.47 GiB of which 151.56 MiB is free. Including non-PyTorch memory, this process has 44.32 GiB memory in use. Of the allocated memory 43.70 GiB is allocated by PyTorch, and 111.93 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+
+serving/backends/paged_torch.py:133: OutOfMemoryError
+____ test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[False] _____
+
+real = (<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>)
+has_pixels = False
+
+    @pytest.mark.parametrize("has_pixels", [True, False])
+    def test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly(real, has_pixels):
+        """Plan test 12. The repeat is the same prompt, so the shared part runs to
+        the end of it (see LONG_QUESTION for why that matters)."""
+>       want = solo(real, 1, LONG)
+               ^^^^^^^^^^^^^^^^^^^
+
+tests/test_mm_gpu.py:293: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_mm_gpu.py:189: in solo
+    st = Stack(real, max_prefill_tokens=8192)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_mm_gpu.py:153: in __init__
+    self.backend = PagedTorchBackend(
+serving/backends/paged_torch.py:127: in __init__
+    self.k_pool: list[torch.Tensor] = [self._new_pool() for _ in range(num_layers)]
+                                       ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[AttributeError("'PagedTorchBackend' object has no attribute 'k_pool'") raised in repr()] PagedTorchBackend object at 0x15546fb3e840>
+
+    def _new_pool(self) -> torch.Tensor:
+>       return torch.zeros(
+            (self.num_blocks, self.block_size, self.n_kv_heads, self.head_dim),
+            dtype=self.dtype,
+            device=self.device,
+        )
+E       torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 256.00 MiB. GPU 0 has a total capacity of 44.47 GiB of which 151.56 MiB is free. Including non-PyTorch memory, this process has 44.32 GiB memory in use. Of the allocated memory 43.70 GiB is allocated by PyTorch, and 111.93 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+
+serving/backends/paged_torch.py:133: OutOfMemoryError
+______________ test_forced_preemption_recomputes_the_image_prefix ______________
+
+real = (<serving.model.llama.LlamaServing object at 0x15548de94f50>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x155471a8a840>, <serving.server.app.HFChatTokenizer object at 0x15546fcaa030>)
+
+    def test_forced_preemption_recomputes_the_image_prefix(real):
+        """Plan test 11 on real weights: preempted mid-decode, recomputed from the
+        pinned vectors, same tokens."""
+>       want = {f"r{s}": solo(real, s, 0, max_tokens=48) for s in (1, 2)}
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_mm_gpu.py:327: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_mm_gpu.py:189: in solo
+    st = Stack(real, max_prefill_tokens=8192)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_mm_gpu.py:153: in __init__
+    self.backend = PagedTorchBackend(
+serving/backends/paged_torch.py:127: in __init__
+    self.k_pool: list[torch.Tensor] = [self._new_pool() for _ in range(num_layers)]
+                                       ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[AttributeError("'PagedTorchBackend' object has no attribute 'k_pool'") raised in repr()] PagedTorchBackend object at 0x15546fb3f650>
+
+    def _new_pool(self) -> torch.Tensor:
+>       return torch.zeros(
+            (self.num_blocks, self.block_size, self.n_kv_heads, self.head_dim),
+            dtype=self.dtype,
+            device=self.device,
+        )
+E       torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 256.00 MiB. GPU 0 has a total capacity of 44.47 GiB of which 151.56 MiB is free. Including non-PyTorch memory, this process has 44.32 GiB memory in use. Of the allocated memory 43.70 GiB is allocated by PyTorch, and 111.93 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+
+serving/backends/paged_torch.py:133: OutOfMemoryError
+- generated xml file: $HOME/ps-simpliearn-0/llm_serving_layer_gates/results/vlm/m5/NVIDIA_L40S/test_mm_gpu.xml -
+=========================== short test summary info ============================
+FAILED tests/test_mm_gpu.py::test_image_changes_the_answer - AssertionError: ...
+FAILED tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[0-False]
+FAILED tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[0-True]
+FAILED tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[26542080-False]
+FAILED tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[26542080-True]
+FAILED tests/test_mm_gpu.py::test_200_random_requests_match_the_all_caches_off_run
+FAILED tests/test_mm_gpu.py::test_budget_eviction_and_reencode_gives_identical_vectors
+FAILED tests/test_mm_gpu.py::test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[True]
+FAILED tests/test_mm_gpu.py::test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[False]
+FAILED tests/test_mm_gpu.py::test_forced_preemption_recomputes_the_image_prefix
+======================== 10 failed, 1 passed in 43.26s =========================
+!!! FAILED (1): $HOME/ps-simpliearn-0/envs/vlm/bin/python -m pytest tests/test_mm_gpu.py -v -s -p no:cacheprovider --junitxml results/vlm/m5/NVIDIA_L40S/test_mm_gpu.xml
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python -m pytest tests/test_mm_cache.py tests/test_mm_scheduler.py tests/test_mm_isolation.py tests/test_mm_server.py tests/test_mm_prompt.py -q -p no:cacheprovider --junitxml results/vlm/m5/NVIDIA_L40S/test_mm_cpu.xml
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+........................................................................ [ 36%]
+........................................................................ [ 73%]
+.....................................................                    [100%]
+197 passed in 31.74s
+=== vlm_m5_gate done FAIL=0 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-26-2026 03:14:22
+Job ID:        17676091
+User ID:       USER
+Account:       paceship-simpliearn
+Job name:      vlm_m5_gate
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=00:05:52,vmem=0,walltime=00:01:28,mem=15037492K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-01-002-6-0
+---------------------------------------
