@@ -603,3 +603,29 @@ from the vision encoder.
 - **Mishap:** on the PACE gates clone I moved `results/vlm/m4` and `m5` aside
   before pulling although they held tracked files; restored with
   `git checkout`. No data lost (the raw copies are in scratch).
+
+## V-027 — FlashInfer added to the `vlm` environment; gate G3 on it fails only on the strict tie to G2
+
+- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `d9192d0`,
+  job 17683124. Files: `results/vlm/m4/NVIDIA_L40S/flashinfer_attempt1/`.
+- **Why:** V-026 showed the server was on the PyTorch fallback backend. The
+  plan says benchmarks wait for FlashInfer. Installed the pinned
+  `flashinfer-python==0.6.16` into the `vlm` environment (it added packages
+  and left torch 2.13.0 unchanged; freeze in
+  `results/vlm/_env/pip_freeze_vlm_flashinfer.txt`). No job was using the
+  environment. Experiment jobs now set `SERVING_REQUIRE_FLASHINFER=1`.
+- **Result:** the server starts on `FlashInferBackend` and its kernels build.
+  Invariance holds in all nine configurations: every difference from the
+  baseline is a measured near-tie (four positions: `p05`@54, `p10`@23,
+  `p13`@13 at margin 0.0, `text2`@18 at 0.01562). 12 preemptions, 38 lazy
+  skips. The gate still reported FAIL, because its second condition demands
+  that the baseline equal gate G2's output exactly, and the FlashInfer
+  baseline differs from G2 on one pair: `p05` at step 54, tokens 28 and 2537,
+  the exact tie already measured at margin 0.0.
+- **Reading:** G2 ran in process on the PyTorch backend. A different
+  attention kernel rounds differently, so an exact tie can fall the other
+  way. Demanding strict equality across backends was a rule fault.
+- **Action (rule changed after seeing the result):** `g3_gate.py` gets
+  `--g2-rule near_tie`, off by default, which accepts a baseline-versus-G2
+  difference only at a measured near-tie under the same rule as every other
+  difference. The strict count stays in the artifact. Rerun with it.

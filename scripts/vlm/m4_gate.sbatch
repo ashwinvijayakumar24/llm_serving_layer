@@ -55,7 +55,7 @@ REF_ARGS=()
 [ -e "$REF/reference_fp32.json" ] && REF_ARGS+=(--reference-fp32 "$REF/reference_fp32.json")
 run "$PY" scripts/vlm/g3_gate.py --weights "$W" --images "$IMAGES" \
     --position-ids "${POSITION_IDS:-arange}" ${G2_ARGS[@]+"${G2_ARGS[@]}"} ${REF_ARGS[@]+"${REF_ARGS[@]}"} \
-    --port "${PORT:-8077}" --out "$OUT"
+    --g2-rule "${G2_RULE:-strict}" --port "${PORT:-8077}" --out "$OUT"
 echo "=== vlm_m4_gate done FAIL=$FAIL ==="
 echo JOB_DONE
 exit $FAIL

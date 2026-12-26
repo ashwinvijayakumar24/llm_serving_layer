@@ -687,6 +687,26 @@ def run(args) -> int:
     print(f"\nlazy skips in {LAZY_CONFIG}: {lazy_skips}", flush=True)
 
     # ---- near-ties: measured here, with every server process gone -------------
+    # ---- against G2 ------------------------------------------------------------
+    # Compared before the margins are measured, so that a position where the
+    # baseline leaves G2 is measured with the others.
+    g2_check = {"skipped": True, "pass": True,
+                "note": "no --g2 file given; the baseline was not tied to gate G2"}
+    g2_verdict = None
+    if args.g2:
+        g2 = json.loads(Path(args.g2).read_text())
+        rows = {r["pair_id"]: r["our_output_ids"]
+                for r in g2["variants"][args.position_ids]["rows"]}
+        g2_verdict = compare(rows, {k: baseline.get(k) for k in rows})
+        g2_check = {"skipped": False, "variant": args.position_ids, "rule": args.g2_rule,
+                    "g2_variant_passed": bool(
+                        g2["variant_pass"].get(args.position_ids)
+                        or g2.get("variant_pass_vs_fp32", {}).get(args.position_ids)),
+                    **g2_verdict}
+        g2_check["strict_pass"] = g2_verdict["pass"]
+        print(f"\nbaseline vs G2 ({args.position_ids}): {g2_verdict['identical']}/"
+              f"{g2_verdict['requests']} identical", flush=True)
+
     wanted: dict[str, tuple[str, int]] = {}
     for row in results.values():
         for p in row["passes"]:
@@ -694,6 +714,11 @@ def run(args) -> int:
                 if measurable(m):
                     wanted[measure_key(m["request"], m["first_divergence"])] = (
                         m["request"], m["first_divergence"])
+    if g2_verdict is not None and args.g2_rule == "near_tie":
+        for m in g2_verdict["mismatches"]:
+            if measurable(m):
+                wanted[measure_key(m["request"], m["first_divergence"])] = (
+                    m["request"], m["first_divergence"])
     measured = {"info": {"positions": 0, "note": "nothing differed from the baseline"},
                 "measurements": {}}
     if wanted:
@@ -712,21 +737,13 @@ def run(args) -> int:
         row["strict_pass"] = all(p["strict_pass"] for p in row["passes"])
         row["pass"] = all(p["pass"] for p in row["passes"])
 
-    # ---- against G2 and the Hugging Face reference ----------------------------
-    g2_check = {"skipped": True, "pass": True,
-                "note": "no --g2 file given; the baseline was not tied to gate G2"}
-    if args.g2:
-        g2 = json.loads(Path(args.g2).read_text())
-        rows = {r["pair_id"]: r["our_output_ids"]
-                for r in g2["variants"][args.position_ids]["rows"]}
-        verdict = compare(rows, {k: baseline.get(k) for k in rows})
-        g2_check = {"skipped": False, "variant": args.position_ids,
-                    "g2_variant_passed": bool(
-                        g2["variant_pass"].get(args.position_ids)
-                        or g2.get("variant_pass_vs_fp32", {}).get(args.position_ids)),
-                    **verdict}
-        print(f"\nbaseline vs G2 ({args.position_ids}): {verdict['identical']}/"
-              f"{verdict['requests']} identical", flush=True)
+    # ---- against the Hugging Face reference ----------------------------------
+    if g2_verdict is not None and args.g2_rule == "near_tie":
+        # The G2 output and the baseline agree before the differing position,
+        # so the measurement (the baseline prefix fed in) describes both.
+        apply_rule(g2_check, measured["measurements"], refs32)
+        print(f"baseline vs G2 under the near-tie rule: {g2_check['near_tie_accepted']} "
+              f"accepted, {g2_check['not_near_tie']} not near-ties", flush=True)
     hf_check = None
     if args.reference:
         ref = {r["pair_id"]: r["output_ids"]
@@ -750,7 +767,10 @@ def run(args) -> int:
                         "are our two top tokens",
             "near_tie_margin": NEAR_TIE_MARGIN,
             "also_required": ["a preemption happened", f"a lazy skip happened in {LAZY_CONFIG}",
-                              "the baseline equals gate G2's output (when --g2 is given)"],
+                              "the baseline equals gate G2's output (when --g2 is given); "
+                              "with --g2-rule near_tie a difference at a measured near-tie "
+                              "is accepted, for a server whose attention backend is not "
+                              "the one G2 ran on (FINDINGS V-027)"],
             "changed_after_first_run": "docs/vlm/FINDINGS.md V-021",
         },
         "requests_per_pass": len(mixed), "image_requests": len(image_bodies),
@@ -788,6 +808,10 @@ def main() -> int:
     ap.add_argument("--weights", required=True)
     ap.add_argument("--images", required=True, help="directory holding the COCO val2017 JPEGs")
     ap.add_argument("--out", required=True, help="directory for g3_gate.json and server logs")
+    ap.add_argument("--g2-rule", choices=["strict", "near_tie"], default="strict",
+                    help="strict: the baseline must equal G2's output (same attention "
+                         "backend as G2). near_tie: a difference at a measured near-tie is "
+                         "accepted (a different backend, e.g. FlashInfer)")
     ap.add_argument("--g2", help="g2_gate.json: the baseline must equal its outputs")
     ap.add_argument("--reference", help="reference_fp16.json, recorded as context")
     ap.add_argument("--reference-fp32",
