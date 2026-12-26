@@ -52,6 +52,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 __all__ = [
+    "ENCODER_ACTIVATION_BYTES_PER_TILE_FP16",
+    "VisionReservation",
+    "plan_vision_reservation",
     "SizingError",
     "LLAMA_3_2_1B",
     "ModelKVShape",
@@ -399,6 +402,82 @@ def plan_kv_pool(
         bytes_used=int(used),
         bytes_leftover=int(available - used),
         notes=list(notes or []),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Image serving: memory the KV pool must leave alone
+# ---------------------------------------------------------------------------
+
+ENCODER_ACTIVATION_BYTES_PER_TILE_FP16 = 32 * MIB
+"""
+Peak activation memory of the SigLIP so400m encoder for ONE 384-pixel tile in
+fp16, rounded up. The largest terms: attention weights, 16 heads x 729 x 729 x
+2 bytes = 17 MiB; the feed-forward hidden layer, 729 x 4304 x 2 = 6 MiB; a few
+729 x 1152 residual tensors at 1.6 MiB each. An estimate from shapes, not a
+measurement; the M4 gate job records the real peak.
+"""
+
+
+@dataclass(frozen=True)
+class VisionReservation:
+    """Device memory an image-serving replica needs besides weights and KV."""
+
+    encoder_weight_bytes: int
+    encoder_activation_bytes: int
+    image_cache_bytes: int
+
+    @property
+    def total_bytes(self) -> int:
+        return self.encoder_weight_bytes + self.encoder_activation_bytes + self.image_cache_bytes
+
+    def note(self) -> str:
+        return (
+            f"vision reservation {self.total_bytes / GIB:.2f} GiB = encoder weights "
+            f"{self.encoder_weight_bytes / GIB:.2f} + encoder activations "
+            f"{self.encoder_activation_bytes / GIB:.2f} + image cache budget "
+            f"{self.image_cache_bytes / GIB:.2f}"
+        )
+
+    def as_dict(self) -> dict:
+        return {
+            "encoder_weight_bytes": self.encoder_weight_bytes,
+            "encoder_activation_bytes": self.encoder_activation_bytes,
+            "image_cache_bytes": self.image_cache_bytes,
+            "total_bytes": self.total_bytes,
+        }
+
+
+def plan_vision_reservation(
+    encoder_weight_bytes: int,
+    image_cache_bytes: int,
+    tiles_per_encoder_call: int,
+    *,
+    encoder_dtype_bytes: int = 2,
+) -> VisionReservation:
+    """
+    What to subtract from VRAM before sizing the KV pool on an image-serving
+    replica. Pass `total_bytes` to `plan_kv_pool` as extra activation headroom.
+
+      * encoder weights are loaded next to the language model's;
+      * the encoder's activations scale with the tiles in ONE encoder call
+        (`UniprocExecutor.max_encode_batch_tiles`, or the per-step tile cap if
+        that is smaller), and with the number format;
+      * the image cache holds up to its whole budget on the device.
+
+    Without this the KV pool is sized to fill the device, and the first image
+    request fails with an out-of-memory error inside the encoder.
+    """
+    if min(encoder_weight_bytes, image_cache_bytes) < 0 or tiles_per_encoder_call < 1:
+        raise SizingError(
+            "vision reservation needs non-negative byte counts and at least one "
+            f"tile per encoder call, got weights={encoder_weight_bytes}, "
+            f"cache={image_cache_bytes}, tiles={tiles_per_encoder_call}")
+    per_tile = ENCODER_ACTIVATION_BYTES_PER_TILE_FP16 * encoder_dtype_bytes // 2
+    return VisionReservation(
+        encoder_weight_bytes=int(encoder_weight_bytes),
+        encoder_activation_bytes=int(per_tile * tiles_per_encoder_call),
+        image_cache_bytes=int(image_cache_bytes),
     )
 
 

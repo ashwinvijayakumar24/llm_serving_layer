@@ -729,6 +729,100 @@ def server_families(
             "queueing, gets faster, and stays plausible.",
             hists["step_duration_host_ms"]))
 
+    fams += image_families(metrics, scheduler, snap)
+    return fams
+
+
+_IMAGE_CACHE_HELP = {
+    "hits": "Image-cache lookups that found the encoded vectors (encode and "
+            "preprocessing avoided).",
+    "misses": "Image-cache lookups that found nothing; the request encoded the image. "
+              "With the cache disabled every lookup is a miss.",
+    "coalesced": "Lookups that attached to an encode of the same image already in "
+                 "flight (an encode avoided without a stored entry).",
+    "inserts": "Encoded images stored in the cache.",
+    "evictions": "Entries dropped to make room. Pinned entries are never evicted.",
+    "evicted_bytes": "Tensor bytes dropped by eviction.",
+    "rejected_too_large": "Inserts refused because one image exceeds the whole budget.",
+    "rejected_pinned_full": "Inserts refused because pinned entries left no room.",
+    "budget_bytes": "Configured byte budget. 0 means the image cache is off.",
+    "bytes_used": "Tensor bytes currently stored.",
+    "bytes_pinned": "Tensor bytes of entries pinned by a live request.",
+    "entries": "Images currently stored.",
+    "pinned_entries": "Stored images pinned by at least one live request.",
+    "in_flight": "Images being encoded right now with the cache tracking the encode.",
+}
+
+_STAGE_HISTOGRAMS = (
+    ("mm_preprocess_ms", "llm_mm_preprocess_ms",
+     "Image requests: CPU preprocessing time per request (decode, resize, cut "
+     "tiles), in the server's thread pool. 0 when every image was already encoded."),
+    ("mm_encode_wait_ms", "llm_mm_encode_wait_ms",
+     "Image requests: time from entering the encode queue to the first tile being "
+     "scheduled (or to the vectors being ready, for a request that encoded nothing)."),
+    ("mm_encode_ms", "llm_mm_encode_ms",
+     "Image requests: measured vision-encoder time of the encodes this request "
+     "owned. 0 on an image-cache hit."),
+    ("prefill_server_ms", "llm_prefill_server_ms",
+     "First admission to the running batch -> first generated token. Server clock."),
+    ("decode_server_ms", "llm_decode_server_ms",
+     "First generated token -> request finished. Server clock."),
+)
+
+
+def image_families(metrics: Any, scheduler: Any, snap: Mapping[str, Any]) -> list[Family]:
+    """
+    Image-path families: the encode stage's counters, `ImageCacheStats` under
+    `llm_image_cache_*`, and the per-stage histograms.
+
+    Emitted only by a server that has an image path in use (an enabled image
+    cache, or at least one image request seen), so a text-only replica's
+    exposition is unchanged. The stage histograms `prefill_server_ms` and
+    `decode_server_ms` cover every request and are emitted whenever present.
+    """
+    fams: list[Family] = []
+    hists = getattr(metrics, "histograms", None) or {}
+    stage = getattr(scheduler, "encode_stage", None)
+    cache = getattr(scheduler, "image_cache", None)
+    active = stage is not None and cache is not None and getattr(stage, "seen", False)
+
+    if active:
+        fams += [
+            counter("llm_mm_image_requests_total",
+                    "Requests that carried at least one image.",
+                    _get(snap, "mm_image_requests_total", default=0)),
+            counter("llm_mm_tiles_encoded_total",
+                    "Image tiles run through the vision encoder.",
+                    _get(snap, "mm_tiles_encoded_total", default=0)),
+            counter("llm_mm_encode_seconds_total",
+                    "Measured vision-encoder time, summed over encoder calls.",
+                    _get(snap, "mm_encode_seconds_total", default=0.0)),
+            counter("llm_mm_lazy_skips_total",
+                    "Images whose encode was skipped because cached KV covered their "
+                    "prompt positions (lazy mode).",
+                    _get(snap, "mm_lazy_skips_total", default=0)),
+            counter("llm_mm_lazy_requeues_total",
+                    "Lazily skipped images that had to be encoded after all because "
+                    "the covering KV was evicted.",
+                    _get(snap, "mm_lazy_requeues_total", default=0)),
+            gauge("llm_requests_encoding",
+                  "Requests waiting for their image vectors (the ENCODING state).",
+                  _get(snap, "mm_encoding", default=0)),
+            gauge("llm_mm_max_encode_tiles_per_step",
+                  "Configured cap on tiles encoded per scheduler step. 0 means no cap.",
+                  _get(snap, "mm_max_encode_tiles_per_step", default=0)),
+        ]
+        stats = cache.stats()
+        for name in stats.COUNTERS:
+            fams.append(counter(f"llm_image_cache_{name}_total", _IMAGE_CACHE_HELP[name],
+                                getattr(stats, name)))
+        for name in stats.GAUGES:
+            fams.append(gauge(f"llm_image_cache_{name}", _IMAGE_CACHE_HELP[name],
+                              getattr(stats, name)))
+
+    for key, name, help_text in _STAGE_HISTOGRAMS:
+        if key in hists and (active or not key.startswith("mm_")):
+            fams.append(histogram_family(name, help_text, hists[key]))
     return fams
 
 

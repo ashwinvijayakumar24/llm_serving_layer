@@ -190,9 +190,24 @@ for _name in REGISTERED_SERVER_METRICS:
 # ---------------------------------------------------------------------------
 
 
+class ImageURL(BaseModel):
+    url: str
+
+
+class ContentPart(BaseModel):
+    """One OpenAI-style content part: `{"type": "text", "text": ...}` or
+    `{"type": "image_url", "image_url": {"url": "data:image/...;base64,..."}}`."""
+
+    type: str
+    text: str | None = None
+    image_url: ImageURL | str | None = None
+
+
 class ChatMessage(BaseModel):
     role: str
-    content: str
+    content: str | list[ContentPart]
+    """A string, or a list of text and image parts in the order they should
+    appear in the prompt. Images are accepted as base64 data URLs only."""
 
 
 class PDDecodeRequest(BaseModel):
@@ -247,6 +262,18 @@ class ChatCompletionRequest(BaseModel):
                     "turn; the server may retain its KV through the tool wait.")
     expected_wait_s: float | None = Field(default=None, ge=0.0, le=3600.0)
     tool: str | None = Field(default=None, max_length=128)
+    stream_options: dict[str, Any] | None = None
+    """OpenAI's `{"include_usage": true}`: a streaming response then ends with
+    one extra chunk carrying `usage` (and `timings`, and `mm` for an image
+    request) before `[DONE]`."""
+    # Images. `longest_edge` is this server's own spelling; `mm_processor_kwargs`
+    # is the form vLLM's chat API takes, so one client body works on both.
+    longest_edge: int | None = None
+    mm_processor_kwargs: dict[str, Any] | None = None
+    return_token_ids: bool = False
+    """Non-streaming only: add `token_ids` (every generated id, a stop token
+    included) to the choice. The correctness gates compare ids, because two
+    different id sequences can decode to the same text."""
 
 
 class PDPrefillRequest(ChatCompletionRequest):
@@ -281,8 +308,23 @@ class ChatTokenizer(Protocol):
 class HFChatTokenizer:
     """Adapter over a HuggingFace `AutoTokenizer`, matching engine/server.py:55,70."""
 
-    def __init__(self, tokenizer: Any):
+    def __init__(self, tokenizer: Any, profile: Any = None):
         self._tok = tokenizer
+        # A multimodal profile (SmolVLM2) means the prompt is built here, from
+        # the layout in serving/multimodal/prompt.py, and not by the tokenizer's
+        # own chat template: that template iterates `message["content"]` as a
+        # list of parts, so a plain string content would be walked character by
+        # character. Building it here also guarantees that a text-only prompt
+        # and an image prompt share one definition of the layout.
+        self._multimodal = bool(getattr(profile, "is_multimodal", False))
+
+    def encode_text(self, text: str) -> list[int]:
+        """Plain tokenization: no chat template and no special token added."""
+        out = self._tok.encode(text, add_special_tokens=False)
+        ids = getattr(out, "ids", out)
+        if hasattr(ids, "tolist"):
+            ids = ids.tolist()
+        return [int(i) for i in ids]
 
     def encode_chat(self, messages: list[dict[str, str]]) -> list[int]:
         """
@@ -306,6 +348,15 @@ class HFChatTokenizer:
         version. Not fixed there: that path is out of scope here, but it is worth
         knowing before trusting it.
         """
+        if self._multimodal:
+            from serving.multimodal import prompt as mm_prompt
+
+            ids = mm_prompt.build_chat_ids(
+                [(m["role"], [m["content"]]) for m in messages], (), self.encode_text)
+            if not ids:
+                raise TypeError("encode_chat produced no tokens")
+            return ids
+
         out = self._tok.apply_chat_template(
             messages, add_generation_prompt=True, tokenize=True
         )
@@ -409,6 +460,13 @@ class ServerMetrics:
         "itl_server_ms": prom.Histogram(prom.LATENCY_BUCKETS_MS),
         "e2e_from_arrival_ms": prom.Histogram(prom.LATENCY_BUCKETS_MS),
         "step_duration_host_ms": prom.Histogram(prom.STEP_BUCKETS_MS),
+        # Per-stage server timers, observed once per completed request. The
+        # first three are observed for image requests only.
+        "mm_preprocess_ms": prom.Histogram(prom.LATENCY_BUCKETS_MS),
+        "mm_encode_wait_ms": prom.Histogram(prom.LATENCY_BUCKETS_MS),
+        "mm_encode_ms": prom.Histogram(prom.LATENCY_BUCKETS_MS),
+        "prefill_server_ms": prom.Histogram(prom.LATENCY_BUCKETS_MS),
+        "decode_server_ms": prom.Histogram(prom.LATENCY_BUCKETS_MS),
     })
     """
     Fixed-bucket histograms for the Prometheus endpoint. Bounded memory and no
@@ -733,6 +791,114 @@ async def _is_disconnected(request: Request) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Per-request reporting: usage, stage timers, image statistics
+# ---------------------------------------------------------------------------
+
+
+def _ms(start: float, end: float) -> float | None:
+    """Milliseconds between two `perf_counter` stamps; None if either is unset.
+    A stage that did not happen is reported as null, never as zero."""
+    if not start or not end:
+        return None
+    return round(max(0.0, end - start) * 1e3, 3)
+
+
+def _stage_timings(req: SchedRequest) -> dict[str, float | None]:
+    """
+    Where one request's time went on the server, in milliseconds.
+
+      queue_ms    ready for the language model -> first admitted to a batch.
+                  "Ready" is arrival for a text request and the end of the
+                  encode stage for an image request.
+      prefill_ms  first admission -> first generated token (includes any time
+                  preempted before the first token).
+      decode_ms   first generated token -> finished.
+    """
+    mm = getattr(req, "mm", None)
+    ready = (mm.ready_at if mm is not None and mm.ready_at else req.arrival_time)
+    admitted = getattr(req, "admitted_at", 0.0)
+    first = getattr(req, "first_token_at", 0.0)
+    return {
+        "queue_ms": _ms(ready, admitted),
+        "prefill_ms": _ms(admitted, first),
+        "decode_ms": _ms(first, getattr(req, "finished_at", 0.0)),
+    }
+
+
+def _mm_report(req: SchedRequest) -> dict[str, Any] | None:
+    """The `mm` object of an image request's response; None for a text request."""
+    mm = getattr(req, "mm", None)
+    images = getattr(req, "images", None)
+    if mm is None or images is None:
+        return None
+    t = _stage_timings(req)
+    return {
+        "images": getattr(req, "mm_image_parts", len(images)),
+        "distinct_images": len(images),
+        "tiles": sum(im.n_tiles for im in images),
+        "image_tokens": sum(1 for tok in req.prompt_ids if tok < 0),
+        "image_cache_hits": mm.hits,
+        "image_cache_misses": mm.misses,
+        "image_cache_coalesced": mm.coalesced,
+        "lazy_skips": mm.lazy_skips,
+        "tiles_encoded": mm.tiles_encoded,
+        "inspect_ms": round(getattr(req, "mm_inspect_s", 0.0) * 1e3, 3),
+        "preprocess_ms": round(mm.preprocess_s * 1e3, 3),
+        "encode_wait_ms": round(mm.encode_wait_s * 1e3, 3),
+        "encode_ms": round(mm.encode_s * 1e3, 3),
+        "encode_stage_ms": _ms(mm.enqueued_at, mm.ready_at),
+        "queue_ms": t["queue_ms"],
+        "prefill_ms": t["prefill_ms"],
+        "decode_ms": t["decode_ms"],
+    }
+
+
+def _usage(req: SchedRequest, completion_tokens: int, details: bool = True) -> dict[str, Any]:
+    """
+    OpenAI's `usage`. `prompt_tokens_details.cached_tokens` is how many prompt
+    positions were served from the prefix cache at first admission.
+
+    The streaming usage chunk always carries the details. The non-streaming
+    body adds them only when there is something to say (a cache hit, or an
+    image request), so a plain text response keeps the exact three-field shape
+    it has always had.
+    """
+    n_prompt = len(req.prompt_ids)
+    out: dict[str, Any] = {
+        "prompt_tokens": n_prompt,
+        "completion_tokens": completion_tokens,
+        "total_tokens": n_prompt + completion_tokens,
+    }
+    cached = int(getattr(req, "prefix_cached_tokens", 0))
+    if details or cached or getattr(req, "images", None) is not None:
+        out["prompt_tokens_details"] = {"cached_tokens": cached}
+    return out
+
+
+def _has_image_part(body: ChatCompletionRequest) -> bool:
+    for msg in body.messages:
+        if not isinstance(msg.content, str):
+            for part in msg.content:
+                if part.type != "text":
+                    return True
+    return False
+
+
+def _text_of(content: str | list[ContentPart]) -> str:
+    """A message's text. Text parts are joined with nothing between them, as
+    the chat template does."""
+    if isinstance(content, str):
+        return content
+    return "".join(part.text or "" for part in content)
+
+
+def _bad_request(message: str, status: int = 400,
+                 kind: str = "invalid_request_error") -> JSONResponse:
+    return JSONResponse(status_code=status,
+                        content={"error": {"type": kind, "message": message}})
+
+
+# ---------------------------------------------------------------------------
 # The app factory
 # ---------------------------------------------------------------------------
 
@@ -742,9 +908,13 @@ def create_app(
     tokenizer: ChatTokenizer,
     config: ServerConfig | None = None,
     metrics: ServerMetrics | None = None,
+    multimodal: Any = None,
 ) -> FastAPI:
     """
     Build the ASGI app around an ALREADY-CONSTRUCTED scheduler and tokenizer.
+
+    `multimodal` is a `serving.server.multimodal.MultimodalRuntime`, or None for
+    a text-only server, which then answers any image part with a 400.
 
     Injection rather than construction is what makes this file testable: a fake
     scheduler and a fake tokenizer exercise every path in `tests/test_server.py`
@@ -780,10 +950,169 @@ def create_app(
     app.state.metrics = m
     app.state.config = cfg
     app.state.cuda_guard = guard
+    app.state.multimodal = multimodal
+    mm_rt = multimodal
+    if mm_rt is not None and not hasattr(tokenizer, "encode_text"):
+        raise TypeError(
+            "a multimodal server needs a tokenizer with encode_text(text) -> ids "
+            "(plain tokenization, no special tokens): image prompts are built "
+            "from pieces around each image")
+    mm_tasks: set[asyncio.Task] = set()      # late-preprocess tasks, kept alive
+
+    # -- images: everything before admission ---------------------------------
+
+    async def _prepare_images(body: ChatCompletionRequest) -> dict[str, Any] | JSONResponse:
+        """
+        Turn a request with image parts into a prompt of virtual ids plus the
+        scheduler's image records. See serving/server/multimodal.py for the
+        stages. Returns a 4xx response for anything wrong with the input.
+        """
+        from serving.multimodal import prompt as mm_prompt
+        from serving.scheduler.encode_stage import RequestImage
+        from serving.server.multimodal import (
+            ImageRequestError,
+            decode_data_url,
+            requested_longest_edge,
+        )
+
+        if mm_rt is None:
+            return _bad_request(
+                "this server does not accept images: the model it serves has no "
+                "vision encoder loaded", kind="unsupported")
+        if not getattr(getattr(scheduler, "executor", None), "supports_images", True):
+            return _bad_request(
+                "image requests are not supported on a tensor-parallel server",
+                kind="unsupported")
+        aloop = asyncio.get_running_loop()
+        cfg_mm = mm_rt.config
+        try:
+            edge = requested_longest_edge(body.longest_edge, body.mm_processor_kwargs)
+            mm_rt.settings_for(edge)
+
+            # parse (event loop): data URLs -> bytes, in prompt order
+            blobs: list[bytes] = []
+            layout: list[tuple[str, list[Any]]] = []
+            for msg in body.messages:
+                if isinstance(msg.content, str):
+                    layout.append((msg.role, [msg.content]))
+                    continue
+                parts: list[Any] = []
+                for part in msg.content:
+                    if part.type == "text":
+                        if part.text is None:
+                            raise ImageRequestError("a text part needs a \"text\" field")
+                        parts.append(part.text)
+                    elif part.type == "image_url":
+                        if part.image_url is None:
+                            raise ImageRequestError(
+                                "an image_url part needs an \"image_url\" field")
+                        url = (part.image_url if isinstance(part.image_url, str)
+                               else part.image_url.url)
+                        if len(blobs) >= cfg_mm.max_images_per_request:
+                            raise ImageRequestError(
+                                f"at most {cfg_mm.max_images_per_request} image(s) per "
+                                "request")
+                        blobs.append(decode_data_url(url, cfg_mm.max_image_bytes))
+                        parts.append(len(blobs) - 1)       # placeholder: blob number
+                    else:
+                        raise ImageRequestError(
+                            f"unsupported content part type {part.type!r}; this server "
+                            "accepts \"text\" and \"image_url\"")
+                layout.append((msg.role, parts))
+
+            # inspect (thread pool): header, tile grid, hash
+            t0 = time.perf_counter()
+            infos = await aloop.run_in_executor(
+                mm_rt.pool, lambda: [mm_rt.inspect(b, edge) for b in blobs])
+            inspect_s = time.perf_counter() - t0
+            mm_rt.stats["inspected"] += len(infos)
+
+            # One record per DISTINCT image; the same file twice is one encode.
+            distinct: dict[int, int] = {}
+            order: list[int] = []                           # blob number -> distinct index
+            for info in infos:
+                order.append(distinct.setdefault(info.key, len(distinct)))
+            first_blob = {d: b for b, d in reversed(list(enumerate(order)))}
+            messages = [
+                (role, [mm_prompt.ImagePart(order[p]) if isinstance(p, int) else p
+                        for p in parts])
+                for role, parts in layout
+            ]
+            uniq = [infos[first_blob[d]] for d in range(len(distinct))]
+            prompt_ids = mm_prompt.build_chat_virtual_ids(
+                messages, [(i.grid, i.key) for i in uniq], tokenizer.encode_text)
+        except ImageRequestError as e:
+            mm_rt.stats["rejected"] += 1
+            return _bad_request(str(e), status=e.status)
+        except ValueError as e:
+            mm_rt.stats["rejected"] += 1
+            return _bad_request(str(e))
+
+        if len(prompt_ids) > cfg.max_prompt_tokens:
+            mm_rt.stats["rejected"] += 1
+            return _bad_request(
+                f"prompt is {len(prompt_ids)} tokens "
+                f"({sum(i.image_tokens for i in uniq)} of them image positions); "
+                f"cap is {cfg.max_prompt_tokens}", status=413)
+
+        # preprocess (thread pool), only for images that will have to be encoded
+        stage = getattr(scheduler, "encode_stage", None)
+        images: list[Any] = []
+        preprocess_s = 0.0
+        sources: dict[int, tuple[bytes, Any]] = {}
+        try:
+            for d, info in enumerate(uniq):
+                data = blobs[first_blob[d]]
+                sources[info.key] = (data, info)
+                pixels = None
+                if stage is None or stage.needs_pixels(info.key, prompt_ids):
+                    pixels, secs = await aloop.run_in_executor(
+                        mm_rt.pool, mm_rt.preprocess, data, info)
+                    preprocess_s += secs
+                    mm_rt.stats["preprocessed"] += 1
+                    mm_rt.stats["preprocess_seconds"] += secs
+                else:
+                    mm_rt.stats["preprocess_skipped"] += 1
+                images.append(RequestImage(
+                    key=info.key, n_tiles=info.n_tiles, pixel_values=pixels,
+                    tokens_per_tile=cfg_mm.tokens_per_tile))
+        except ImageRequestError as e:
+            mm_rt.stats["rejected"] += 1
+            return _bad_request(str(e), status=e.status)
+
+        def on_need_pixels(req: SchedRequest, im: Any) -> None:
+            """The scheduler found it must encode an image whose preprocessing
+            was skipped. Do it now, in the pool, and hand the pixels over."""
+            mm_rt.stats["late_preprocess"] += 1
+            data, info = sources[im.key]
+
+            async def late() -> None:
+                try:
+                    pixels, secs = await asyncio.get_running_loop().run_in_executor(
+                        mm_rt.pool, mm_rt.preprocess, data, info)
+                except Exception as exc:  # noqa: BLE001 — reported through the request
+                    scheduler.fail_request(
+                        req.request_id, f"image preprocessing failed: {exc}")
+                    return
+                mm_rt.stats["preprocessed"] += 1
+                mm_rt.stats["preprocess_seconds"] += secs
+                if req.mm is not None:
+                    req.mm.preprocess_s += secs
+                scheduler.provide_pixels(req.request_id, im.key, pixels)
+
+            task = asyncio.get_running_loop().create_task(late())
+            mm_tasks.add(task)
+            task.add_done_callback(mm_tasks.discard)
+
+        return {"prompt_ids": prompt_ids, "images": images, "preprocess_s": preprocess_s,
+                "inspect_s": inspect_s, "image_parts": len(blobs),
+                "on_need_pixels": on_need_pixels}
 
     # -- admission ----------------------------------------------------------
 
-    def _admit(body: ChatCompletionRequest) -> tuple[SchedRequest, _Stream] | JSONResponse:
+    def _admit(
+        body: ChatCompletionRequest, prepared: dict[str, Any] | None = None,
+    ) -> tuple[SchedRequest, _Stream] | JSONResponse:
         if loop.fatal_kind is not None:
             # Nothing will ever step this request: answer now, so the router
             # quarantines this replica instead of the client timing out.
@@ -792,9 +1121,19 @@ def create_app(
                 content={"error": {"type": "replica_unavailable",
                                    "message": f"replica stopped: {loop.last_error}"}},
             )
-        prompt_ids = tokenizer.encode_chat(
-            [{"role": msg.role, "content": msg.content} for msg in body.messages]
-        )
+        if prepared is not None:
+            prompt_ids = prepared["prompt_ids"]
+        elif _has_image_part(body):
+            # Only /v1/chat/completions prepares images. The prefill/decode-split
+            # endpoints land here with an image part and are refused.
+            return _bad_request(
+                "image requests are not supported on this endpoint "
+                "(prefill/decode disaggregation is text-only)", kind="unsupported")
+        else:
+            prompt_ids = tokenizer.encode_chat(
+                [{"role": msg.role, "content": _text_of(msg.content)}
+                 for msg in body.messages]
+            )
         if not prompt_ids:
             return JSONResponse(
                 status_code=400,
@@ -826,11 +1165,25 @@ def create_app(
             expected_wait_s=body.expected_wait_s,
             tool=body.tool,
         )
+        if prepared is not None:
+            from serving.scheduler.encode_stage import ImageTimings
+
+            req.images = prepared["images"]
+            req.on_need_pixels = prepared["on_need_pixels"]
+            req.mm = ImageTimings(preprocess_s=prepared["preprocess_s"])
+            req.mm_image_parts = prepared["image_parts"]
+            req.mm_inspect_s = prepared["inspect_s"]
 
         m.requests_received += 1
         m.prompt_tokens_total += len(prompt_ids)
 
-        if not scheduler.add_request(req):
+        try:
+            accepted = scheduler.add_request(req)
+        except ValueError as exc:
+            # Not load: a request this server cannot run (see
+            # Scheduler._add_image_request).
+            return _bad_request(str(exc), kind="unsupported")
+        if not accepted:
             # LOAD SHEDDING, and it is an answer rather than a failure. Queueing
             # without bound under overload converts a throughput problem into an
             # unbounded latency problem in which EVERY request misses its SLO;
@@ -853,12 +1206,27 @@ def create_app(
 
     # -- streaming ----------------------------------------------------------
 
+    def _observe_stages(req: SchedRequest) -> None:
+        """Feed the per-stage histograms. Once per completed request."""
+        t = _stage_timings(req)
+        if t["prefill_ms"] is not None:
+            m.observe("prefill_server_ms", t["prefill_ms"])
+        if t["decode_ms"] is not None:
+            m.observe("decode_server_ms", t["decode_ms"])
+        mm = getattr(req, "mm", None)
+        if mm is not None:
+            m.observe("mm_preprocess_ms", mm.preprocess_s * 1e3)
+            m.observe("mm_encode_wait_ms", mm.encode_wait_s * 1e3)
+            m.observe("mm_encode_ms", mm.encode_s * 1e3)
+
     async def _sse_stream(
         raw_request: Request, req: SchedRequest, stream: _Stream,
+        include_usage: bool = False,
     ) -> AsyncGenerator[str, None]:
         completion_id = req.request_id
         created = int(time.time())
         done = False
+        n_completion = 0
         # Server-side latency observation. Anchored on `req.arrival_time`, which
         # is when this process first saw the request — NOT the client's intended
         # dispatch. The two differ by exactly the interval coordinated omission
@@ -889,6 +1257,7 @@ def create_app(
                         # The stop token is a control signal, not output. The
                         # terminal chunk carries `finish_reason` instead.
                         continue
+                    n_completion += 1
                     text = tokenizer.decode([token_id])
                     if not text:
                         # A special token that detokenizes to "". The engine
@@ -935,7 +1304,22 @@ def create_app(
                         m.requests_completed += 1
                         m.observe("e2e_from_arrival_ms",
                                   (time.perf_counter() - req.arrival_time) * 1e3)
+                        _observe_stages(finished)
                     yield _chunk(completion_id, created, cfg.model_id, {}, reason)
+                    if include_usage and reason not in ("cancelled", "error"):
+                        # OpenAI's usage chunk: `choices` is empty, so a client
+                        # that only reads deltas skips it. `timings` and `mm`
+                        # are this server's additions, next to `usage`.
+                        final: dict[str, Any] = {
+                            "id": completion_id, "object": "chat.completion.chunk",
+                            "created": created, "model": cfg.model_id, "choices": [],
+                            "usage": _usage(finished, n_completion),
+                            "timings": _stage_timings(finished),
+                        }
+                        report = _mm_report(finished)
+                        if report is not None:
+                            final["mm"] = report
+                        yield f"data: {json.dumps(final)}\n\n"
                     yield "data: [DONE]\n\n"
                     return
         finally:
@@ -956,15 +1340,22 @@ def create_app(
     @app.post("/v1/chat/completions")
     async def chat_completions(body: ChatCompletionRequest, raw_request: Request):
         loop.ensure_started()
-        admitted = _admit(body)
+        if _has_image_part(body):
+            prepared = await _prepare_images(body)
+            if isinstance(prepared, JSONResponse):
+                return prepared
+            admitted = _admit(body, prepared)
+        else:
+            admitted = _admit(body)
         if isinstance(admitted, JSONResponse):
             return admitted
         req, stream = admitted
 
         if body.stream:
             m.requests_streaming += 1
+            include_usage = bool((body.stream_options or {}).get("include_usage"))
             return StreamingResponse(
-                _sse_stream(raw_request, req, stream),
+                _sse_stream(raw_request, req, stream, include_usage),
                 media_type="text/event-stream",
                 headers={
                     "cache-control": "no-cache",
@@ -976,9 +1367,10 @@ def create_app(
                 },
             )
 
-        return await _collect(raw_request, req, stream)
+        return await _collect(raw_request, req, stream, body.return_token_ids)
 
-    async def _collect(raw_request: Request, req: SchedRequest, stream: _Stream):
+    async def _collect(raw_request: Request, req: SchedRequest, stream: _Stream,
+                       body_return_ids: bool = False):
         """
         Non-streaming: await the whole generation, then answer once.
 
@@ -1035,6 +1427,16 @@ def create_app(
         text = tokenizer.decode(token_ids)
         m.output_tokens_total += len(token_ids)
         m.requests_completed += 1
+        extra: dict[str, Any] = {}
+        ids_field: dict[str, Any] = {}
+        if body_return_ids:
+            ids_field["token_ids"] = [int(t) for t in req.output_ids]
+        if finished is not None:
+            _observe_stages(finished)
+            extra["timings"] = _stage_timings(finished)
+            report = _mm_report(finished)
+            if report is not None:
+                extra["mm"] = report
         return {
             "id": req.request_id,
             "object": "chat.completion",
@@ -1044,12 +1446,10 @@ def create_app(
                 "index": 0,
                 "message": {"role": "assistant", "content": text},
                 "finish_reason": _finish_reason(finished) if finished else "stop",
+                **ids_field,
             }],
-            "usage": {
-                "prompt_tokens": len(req.prompt_ids),
-                "completion_tokens": len(token_ids),
-                "total_tokens": len(req.prompt_ids) + len(token_ids),
-            },
+            "usage": _usage(req, len(token_ids), details=False),
+            **extra,
         }
 
     # -- disaggregated prefill/decode (Phase 1B) --------------------------------
@@ -1273,6 +1673,11 @@ def create_app(
         from serving.pd.connector import KVSourceDesc
 
         loop.ensure_started()
+        if min(body.prompt_ids) < 0:
+            return _bad_request(
+                "prompt_ids holds an image position (a negative id); image requests "
+                "are not supported with prefill/decode disaggregation",
+                kind="unsupported")
         desc = KVSourceDesc.from_dict(body.kv)
         factory = getattr(app.state, "pd_client_factory", None)
         client = factory() if factory else httpx.AsyncClient(timeout=30.0)
@@ -1346,6 +1751,59 @@ def create_app(
                                               "x-accel-buffering": "no"})
         return await _collect(raw_request, req, stream)
 
+    def _image_cache_section() -> dict[str, Any] | None:
+        cache = getattr(scheduler, "image_cache", None)
+        if cache is None:
+            return None
+        st = cache.stats()
+        return {
+            "enabled": cache.enabled,
+            "hits_total": st.hits,
+            "misses_total": st.misses,
+            "coalesced_total": st.coalesced,
+            "inserts_total": st.inserts,
+            "evictions_total": st.evictions,
+            "evicted_bytes_total": st.evicted_bytes,
+            "rejected_too_large_total": st.rejected_too_large,
+            "rejected_pinned_full_total": st.rejected_pinned_full,
+            "bytes_used": st.bytes_used,
+            "bytes_budget": st.budget_bytes,
+            "bytes_pinned": st.bytes_pinned,
+            "entries": st.entries,
+            "pinned_entries": st.pinned_entries,
+            "in_flight": st.in_flight,
+        }
+
+    def _multimodal_section() -> dict[str, Any] | None:
+        """The `multimodal` part of /metrics; None on a server with no image path."""
+        stage = getattr(scheduler, "encode_stage", None)
+        if mm_rt is None and (stage is None or not stage.seen):
+            return None
+        out: dict[str, Any] = {}
+        if stage is not None:
+            snap = stage.snapshot()
+            out.update(snap)
+            out["requests_encoding"] = snap["encoding"]
+        if mm_rt is not None:
+            out["preprocess"] = mm_rt.snapshot()
+        out["image_cache"] = _image_cache_section()
+        return out
+
+    def _multimodal_capabilities() -> Any:
+        if mm_rt is None:
+            return False
+        sc = getattr(scheduler, "config", None)
+        cache = getattr(scheduler, "image_cache", None)
+        return {
+            "images": True,
+            "max_images_per_request": mm_rt.config.max_images_per_request,
+            "max_image_bytes": mm_rt.config.max_image_bytes,
+            "default_longest_edge": mm_rt.settings.longest_edge,
+            "max_encode_tiles_per_step": getattr(sc, "max_encode_tiles_per_step", 0),
+            "image_cache_bytes": getattr(cache, "budget_bytes", 0),
+            "lazy_image_encode": getattr(sc, "lazy_image_encode", False),
+        }
+
     @app.get("/health")
     async def health():
         """
@@ -1416,6 +1874,7 @@ def create_app(
                 "attention_backend_fallback": getattr(
                     getattr(scheduler, "backend", None), "fallback_reason", None
                 ),
+                "multimodal": _multimodal_capabilities(),
             },
         }
         return JSONResponse(status_code=200 if ok else 503, content=payload)
@@ -1467,6 +1926,8 @@ def create_app(
                 "uptime_s": m.uptime_s,
             },
             "scheduler": scheduler.snapshot(),
+            **({"multimodal": _multimodal_section()}
+               if _multimodal_section() is not None else {}),
             "allocator": {
                 "num_blocks": alloc.num_blocks,
                 "block_size": alloc.block_size,
@@ -1589,6 +2050,17 @@ def build_default_app(
     #                        does. Both must be the same server.
     #   SERVING_PREEMPTION   recompute | swap
     #   SERVING_PREFIX_CACHE 0 disables the radix cache (the Phase 4 control arm)
+    #
+    # Image serving (a checkpoint with a vision encoder, tp=1 only):
+    #   SERVING_MAX_ENCODE_TILES_PER_STEP  cap on encoder tiles per step, 0 = none
+    #   SERVING_IMAGE_CACHE_BYTES          image-cache budget, 0 = off (default 2 GiB)
+    #   SERVING_IMAGE_CACHE_LAZY           1 = look the prefix cache up before encoding
+    #   SERVING_MAX_IMAGES_PER_REQUEST     default 4
+    #   SERVING_VISION                     0 = serve the checkpoint text-only
+    #   SERVING_VISION_DTYPE               float16 (default) | float32
+    #   SERVING_VISION_POSITION_IDS        arange (default) | hf_fp16 (FINDINGS V-011)
+    #   SERVING_PREPROCESS_WORKERS         CPU preprocessing threads, default 4
+    #   SERVING_MODEL_REVISION             goes into the image hash
     _kv_blocks_env = os.environ.get("SERVING_KV_BLOCKS")
     _preempt_env = os.environ.get("SERVING_PREEMPTION")
     _prefix_cache_on = os.environ.get("SERVING_PREFIX_CACHE", "1") != "0"
@@ -1642,7 +2114,61 @@ def build_default_app(
     # benchmark expects; an 8B run sets SERVING_MODEL_ID so its artifacts name it.
     if config is None and os.environ.get("SERVING_MODEL_ID"):
         config = ServerConfig(model_id=os.environ["SERVING_MODEL_ID"])
-    tokenizer = HFChatTokenizer(AutoTokenizer.from_pretrained(weights_path))
+    from serving.model.profile import profile_of
+
+    profile = profile_of(model_cfg)
+    tokenizer = HFChatTokenizer(AutoTokenizer.from_pretrained(weights_path), profile=profile)
+
+    # -- image path: encoder weights, image processor, memory reservation ------
+    vision = None
+    image_processor = None
+    image_cache_bytes = 0
+    vision_headroom = 0
+    tile_cap = int(os.environ.get("SERVING_MAX_ENCODE_TILES_PER_STEP", "0"))
+    if profile.is_multimodal and os.environ.get("SERVING_VISION", "1") != "0":
+        if tp > 1:
+            print("WARNING: image requests are not supported with SERVING_TP>1; "
+                  "serving this checkpoint text-only", flush=True)
+        else:
+            try:
+                from serving.memory.sizing import plan_vision_reservation
+                from serving.model import siglip
+                from serving.model.loader import load_vision_weights
+                from serving.model.vision import VisionEncoder
+                from serving.multimodal.preprocess import load_image_processor
+
+                image_processor = load_image_processor(weights_path)
+                v_dtype = getattr(torch, os.environ.get("SERVING_VISION_DTYPE", "float16"))
+                pos_mode = os.environ.get("SERVING_VISION_POSITION_IDS", "arange")
+                if pos_mode not in ("arange", "hf_fp16"):
+                    raise ValueError(f"SERVING_VISION_POSITION_IDS={pos_mode!r}")
+                vision = VisionEncoder(
+                    load_vision_weights(weights_path, device=device, dtype=v_dtype,
+                                        profile=profile),
+                    out_dtype=torch.float16,
+                    position_ids=(siglip.hf_position_ids(torch.float16)
+                                  if pos_mode == "hf_fp16" else None),
+                )
+                from serving.multimodal.image_cache import DEFAULT_BUDGET_BYTES
+
+                image_cache_bytes = int(os.environ.get(
+                    "SERVING_IMAGE_CACHE_BYTES", str(DEFAULT_BUDGET_BYTES)))
+                reservation = plan_vision_reservation(
+                    vision.weight_bytes(), image_cache_bytes,
+                    tiles_per_encoder_call=min(tile_cap, 32) if tile_cap > 0 else 32,
+                    encoder_dtype_bytes=torch.empty((), dtype=v_dtype).element_size())
+                vision_headroom = reservation.total_bytes
+                print(f"vision: dtype={v_dtype} position_ids={pos_mode} "
+                      f"{reservation.note()}", flush=True)
+            except Exception as exc:  # noqa: BLE001 — text serving must survive this
+                # A missing torchvision (FINDINGS V-004) or vlm extra must not
+                # take the text path down with it, and must not be silent.
+                if os.environ.get("SERVING_REQUIRE_VISION") == "1":
+                    raise
+                print(f"WARNING: image path disabled ({type(exc).__name__}: {exc}); "
+                      "serving this checkpoint text-only", flush=True)
+                vision = image_processor = None
+                image_cache_bytes = vision_headroom = 0
 
     n_layers = model_cfg["num_hidden_layers"]
     n_kv_heads = model_cfg["num_key_value_heads"] // tp      # per rank
@@ -1672,6 +2198,9 @@ def build_default_app(
         # without this and OOMed during capture on an H200 with 43 MiB free.
         activation_headroom_bytes=(
             DEFAULT_ACTIVATION_HEADROOM_BYTES
+            # Encoder weights, encoder activations and the image cache's budget
+            # all live on this device next to the KV pool (0 on a text server).
+            + vision_headroom
             + (int(float(os.environ.get("SERVING_GRAPH_HEADROOM_GB", "4")) * 2**30)
                if os.environ.get("SERVING_CUDA_GRAPHS") == "1" else 0)
             # Extra activation room for replicas that run whole prompts at once:
@@ -1773,6 +2302,9 @@ def build_default_app(
         )
         if _prefix_cache_on else None
     )
+    # SERVING_MAX_PREFILL_TOKENS / SERVING_MAX_BATCH_SIZE override the arguments
+    # (scripts/vlm/g3_gate.py sweeps the prefill chunk size through the former).
+    max_prefill_tokens = int(os.environ.get("SERVING_MAX_PREFILL_TOKENS", max_prefill_tokens))
     sched_cfg = SchedulerConfig(
         max_batch_size=max_batch_size,
         max_prefill_tokens=max_prefill_tokens,
@@ -1786,6 +2318,13 @@ def build_default_app(
     from serving.model.profile import stop_ids_of
 
     sched_cfg.stop_ids = stop_ids_of(model_cfg)
+    sched_cfg.max_encode_tiles_per_step = tile_cap
+    sched_cfg.lazy_image_encode = os.environ.get("SERVING_IMAGE_CACHE_LAZY", "0") == "1"
+    image_cache = None
+    if vision is not None:
+        from serving.multimodal.image_cache import ImageCache
+
+        image_cache = ImageCache(image_cache_bytes)
     # Phase 3 session retention: SERVING_RETENTION=drop|pin|offload|adaptive.
     # Unset means no manager at all (identical to every earlier phase).
     retention_cfg = None
@@ -1799,7 +2338,27 @@ def build_default_app(
             max_pinned_fraction=float(os.environ.get("SERVING_PIN_MAX_FRACTION", "0.5")),
         )
     scheduler = Scheduler(model, backend, allocator, sched_cfg, prefix_cache=prefix_cache,
-                          executor=executor, retention=retention_cfg)
+                          executor=executor, retention=retention_cfg, image_cache=image_cache)
+    multimodal = None
+    if vision is not None:
+        from pathlib import Path as _Path
+
+        from serving.server.multimodal import MultimodalConfig, MultimodalRuntime
+
+        scheduler.executor.vision = vision
+        multimodal = MultimodalRuntime(image_processor, MultimodalConfig(
+            model_id=str(model_cfg.get("_name_or_path") or _Path(weights_path).name),
+            revision=os.environ.get("SERVING_MODEL_REVISION",
+                                    _Path(weights_path).resolve().name),
+            max_images_per_request=int(os.environ.get("SERVING_MAX_IMAGES_PER_REQUEST", "4")),
+            preprocess_workers=int(os.environ.get("SERVING_PREPROCESS_WORKERS", "4")),
+            tokens_per_tile=vision.tokens_per_tile,
+        ))
+        print(f"multimodal: image_cache_bytes={image_cache_bytes} "
+              f"max_encode_tiles_per_step={tile_cap} "
+              f"lazy={sched_cfg.lazy_image_encode} "
+              f"max_images_per_request={multimodal.config.max_images_per_request}",
+              flush=True)
     # Pinned host slab for offloaded / swapped KV (Phase 3). Allocated once
     # here, at startup, instead of a fresh pinned tensor per offload (whose
     # page-locking stalled the whole server; results/p3_agent). The scheduler's
@@ -1880,7 +2439,7 @@ def build_default_app(
             "not the system under test.",
             flush=True,
         )
-    app = create_app(scheduler, tokenizer, config=config)
+    app = create_app(scheduler, tokenizer, config=config, multimodal=multimodal)
     if os.environ.get("SERVING_GC_FREEZE", "1") == "1":
         # Move everything alive after model load (weights' Python wrappers,
         # tokenizer tables, the radix tree root, ...) into the permanent

@@ -42,8 +42,31 @@ a special token. The fixed pieces around it were read from the model's
 without a beginning-of-sequence token.
 
 If the user turn starts with TEXT instead of an image, the template writes
-`User: ` with a space, and that space merges into the first word's token. This
-module does not build that layout; it is not part of M2.
+`User: ` with a space, and that space merges into the first word's token. The
+functions above this line in the file do not build that layout.
+
+THE GENERAL CHAT LAYOUT (`chat_segments` and `build_chat_*`)
+------------------------------------------------------------
+The server needs more than "one image, then a question": a system message,
+earlier turns, text before the image, several images. The model's chat template
+covers all of them with one rule per message:
+
+    <|im_start|>            once, at the very start
+    {Role}:                 role with its first letter capitalised; the colon is
+                            followed by a space UNLESS the message's first part
+                            is an image
+    parts                   text as written, `<image>` for each image, no
+                            separator between parts
+    <end_of_utterance>\n    after every message
+    Assistant:              the generation prompt, no trailing space
+
+`chat_segments` writes that string, cut at the images. Each text piece is then
+tokenized on its own and each image is replaced by its expansion. Tokenizing
+the pieces separately gives the same ids as tokenizing the whole string because
+every image expansion starts and ends with the special token
+`<fake_token_around_image>`, and a tokenizer never merges text across a special
+token. A piece of user text that itself tokenizes to the `<image>` id is
+refused: it would be an image position with no image behind it.
 """
 
 from __future__ import annotations
@@ -73,6 +96,10 @@ __all__ = [
     "real_ids",
     "image_position_count",
     "question_text_segments",
+    "ImagePart",
+    "chat_segments",
+    "build_chat_ids",
+    "build_chat_virtual_ids",
 ]
 
 IMAGE_TOKEN_ID = 49190
@@ -179,3 +206,110 @@ def question_text_segments(question: str) -> tuple[str, str, str]:
     constants above.
     """
     return "<|im_start|>User:", "<image>", f"{question}<end_of_utterance>\nAssistant:"
+
+
+# ---------------------------------------------------------------------------
+# The general chat layout
+# ---------------------------------------------------------------------------
+
+IM_START_TEXT = "<|im_start|>"
+END_OF_UTTERANCE_TEXT = "<end_of_utterance>"
+GENERATION_PROMPT_TEXT = "Assistant:"
+
+
+class ImagePart:
+    """
+    An image inside a message's content. `index` says which entry of the
+    `images` list given to `build_chat_*` it is; one image used twice in a
+    conversation appears as two parts with the same index.
+    """
+
+    __slots__ = ("index",)
+
+    def __init__(self, index: int):
+        self.index = int(index)
+
+    def __repr__(self) -> str:  # pragma: no cover - diagnostics only
+        return f"ImagePart({self.index})"
+
+
+def chat_segments(
+    messages: Sequence[tuple[str, Sequence[str | ImagePart]]],
+    add_generation_prompt: bool = True,
+) -> list[str | ImagePart]:
+    """
+    The whole prompt as alternating text and images, following the model's chat
+    template. `messages` is `(role, parts)` per message; a part is a string or
+    an `ImagePart`. Adjacent text is merged, so the result never holds two
+    strings in a row.
+    """
+    out: list[str | ImagePart] = []
+
+    def text(piece: str) -> None:
+        if not piece:
+            return
+        if out and isinstance(out[-1], str):
+            out[-1] += piece
+        else:
+            out.append(piece)
+
+    text(IM_START_TEXT)
+    for role, parts in messages:
+        image_first = bool(parts) and isinstance(parts[0], ImagePart)
+        text(role.capitalize() + (":" if image_first else ": "))
+        for part in parts:
+            if isinstance(part, ImagePart):
+                out.append(part)
+            else:
+                text(part)
+        text(END_OF_UTTERANCE_TEXT + "\n")
+    if add_generation_prompt:
+        text(GENERATION_PROMPT_TEXT)
+    return out
+
+
+def _build_chat(messages, encode_text, expand, add_generation_prompt) -> list[int]:
+    ids: list[int] = []
+    for seg in chat_segments(messages, add_generation_prompt):
+        if isinstance(seg, ImagePart):
+            ids.extend(expand(seg.index))
+            continue
+        piece = [int(t) for t in encode_text(seg)]
+        if IMAGE_TOKEN_ID in piece:
+            raise ValueError(
+                "message text contains the image placeholder token; send images as "
+                "image parts, not as the text '<image>'")
+        if any(t < 0 for t in piece):
+            raise ValueError("the tokenizer returned a negative token id")
+        ids.extend(piece)
+    return ids
+
+
+def build_chat_ids(
+    messages: Sequence[tuple[str, Sequence[str | ImagePart]]],
+    grids: Sequence[TileGrid],
+    encode_text,
+    add_generation_prompt: bool = True,
+) -> list[int]:
+    """
+    Real ids for a whole conversation: what the Hugging Face processor returns
+    as `input_ids`. `grids[i]` is the tile grid of image `i`; `encode_text`
+    turns a string into token ids WITHOUT adding any special token of its own.
+    """
+    return _build_chat(messages, encode_text,
+                       lambda i: expand_image_ids(grids[i]), add_generation_prompt)
+
+
+def build_chat_virtual_ids(
+    messages: Sequence[tuple[str, Sequence[str | ImagePart]]],
+    images: Sequence[tuple[TileGrid, int]],
+    encode_text,
+    add_generation_prompt: bool = True,
+) -> list[int]:
+    """
+    The same conversation with a virtual id at every image position.
+    `images[i]` is `(grid, image_hash)`. An image that appears twice gets the
+    same virtual ids both times, and both runs read the same vectors.
+    """
+    return _build_chat(messages, encode_text,
+                       lambda i: expand_image_virtual_ids(*images[i]), add_generation_prompt)
