@@ -1,0 +1,84 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-26-2026 05:32:53
+Job ID:    17676645
+User ID:   USER
+Account:   paceship-simpliearn
+Job name:  vlm_m4_gate
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17676645 qos embers node atl1-1-01-002-6-0.pace.gatech.edu gpu NVIDIA_L40S sha 2566864 ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python scripts/vlm/g3_gate.py --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --images $HOME/ps-simpliearn-0/datasets/coco/val2017 --position-ids arange --g2 results/vlm/m3/NVIDIA_L40S/g2_gate.json --reference results/vlm/m0/NVIDIA_L40S/reference_fp16.json --reference-fp32 results/vlm/m0/NVIDIA_L40S/reference_fp32.json --port 8077 --out results/vlm/m4/NVIDIA_L40S
+
+=== baseline: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '8192'} passes ('seq',) ===
+   pass 0 (seq): 30/30 identical to baseline
+
+=== chunk64: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '64'} passes ('seq',) ===
+   pass 0 (seq): 28/30 identical to baseline
+
+=== chunk512: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '512'} passes ('seq',) ===
+   pass 0 (seq): 29/30 identical to baseline
+
+=== batched: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '512'} passes ('all',) ===
+   pass 0 (all): 28/30 identical to baseline
+
+=== caches_on: {'SERVING_PREFIX_CACHE': '1', 'SERVING_IMAGE_CACHE_BYTES': '2147483648', 'SERVING_MAX_PREFILL_TOKENS': '512'} passes ('seq', 'seq', 'all') ===
+   pass 0 (seq): 29/30 identical to baseline
+   pass 1 (seq): 30/30 identical to baseline
+   pass 2 (all): 28/30 identical to baseline
+
+=== lazy: {'SERVING_PREFIX_CACHE': '1', 'SERVING_IMAGE_CACHE_BYTES': '2147483648', 'SERVING_MAX_PREFILL_TOKENS': '512', 'SERVING_IMAGE_CACHE_LAZY': '1'} passes ('seq', 'seq', 'all') ===
+   pass 0 (seq): 29/30 identical to baseline
+   pass 1 (seq): 30/30 identical to baseline
+   pass 2 (all): 29/30 identical to baseline
+
+=== lazy_no_image_cache: {'SERVING_PREFIX_CACHE': '1', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '512', 'SERVING_IMAGE_CACHE_LAZY': '1'} passes ('seq', 'seq', 'all') ===
+   pass 0 (seq): 29/30 identical to baseline
+   pass 1 (seq): 30/30 identical to baseline
+   pass 2 (all): 28/30 identical to baseline
+
+=== tile_cap: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '512', 'SERVING_MAX_ENCODE_TILES_PER_STEP': '4'} passes ('all',) ===
+   pass 0 (all): 28/30 identical to baseline
+
+=== preempt_640: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '512', 'SERVING_PREEMPTION': 'recompute', 'SERVING_KV_BLOCKS': '640'} passes ('all',) ===
+   pass 0 (all): 28/30 identical to baseline
+   preemptions: 10
+
+lazy skips in lazy_no_image_cache: 38
+
+=== measuring the top-2 margin at 3 differing position(s) ===
+in-process model: 44.0 of 44.5 GiB free on the GPU before loading
+[transformers] Model config: pad_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 128002. This may result in unexpected behavior.
+   p05@54: margin 0.0 top ids [2537, 28] (baseline prefix reproduced 54/54)
+   p10@23: margin 0.0 top ids [28, 617] (baseline prefix reproduced 23/23)
+   text2@18: margin 0.01562 top ids [653, 260] (baseline prefix reproduced 18/18)
+
+baseline vs G2 (arange): 20/20 identical
+baseline vs Hugging Face fp16: 10/20 identical (context)
+            baseline: ok  identical 30/30  near-ties accepted 0  not near-ties 0  preemptions 0  lazy skips 0
+             chunk64: ok  identical 28/30  near-ties accepted 2  not near-ties 0  preemptions 0  lazy skips 0
+            chunk512: ok  identical 29/30  near-ties accepted 1  not near-ties 0  preemptions 0  lazy skips 0
+             batched: ok  identical 28/30  near-ties accepted 2  not near-ties 0  preemptions 0  lazy skips 0
+           caches_on: ok  identical 29/30 30/30 28/30  near-ties accepted 3  not near-ties 0  preemptions 0  lazy skips 0
+                lazy: ok  identical 29/30 30/30 29/30  near-ties accepted 2  not near-ties 0  preemptions 0  lazy skips 0
+ lazy_no_image_cache: ok  identical 29/30 30/30 28/30  near-ties accepted 3  not near-ties 0  preemptions 0  lazy skips 38
+            tile_cap: ok  identical 28/30  near-ties accepted 2  not near-ties 0  preemptions 0  lazy skips 0
+         preempt_640: ok  identical 28/30  near-ties accepted 2  not near-ties 0  preemptions 10  lazy skips 0
+G3 PASS -> results/vlm/m4/NVIDIA_L40S/g3_gate.json
+=== vlm_m4_gate done FAIL=0 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-26-2026 05:38:04
+Job ID:        17676645
+User ID:       USER
+Account:       paceship-simpliearn
+Job name:      vlm_m4_gate
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=00:21:08,vmem=0,walltime=00:05:17,mem=2965M,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-01-002-6-0
+---------------------------------------

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="12" time="66.015" timestamp="2026-12-26T05:32:54.325252-05:00" hostname="atl1-1-03-004-29-0.pace.gatech.edu"><testcase classname="tests.test_mm_gpu" name="test_stack_close_returns_its_gpu_memory" time="11.651" /><testcase classname="tests.test_mm_gpu" name="test_image_changes_the_answer" time="5.430" /><testcase classname="tests.test_mm_gpu" name="test_caches_on_and_off_give_the_same_tokens[0-False]" time="2.673" /><testcase classname="tests.test_mm_gpu" name="test_caches_on_and_off_give_the_same_tokens[0-True]" time="2.665" /><testcase classname="tests.test_mm_gpu" name="test_caches_on_and_off_give_the_same_tokens[26542080-False]" time="2.646" /><testcase classname="tests.test_mm_gpu" name="test_caches_on_and_off_give_the_same_tokens[26542080-True]" time="2.643" /><testcase classname="tests.test_mm_gpu" name="test_200_random_requests_match_the_all_caches_off_run" time="29.253" /><testcase classname="tests.test_mm_gpu" name="test_budget_eviction_and_reencode_gives_identical_vectors" time="0.775" /><testcase classname="tests.test_mm_gpu" name="test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[True]" time="0.844"><failure message="AssertionError: assert 30 &gt;= (2 * 16)&#10; +  where 30 = len([10180, 1492, 418, 451, 4177, 5054, ...])&#10; +    where [10180, 1492, 418, 451, 4177, 5054, ...] = encode_text('Please look at this picture carefully and tell me, in one short and simple sentence, what the most important thing in it is and where it is.')&#10; +      where encode_text = &lt;serving.server.app.HFChatTokenizer object at 0x1554719a8e90&gt;.encode_text&#10;[+1 more line; full report in element text]">real = (&lt;serving.model.llama.LlamaServing object at 0x155472457650&gt;, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x15547261fad0&gt;, &lt;serving.server.app.HFChatTokenizer object at 0x1554719a8e90&gt;)
+has_pixels = True
+
+    @pytest.mark.parametrize("has_pixels", [True, False])
+    def test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly(real, has_pixels):
+        """
+        Plan test 12. The repeat is the same prompt, so the shared part runs to
+        the end of it (see LONG_QUESTION for why that matters).
+    
+        "b" prefills only the tail of its prompt on top of cached KV: near-tie
+        reading. "c" loses that KV before admission, is encoded after all and
+        prefills its whole prompt alone, which is the clean run's shape: strict.
+        """
+        want = solo(real, 1, LONG)
+        with Stack(real, prefix_cache=True, lazy_image_encode=True, max_prefill_tokens=8192) as st:
+&gt;           assert len(st.tok.encode_text(LONG_QUESTION)) &gt;= 2 * BLOCK_SIZE
+E           AssertionError: assert 30 &gt;= (2 * 16)
+E            +  where 30 = len([10180, 1492, 418, 451, 4177, 5054, ...])
+E            +    where [10180, 1492, 418, 451, 4177, 5054, ...] = encode_text('Please look at this picture carefully and tell me, in one short and simple sentence, what the most important thing in it is and where it is.')
+E            +      where encode_text = &lt;serving.server.app.HFChatTokenizer object at 0x1554719a8e90&gt;.encode_text
+E            +        where &lt;serving.server.app.HFChatTokenizer object at 0x1554719a8e90&gt; = &lt;tests.test_mm_gpu.Stack object at 0x155471844260&gt;.tok
+
+tests/test_mm_gpu.py:687: AssertionError</failure></testcase><testcase classname="tests.test_mm_gpu" name="test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[False]" time="0.752"><failure message="AssertionError: assert 30 &gt;= (2 * 16)&#10; +  where 30 = len([10180, 1492, 418, 451, 4177, 5054, ...])&#10; +    where [10180, 1492, 418, 451, 4177, 5054, ...] = encode_text('Please look at this picture carefully and tell me, in one short and simple sentence, what the most important thing in it is and where it is.')&#10; +      where encode_text = &lt;serving.server.app.HFChatTokenizer object at 0x1554719a8e90&gt;.encode_text&#10;[+1 more line; full report in element text]">real = (&lt;serving.model.llama.LlamaServing object at 0x155472457650&gt;, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x15547261fad0&gt;, &lt;serving.server.app.HFChatTokenizer object at 0x1554719a8e90&gt;)
+has_pixels = False
+
+    @pytest.mark.parametrize("has_pixels", [True, False])
+    def test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly(real, has_pixels):
+        """
+        Plan test 12. The repeat is the same prompt, so the shared part runs to
+        the end of it (see LONG_QUESTION for why that matters).
+    
+        "b" prefills only the tail of its prompt on top of cached KV: near-tie
+        reading. "c" loses that KV before admission, is encoded after all and
+        prefills its whole prompt alone, which is the clean run's shape: strict.
+        """
+        want = solo(real, 1, LONG)
+        with Stack(real, prefix_cache=True, lazy_image_encode=True, max_prefill_tokens=8192) as st:
+&gt;           assert len(st.tok.encode_text(LONG_QUESTION)) &gt;= 2 * BLOCK_SIZE
+E           AssertionError: assert 30 &gt;= (2 * 16)
+E            +  where 30 = len([10180, 1492, 418, 451, 4177, 5054, ...])
+E            +    where [10180, 1492, 418, 451, 4177, 5054, ...] = encode_text('Please look at this picture carefully and tell me, in one short and simple sentence, what the most important thing in it is and where it is.')
+E            +      where encode_text = &lt;serving.server.app.HFChatTokenizer object at 0x1554719a8e90&gt;.encode_text
+E            +        where &lt;serving.server.app.HFChatTokenizer object at 0x1554719a8e90&gt; = &lt;tests.test_mm_gpu.Stack object at 0x155470f298b0&gt;.tok
+
+tests/test_mm_gpu.py:687: AssertionError</failure></testcase><testcase classname="tests.test_mm_gpu" name="test_forced_preemption_recomputes_the_image_prefix" time="3.823" /><testcase classname="tests.test_mm_gpu" name="test_encoder_batch_composition" time="0.290" /></testsuite></testsuites>

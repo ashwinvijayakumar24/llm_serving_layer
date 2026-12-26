@@ -1,0 +1,70 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-26-2026 03:12:17
+Job ID:    17676090
+User ID:   USER
+Account:   paceship-simpliearn
+Job name:  vlm_m4_gate
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17676090 qos embers node atl1-1-03-004-31-0.pace.gatech.edu gpu NVIDIA_L40S sha 3acdfc6 ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python scripts/vlm/g3_gate.py --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --images $HOME/ps-simpliearn-0/datasets/coco/val2017 --position-ids arange --g2 results/vlm/m3/NVIDIA_L40S/g2_gate.json --reference results/vlm/m0/NVIDIA_L40S/reference_fp16.json --port 8077 --out results/vlm/m4/NVIDIA_L40S
+
+=== baseline: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '8192'} passes ('seq',) ===
+   pass 0 (seq): 30/30 identical to baseline
+
+=== chunk64: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '64'} passes ('seq',) ===
+   pass 0 (seq): 28/30 identical to baseline
+
+=== chunk512: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '512'} passes ('seq',) ===
+   pass 0 (seq): 29/30 identical to baseline
+
+=== batched: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '512'} passes ('all',) ===
+   pass 0 (all): 28/30 identical to baseline
+
+=== caches_on: {'SERVING_PREFIX_CACHE': '1', 'SERVING_IMAGE_CACHE_BYTES': '2147483648', 'SERVING_MAX_PREFILL_TOKENS': '512'} passes ('seq', 'seq', 'all') ===
+   pass 0 (seq): 29/30 identical to baseline
+   pass 1 (seq): 30/30 identical to baseline
+   pass 2 (all): 30/30 identical to baseline
+
+=== lazy: {'SERVING_PREFIX_CACHE': '1', 'SERVING_IMAGE_CACHE_BYTES': '2147483648', 'SERVING_MAX_PREFILL_TOKENS': '512', 'SERVING_IMAGE_CACHE_LAZY': '1'} passes ('seq', 'seq', 'all') ===
+   pass 0 (seq): 29/30 identical to baseline
+   pass 1 (seq): 30/30 identical to baseline
+   pass 2 (all): 29/30 identical to baseline
+
+=== tile_cap: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '512', 'SERVING_MAX_ENCODE_TILES_PER_STEP': '4'} passes ('all',) ===
+   pass 0 (all): 28/30 identical to baseline
+
+=== preempt_640: {'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_PREFILL_TOKENS': '512', 'SERVING_PREEMPTION': 'recompute', 'SERVING_KV_BLOCKS': '640'} passes ('all',) ===
+   pass 0 (all): 29/30 identical to baseline
+   preemptions: 24
+
+baseline vs G2 (arange): 20/20 identical
+baseline vs Hugging Face fp16: 10/20 identical (context)
+      baseline: ok  preemptions 0
+       chunk64: MISMATCH  preemptions 0
+      chunk512: MISMATCH  preemptions 0
+       batched: MISMATCH  preemptions 0
+     caches_on: MISMATCH  preemptions 0
+          lazy: MISMATCH  preemptions 0
+      tile_cap: MISMATCH  preemptions 0
+   preempt_640: MISMATCH  preemptions 24
+G3 FAIL -> results/vlm/m4/NVIDIA_L40S/g3_gate.json
+!!! FAILED (1): $HOME/ps-simpliearn-0/envs/vlm/bin/python scripts/vlm/g3_gate.py --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --images $HOME/ps-simpliearn-0/datasets/coco/val2017 --position-ids arange --g2 results/vlm/m3/NVIDIA_L40S/g2_gate.json --reference results/vlm/m0/NVIDIA_L40S/reference_fp16.json --port 8077 --out results/vlm/m4/NVIDIA_L40S
+=== vlm_m4_gate done FAIL=1 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-26-2026 03:17:00
+Job ID:        17676090
+User ID:       USER
+Account:       paceship-simpliearn
+Job name:      vlm_m4_gate
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=00:19:08,vmem=0,walltime=00:04:47,mem=12551004K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-03-004-31-0
+---------------------------------------

@@ -1,0 +1,163 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-26-2026 05:32:52
+Job ID:    17676646
+User ID:   USER
+Account:   paceship-simpliearn
+Job name:  vlm_m5_gate
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17676646 qos embers node atl1-1-03-004-29-0.pace.gatech.edu gpu NVIDIA_L40S sha 2566864 ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python -m pytest tests/test_mm_gpu.py -v -s -p no:cacheprovider --junitxml results/vlm/m5/NVIDIA_L40S/test_mm_gpu.xml
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- $HOME/ps-simpliearn-0/envs/vlm/bin/python
+rootdir: $HOME/ps-simpliearn-0/llm_serving_layer_gates
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 12 items
+
+tests/test_mm_gpu.py::test_stack_close_returns_its_gpu_memory [transformers] Model config: pad_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 128002. This may result in unexpected behavior.
+PASSED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+tests/test_mm_gpu.py::test_image_changes_the_answer 
+first-step logits: same image twice differ by 0.00000 at most, two images by 3.039; top token 378 vs 378
+  image 0  checker: ' The image is a simple and straightforward pattern of a checkerboard. The checkerboard'
+  image 1     disc: ' The image presents a single, solid red circle centered against a stark white background.'
+  image 2 vstripes: ' The image is a simple and straightforward graphic design. It consists of a series of'
+  image 3   square: ' The image is a simple, minimalistic design. It features a white rectangle set'
+  image 4 hstripes: ' The image is a simple and straightforward graphic design. It consists of a horizontal pattern'
+  image 5     disc: ' The image presents a simple yet striking visual composition. Dominating the center of the'
+  image 6   halves: ' The image presented is a simple and straightforward graphic design. It features two vertical rectangles'
+  image 7  checker: ' The image is a simple and repetitive pattern of squares arranged in a grid. The'
+  image 8   square: ' The image is a simple, black and white, rectangular image. The entire image'
+  image 9    plain: ' The image provided is a simple, monochromatic gray background. There are no'
+PASSED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[0-False] PASSED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[0-True] PASSED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[26542080-False] PASSED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+tests/test_mm_gpu.py::test_caches_on_and_off_give_the_same_tokens[26542080-True] PASSED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+tests/test_mm_gpu.py::test_200_random_requests_match_the_all_caches_off_run 
+clean answers: 25 different among 50 image/question combinations; 9 different descriptions
+
+200 requests: 200 identical to the clean run, 0 differ first at a measured near-tie (0 distinct differences measured), 0 wrong; tiles encoded 490 of 1000 without caches; image cache hits 98 misses 98 evictions 21; preemptions 0
+PASSED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+tests/test_mm_gpu.py::test_budget_eviction_and_reencode_gives_identical_vectors PASSED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+tests/test_mm_gpu.py::test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[True] FAILED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+tests/test_mm_gpu.py::test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[False] FAILED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+tests/test_mm_gpu.py::test_forced_preemption_recomputes_the_image_prefix PASSED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+tests/test_mm_gpu.py::test_encoder_batch_composition 
+encoder alone vs in a batch of 10: bitwise equal False, min cosine 1.000000, max abs diff 0.01562
+PASSED
+[gpu memory after test: 4.20 GiB allocated, 39.8 GiB obtainable]
+
+
+=================================== FAILURES ===================================
+_____ test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[True] _____
+
+real = (<serving.model.llama.LlamaServing object at 0x155472457650>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x15547261fad0>, <serving.server.app.HFChatTokenizer object at 0x1554719a8e90>)
+has_pixels = True
+
+    @pytest.mark.parametrize("has_pixels", [True, False])
+    def test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly(real, has_pixels):
+        """
+        Plan test 12. The repeat is the same prompt, so the shared part runs to
+        the end of it (see LONG_QUESTION for why that matters).
+    
+        "b" prefills only the tail of its prompt on top of cached KV: near-tie
+        reading. "c" loses that KV before admission, is encoded after all and
+        prefills its whole prompt alone, which is the clean run's shape: strict.
+        """
+        want = solo(real, 1, LONG)
+        with Stack(real, prefix_cache=True, lazy_image_encode=True, max_prefill_tokens=8192) as st:
+>           assert len(st.tok.encode_text(LONG_QUESTION)) >= 2 * BLOCK_SIZE
+E           AssertionError: assert 30 >= (2 * 16)
+E            +  where 30 = len([10180, 1492, 418, 451, 4177, 5054, ...])
+E            +    where [10180, 1492, 418, 451, 4177, 5054, ...] = encode_text('Please look at this picture carefully and tell me, in one short and simple sentence, what the most important thing in it is and where it is.')
+E            +      where encode_text = <serving.server.app.HFChatTokenizer object at 0x1554719a8e90>.encode_text
+E            +        where <serving.server.app.HFChatTokenizer object at 0x1554719a8e90> = <tests.test_mm_gpu.Stack object at 0x155471844260>.tok
+
+tests/test_mm_gpu.py:687: AssertionError
+____ test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[False] _____
+
+real = (<serving.model.llama.LlamaServing object at 0x155472457650>, {'_flash_attn_2_enabled': True, '_name_or_path': 'None',...ng.model.vision.VisionEncoder object at 0x15547261fad0>, <serving.server.app.HFChatTokenizer object at 0x1554719a8e90>)
+has_pixels = False
+
+    @pytest.mark.parametrize("has_pixels", [True, False])
+    def test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly(real, has_pixels):
+        """
+        Plan test 12. The repeat is the same prompt, so the shared part runs to
+        the end of it (see LONG_QUESTION for why that matters).
+    
+        "b" prefills only the tail of its prompt on top of cached KV: near-tie
+        reading. "c" loses that KV before admission, is encoded after all and
+        prefills its whole prompt alone, which is the clean run's shape: strict.
+        """
+        want = solo(real, 1, LONG)
+        with Stack(real, prefix_cache=True, lazy_image_encode=True, max_prefill_tokens=8192) as st:
+>           assert len(st.tok.encode_text(LONG_QUESTION)) >= 2 * BLOCK_SIZE
+E           AssertionError: assert 30 >= (2 * 16)
+E            +  where 30 = len([10180, 1492, 418, 451, 4177, 5054, ...])
+E            +    where [10180, 1492, 418, 451, 4177, 5054, ...] = encode_text('Please look at this picture carefully and tell me, in one short and simple sentence, what the most important thing in it is and where it is.')
+E            +      where encode_text = <serving.server.app.HFChatTokenizer object at 0x1554719a8e90>.encode_text
+E            +        where <serving.server.app.HFChatTokenizer object at 0x1554719a8e90> = <tests.test_mm_gpu.Stack object at 0x155470f298b0>.tok
+
+tests/test_mm_gpu.py:687: AssertionError
+- generated xml file: $HOME/ps-simpliearn-0/llm_serving_layer_gates/results/vlm/m5/NVIDIA_L40S/test_mm_gpu.xml -
+=========================== short test summary info ============================
+FAILED tests/test_mm_gpu.py::test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[True]
+FAILED tests/test_mm_gpu.py::test_lazy_skip_then_kv_evicted_reencodes_and_answers_correctly[False]
+=================== 2 failed, 10 passed in 66.01s (0:01:06) ====================
+!!! FAILED (1): $HOME/ps-simpliearn-0/envs/vlm/bin/python -m pytest tests/test_mm_gpu.py -v -s -p no:cacheprovider --junitxml results/vlm/m5/NVIDIA_L40S/test_mm_gpu.xml
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python -m pytest tests/test_mm_cache.py tests/test_mm_scheduler.py tests/test_mm_isolation.py tests/test_mm_server.py tests/test_mm_prompt.py -q -p no:cacheprovider --junitxml results/vlm/m5/NVIDIA_L40S/test_mm_cpu.xml
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+........................................................................ [ 36%]
+........................................................................ [ 73%]
+.....................................................                    [100%]
+197 passed in 31.16s
+=== vlm_m5_gate done FAIL=0 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-26-2026 05:34:34
+Job ID:        17676646
+User ID:       USER
+Account:       paceship-simpliearn
+Job name:      vlm_m5_gate
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=00:07:08,vmem=0,walltime=00:01:47,mem=5267196K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-03-004-29-0
+---------------------------------------

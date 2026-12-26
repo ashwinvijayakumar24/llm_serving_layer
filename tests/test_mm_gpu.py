@@ -148,7 +148,8 @@ QUESTIONS = [
 # last position inside the shared part of the prompt. A question this long puts
 # more than 16 shared tokens after the image, which guarantees one.
 LONG_QUESTION = ("Please look at this picture carefully and tell me, in one short and simple "
-                 "sentence, what the most important thing in it is and where it is.")
+                 "sentence, what the most important thing in it is and where it is. "
+                 "Mention its colour and its shape as well, and do not add anything else.")
 
 
 @pytest.fixture(scope="module")

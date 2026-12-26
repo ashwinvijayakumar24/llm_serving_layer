@@ -529,3 +529,39 @@ from the vision encoder.
   risks are named in advance: the text request `text2` at step 18 has no
   measured margin, and if it is not a near-tie the gate fails and batching
   has a real problem.
+
+## V-024 — gate G3 passes on its second run; GPU tests 10 of 12, two stopped by a test precondition
+
+- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `2566864`.
+  Jobs 17676645 (gate G3) and 17676646 (GPU tests).
+- **Gate G3: PASS** (`results/vlm/m4/NVIDIA_L40S/g3_gate.json`).
+  - Nine configurations, 30 requests per pass (20 image, 10 text). Every
+    request is identical to the baseline or first differs at a measured
+    near-tie; none differs at a position that is not a near-tie.
+  - Three distinct differing positions, each measured in process after the
+    servers exited: `p05` step 54 margin 0.0, `p10` step 23 margin 0.0,
+    `text2` step 18 margin 0.01562. In all three the disputed tokens are our
+    top two. The open risk named in V-023 (`text2` under batching) is
+    therefore a near-tie, not a batching fault.
+  - `p13` step 13, which differed in the first run (V-021), did not differ
+    in this run. Which near-ties flip is not stable from run to run.
+  - Baseline equals gate G2's output on 20 of 20. Preemptions forced: 10.
+    Lazy skips in `lazy_no_image_cache`: 38.
+- **GPU tests: 10 passed, 2 failed** (`results/vlm/m5/NVIDIA_L40S/attempt2/`).
+  - Passed: 200 random requests with every cache on were all identical to
+    the clean run (0 near-ties needed; image cache 98 hits, 98 misses, 21
+    evictions; 490 tiles encoded where 1,000 would be without caches). The
+    ten synthetic scenes got 9 distinct descriptions. Caches on and off,
+    eviction then re-encode, and forced preemption all passed.
+  - Encoder alone versus inside a batch of 10 tiles: not bitwise equal,
+    minimum cosine 1.000000, maximum absolute difference 0.01562. So an
+    image-cache hit can differ from a fresh batched encode in the last bit.
+  - Failed: both variants of the lazy-mode test, on their own precondition.
+    The test needs its question to be at least 32 tokens (two 16-token
+    blocks) and it tokenized to 30. No server code ran.
+- **Mishap:** the precondition was never checked locally because the test
+  needs the real tokenizer, which the development Mac does not have.
+- **Action:** lengthened the question; rerun the GPU tests. Added
+  `scripts/vlm/text_throughput.py` and `m4_text_throughput.sbatch` for the
+  second M4 criterion (text-only throughput within 2% of commit `6503ec8`,
+  the last one before the VLM work), measured on Llama-3.2-3B-Instruct.
