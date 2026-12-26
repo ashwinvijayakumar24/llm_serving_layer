@@ -579,3 +579,27 @@ from the vision encoder.
   nothing. The first real job (E1) is the first test of the launch path.
 - **Order of events:** `docs/vlm/PREDICTIONS.md` was committed at `5b1a0b6`,
   before any measured experiment run.
+
+## V-026 — GPU tests pass 12 of 12; text-only throughput unchanged; M4 and M5 criteria met
+
+- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `4a0b388`.
+  Jobs 17680304 (GPU tests) and 17680305 (text throughput).
+- **GPU tests:** 12 passed, including both lazy-mode variants that stopped on
+  a precondition in V-024. 200 random requests again all identical to the
+  clean run. CPU multimodal tests on the GPU node: 197 passed.
+  Files: `results/vlm/m5/NVIDIA_L40S/`.
+- **Text-only throughput:** Llama-3.2-3B-Instruct, 16 closed-loop clients,
+  192 requests of 128 output tokens, three alternating rounds.
+  Pre-VLM commit `6503ec8`: 178.2, 178.6, 178.2 tokens/s. This commit:
+  178.4, 178.5, 177.8. Ratio of medians 1.0009; criterion was at least 0.98.
+  Every run produced the same token counts and no errors.
+  File: `results/vlm/m4/NVIDIA_L40S/text_throughput.json`.
+- **Caveat on that number:** 178 tokens/s for 16 streams is about 90 ms per
+  decode step, which is slow. The `vlm` environment has no FlashInfer, so the
+  server uses the pure-PyTorch paged backend. The comparison is fair (both
+  trees use the same backend) but it is a regression check on this backend
+  only, not a statement about the FlashInfer path, and absolute throughput
+  in experiments E1 to E6 will be low for the same reason.
+- **Mishap:** on the PACE gates clone I moved `results/vlm/m4` and `m5` aside
+  before pulling although they held tracked files; restored with
+  `git checkout`. No data lost (the raw copies are in scratch).
