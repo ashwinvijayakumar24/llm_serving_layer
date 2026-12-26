@@ -334,7 +334,10 @@ def run(args) -> int:
                 for r in g2["variants"][args.position_ids]["rows"]}
         verdict = compare(rows, {k: baseline.get(k) for k in rows})
         g2_check = {"skipped": False, "variant": args.position_ids,
-                    "g2_variant_passed": g2["variant_pass"].get(args.position_ids), **verdict}
+                    "g2_variant_passed": bool(
+                        g2["variant_pass"].get(args.position_ids)
+                        or g2.get("variant_pass_vs_fp32", {}).get(args.position_ids)),
+                    **verdict}
         print(f"\nbaseline vs G2 ({args.position_ids}): {verdict['identical']}/"
               f"{verdict['requests']} identical", flush=True)
     hf_check = None

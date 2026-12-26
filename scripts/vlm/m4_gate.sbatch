@@ -8,7 +8,7 @@
 # that passed.
 #
 #   mkdir -p logs && sbatch scripts/vlm/m4_gate.sbatch
-#   POSITION_IDS=arange sbatch --export=ALL scripts/vlm/m4_gate.sbatch
+#   POSITION_IDS=hf_fp16 sbatch --export=ALL scripts/vlm/m4_gate.sbatch   # the other G2 variant
 #SBATCH --job-name=vlm_m4_gate
 #SBATCH --account=paceship-simpliearn
 #SBATCH --qos=embers
@@ -46,7 +46,7 @@ G2_ARGS=()
 REF_ARGS=()
 [ -e "$REF/reference_fp16.json" ] && REF_ARGS=(--reference "$REF/reference_fp16.json")
 run "$PY" scripts/vlm/g3_gate.py --weights "$W" --images "$IMAGES" \
-    --position-ids "${POSITION_IDS:-hf_fp16}" ${G2_ARGS[@]+"${G2_ARGS[@]}"} ${REF_ARGS[@]+"${REF_ARGS[@]}"} \
+    --position-ids "${POSITION_IDS:-arange}" ${G2_ARGS[@]+"${G2_ARGS[@]}"} ${REF_ARGS[@]+"${REF_ARGS[@]}"} \
     --port "${PORT:-8077}" --out "$OUT"
 echo "=== vlm_m4_gate done FAIL=$FAIL ==="
 echo JOB_DONE
