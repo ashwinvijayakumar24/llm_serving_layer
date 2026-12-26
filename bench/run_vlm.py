@@ -1301,6 +1301,14 @@ def _sync_scraper(adapter: xe.EngineAdapter, base_url: str) -> Any:
     return lambda: adapter.scrape_counters(base_url)
 
 
+def _port_in_use(host: str, port: int) -> bool:
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(1.0)
+        return sock.connect_ex((host, port)) == 0
+
+
 class Launcher:
     """Starts and stops the server for one group. Subclasses: stub, real, external."""
 
@@ -1315,6 +1323,15 @@ class Launcher:
 
     def start(self, group: str, env: dict[str, str], log_dir: Path) -> Target:
         raise NotImplementedError
+
+    def require_alive(self, when: str) -> None:
+        """Raise unless the server this launcher started is still running. A
+        launcher with no process of its own (stub, external) has nothing to check."""
+        if self.proc is not None and not self.proc.alive():
+            raise xe.ServerStartError(
+                f"our server process is not running {when} (exit code "
+                f"{self.proc.proc.returncode}); answers on this port came from something "
+                f"else. Log {self.proc.log_path}:\n{self.proc.log_tail()}")
 
     async def stop(self) -> None:
         if self.client is not None:
@@ -1348,8 +1365,17 @@ class ProcessLauncher(Launcher):
         spec = self.adapter.launch_spec(arm, a.weights, host="127.0.0.1", port=a.port)
         base = xe.base_url_for("127.0.0.1", a.port)
         log_path = log_dir / f"server_{group}.log"
+        # Something already listening on our port would answer the health check
+        # for a server of ours that failed to bind, and every request would then
+        # go to someone else's server (FINDINGS V-029: two jobs on one node).
+        if _port_in_use("127.0.0.1", a.port):
+            raise xe.ServerStartError(
+                f"port {a.port} on this node is already in use before our server started; "
+                "another job's server would answer for ours. Pass a different --port")
         self.proc = xe.ServerProcess(spec, log_path, self.adapter.health_url(base)).start()
         healthy_s = self.proc.wait_healthy(timeout_s=a.startup_timeout)
+        time.sleep(2.0)
+        self.require_alive("right after the health check passed")
         self.client = httpx.AsyncClient(
             limits=httpx.Limits(max_connections=None, max_keepalive_connections=None),
             timeout=a.timeout)
@@ -1499,6 +1525,7 @@ async def run_experiment(name: str, args: argparse.Namespace, manifest: dict[str
                     provenance=provenance, group_env=env, tokenizer=tokenizer,
                     slo=(args.slo_ttft_ms, args.slo_tpot_ms), timeout_s=args.timeout,
                 )
+                launcher.require_alive(f"after point {p.label}; that point was not written")
                 problems = validate_artifact(art)
                 if problems:
                     raise RuntimeError(f"{p.label}: artifact failed its own schema: {problems}")

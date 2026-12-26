@@ -649,3 +649,30 @@ from the vision encoder.
     text, 70% at 16, 95% at 24 and 32, 100% at 48.
 - **Note:** this was the first launch of the real server from the experiment
   runner. It worked without changes.
+
+## V-029 — E4 and E6 invalid: two jobs on one node shared a server port
+
+- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `1ce118d`.
+  Jobs 17684244 (E2), 17684245 (E3), 17684246 (E4), 17684247 (E5),
+  17684248 (E6), submitted together.
+- **What happened:** E4 (14:25:53 to 14:53:50 UTC) and E6 (14:40:51 to
+  14:49:53) were placed on the same node, `atl1-1-03-004-29-0`, on different
+  GPUs. Both used port 8021. E6's servers (ours, then vLLM) failed with
+  `OSError: [Errno 98] Address already in use`. The runner's health check was
+  answered by E4's server, so the runner went on, and E6's requests were
+  served by E4's server while E4 was measuring.
+- **How it was caught:** E6's vLLM arm reported failed points; its server log
+  held the bind error while "completed" requests were still being counted.
+- **Damage:** all of E6 (both arms) and all of E4 are invalid. Kept, not
+  quotable, in `results/vlm/invalid_shared_port/`. E2, E3 and E5 did not
+  overlap any other job on their node (E3 ended 14:25:17 before E4 started on
+  the same node; E2 ended 14:39:01 before E5 started on its node) and their
+  server logs hold no bind error. E1 and the gates ran on other ports.
+- **Mishap, mine:** I submitted five jobs at once with a fixed default port.
+  The harness trusted a health check on a port without checking that its own
+  process was the one answering.
+- **Fix:** (1) `run_experiment.sh` derives the port from the job id.
+  (2) `bench/run_vlm.py` refuses to start a server when the port already
+  accepts connections. (3) It checks that its own server process is alive
+  after the health check and after every point, and does not write a point
+  measured while it was not. Rerun E4 and E6.

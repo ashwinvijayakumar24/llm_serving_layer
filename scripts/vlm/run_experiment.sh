@@ -38,6 +38,9 @@ ENGINES=${ENGINES:-ours}
 BUDGET_S=${BUDGET_S:-3000}
 ATTEMPT=${ATTEMPT:-1}
 MAX_ATTEMPTS=${MAX_ATTEMPTS:-4}
+# One port per job: two jobs can share a node, and a server that fails to bind
+# must not be mistaken for the other job's (docs/vlm/FINDINGS.md V-029).
+PORT=${PORT:-$(( 20000 + ${SLURM_JOB_ID:-0} % 20000 ))}
 GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1 | tr ' ' '_')
 OUT=results/vlm
 mkdir -p "$OUT/$EXP/$GPU" logs
@@ -56,7 +59,7 @@ for ENGINE in $ENGINES; do
         continue
     fi
     ARGS=("$EXP" --engine "$ENGINE" --weights "$W" --images "$IMAGES"
-          --out "$OUT" --tag "$GPU" --time-budget-s "$LEFT")
+          --out "$OUT" --tag "$GPU" --time-budget-s "$LEFT" --port "$PORT")
     [ "$ENGINE" = vllm ] && ARGS+=(--server-python "$VLLM_PY")
     [ -n "${POINTS:-}" ] && ARGS+=(--points "$POINTS")
     [ -n "${RATES:-}" ] && ARGS+=(--rates "$RATES")

@@ -1,0 +1,44 @@
+# xengine launch: $HOME/ps-simpliearn-0/envs/vlm-vllm/bin/python -m vllm.entrypoints.cli.main serve --model $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --dtype half --host 127.0.0.1 --port 8021 --served-model-name smolvlm2 --seed 0 --max-model-len 8192 --enable-prompt-tokens-details --limit-mm-per-prompt.image 1 --gpu-memory-utilization 0.6
+# xengine env additions: {}
+With `vllm serve`, you should provide the model as a positional argument or in a config file instead of via the `--model` option. The `--model` option will be removed in a future version.
+(APIServer pid=3544079) INFO 12-26 14:46:41 [api_utils.py:347] 
+(APIServer pid=3544079) INFO 12-26 14:46:41 [api_utils.py:347]        █     █     █▄   ▄█
+(APIServer pid=3544079) INFO 12-26 14:46:41 [api_utils.py:347]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.31.0
+(APIServer pid=3544079) INFO 12-26 14:46:41 [api_utils.py:347]   █▄█▀ █     █     █     █  model   $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct
+(APIServer pid=3544079) INFO 12-26 14:46:41 [api_utils.py:347]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=3544079) INFO 12-26 14:46:41 [api_utils.py:347] 
+(APIServer pid=3544079) INFO 12-26 14:46:41 [api_utils.py:286] non-default args: {'model_tag': '$HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct', 'enable_prompt_tokens_details': True, 'host': '127.0.0.1', 'port': 8021, 'model': '$HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct', 'dtype': 'half', 'max_model_len': 8192, 'served_model_name': ['smolvlm2'], 'gpu_memory_utilization': 0.6, 'limit_mm_per_prompt': {'image': 1}}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "$HOME/ps-simpliearn-0/envs/vlm-vllm/lib/python3.12/site-packages/vllm/entrypoints/cli/main.py", line 124, in <module>
+    main()
+  File "$HOME/ps-simpliearn-0/envs/vlm-vllm/lib/python3.12/site-packages/vllm/entrypoints/cli/main.py", line 118, in main
+    args.dispatch_function(args)
+  File "$HOME/ps-simpliearn-0/envs/vlm-vllm/lib/python3.12/site-packages/vllm/entrypoints/cli/serve.py", line 154, in cmd
+    uvloop.run(run_server(args))
+  File "$HOME/ps-simpliearn-0/envs/vlm-vllm/lib/python3.12/site-packages/uvloop/__init__.py", line 93, in run
+    return __asyncio.run(
+           ^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/envs/vlm-vllm/lib/python3.12/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/envs/vlm-vllm/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "uvloop/loop.pyx", line 1514, in uvloop.loop.Loop.run_until_complete
+  File "$HOME/ps-simpliearn-0/envs/vlm-vllm/lib/python3.12/site-packages/uvloop/__init__.py", line 48, in wrapper
+    return await main
+           ^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/envs/vlm-vllm/lib/python3.12/site-packages/vllm/entrypoints/launchers/api_server/entry.py", line 171, in run_server
+    listen_address, sock = setup_server(args, reuse_port=False)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/envs/vlm-vllm/lib/python3.12/site-packages/vllm/tracing/otel.py", line 175, in sync_wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/envs/vlm-vllm/lib/python3.12/site-packages/vllm/entrypoints/launchers/launcher.py", line 272, in setup_server
+    sock = create_server_socket(sock_addr, reuse_port=reuse_port)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/envs/vlm-vllm/lib/python3.12/site-packages/vllm/entrypoints/launchers/launcher.py", line 222, in create_server_socket
+    sock.bind(addr)
+OSError: [Errno 98] Address already in use

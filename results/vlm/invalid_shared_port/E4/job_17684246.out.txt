@@ -1,0 +1,87 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-26-2026 14:25:59
+Job ID:    17684246
+User ID:   USER
+Account:   paceship-simpliearn
+Job name:  vlm_e4
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17684246 qos embers node atl1-1-03-004-29-0.pace.gatech.edu gpu NVIDIA_L40S sha 1ce118d exp E4 engines 'ours' attempt 1 ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python bench/run_vlm.py E4 --engine ours --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --images $HOME/ps-simpliearn-0/datasets/coco/val2017 --out results/vlm --tag NVIDIA_L40S --time-budget-s 2999
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/fused_moe/cute_dsl/blackwell/blockscaled_contiguous_gather_grouped_gemm_act_fusion.py:3197: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:429: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  epi_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:2393: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/blackwell/gated_delta_net_chunked.py:95: DSLDeprecationWarning: cutlass.utils.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/delta_rule_dsl/collective_store_tma.py:6: DSLDeprecationWarning: cutlass.utils.tensormap_manager.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils.tensormap_manager import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/cute_dsl/utils.py:86: DSLDeprecationWarning: Arch from arch.py is deprecated. Use Arch from enums.py instead.
+  from cutlass.base_dsl.arch import Arch
+[E4] group budget2g: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '2147483648'}
+  [E4/budget2g_hit0_probe] probe ...
+  [E4/budget2g_hit0_probe] complete: 40/40 completed, ttft p50 149.1 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit0_probe.json
+  [E4/budget2g_hit25_probe] probe ...
+  [E4/budget2g_hit25_probe] complete: 40/40 completed, ttft p50 148.5 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit25_probe.json
+  [E4/budget2g_hit50_probe] probe ...
+  [E4/budget2g_hit50_probe] complete: 40/40 completed, ttft p50 113.2 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit50_probe.json
+  [E4/budget2g_hit75_probe] probe ...
+  [E4/budget2g_hit75_probe] complete: 40/40 completed, ttft p50 53.1 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit75_probe.json
+  [E4/budget2g_hit95_probe] probe ...
+  [E4/budget2g_hit95_probe] complete: 40/40 completed, ttft p50 52.4 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit95_probe.json
+  [E4/budget2g_hit0_r1] open_loop ...
+  [E4/budget2g_hit0_r1] complete: 55/55 completed, ttft p50 214.1 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit0_r1.json
+  [E4/budget2g_hit0_r2] open_loop ...
+  [E4/budget2g_hit0_r2] complete: 133/133 completed, ttft p50 277.7 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit0_r2.json
+  [E4/budget2g_hit0_r4] open_loop ...
+  [E4/budget2g_hit0_r4] complete: 295/295 completed, ttft p50 379.5 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit0_r4.json
+  [E4/budget2g_hit0_r8] open_loop ...
+  [E4/budget2g_hit0_r8] complete: 603/603 completed, ttft p50 18041.7 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit0_r8.json
+  [E4/budget2g_hit50_r1] open_loop ...
+  [E4/budget2g_hit50_r1] complete: 55/55 completed, ttft p50 132.5 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit50_r1.json
+  [E4/budget2g_hit50_r2] open_loop ...
+  [E4/budget2g_hit50_r2] complete: 133/133 completed, ttft p50 133.5 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit50_r2.json
+  [E4/budget2g_hit50_r4] open_loop ...
+  [E4/budget2g_hit50_r4] complete: 295/295 completed, ttft p50 142.8 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit50_r4.json
+  [E4/budget2g_hit50_r8] open_loop ...
+  [E4/budget2g_hit50_r8] complete: 603/603 completed, ttft p50 353.4 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit50_r8.json
+  [E4/budget2g_hit95_r1] open_loop ...
+  [E4/budget2g_hit95_r1] complete: 55/55 completed, ttft p50 130.2 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit95_r1.json
+  [E4/budget2g_hit95_r2] open_loop ...
+  [E4/budget2g_hit95_r2] complete: 133/133 completed, ttft p50 137.1 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit95_r2.json
+  [E4/budget2g_hit95_r4] open_loop ...
+  [E4/budget2g_hit95_r4] complete: 295/295 completed, ttft p50 158.8 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit95_r4.json
+  [E4/budget2g_hit95_r8] open_loop ...
+  [E4/budget2g_hit95_r8] complete: 603/603 completed, ttft p50 200.9 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit95_r8.json
+[E4] group budget64m: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '67108864'}
+  [E4/budget64m_hit95_probe] probe ...
+  [E4/budget64m_hit95_probe] complete: 40/40 completed, ttft p50 53.1 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget64m_hit95_probe.json
+  [E4/budget64m_hit95_r1] open_loop ...
+  [E4/budget64m_hit95_r1] complete: 55/55 completed, ttft p50 159.3 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget64m_hit95_r1.json
+  [E4/budget64m_hit95_r2] open_loop ...
+  [E4/budget64m_hit95_r2] complete: 133/133 completed, ttft p50 131.0 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget64m_hit95_r2.json
+  [E4/budget64m_hit95_r4] open_loop ...
+  [E4/budget64m_hit95_r4] complete: 295/295 completed, ttft p50 138.7 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget64m_hit95_r4.json
+  [E4/budget64m_hit95_r8] open_loop ...
+  [E4/budget64m_hit95_r8] complete: 603/603 completed, ttft p50 173.0 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget64m_hit95_r8.json
+run_vlm: E4 engine=ours exit=0
+=== vlm E4 done FAIL=0 INCOMPLETE=0 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-26-2026 14:53:50
+Job ID:        17684246
+User ID:       USER
+Account:       paceship-simpliearn
+Job name:      vlm_e4
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=01:51:48,vmem=0,walltime=00:27:57,mem=3906908K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-03-004-29-0
+---------------------------------------

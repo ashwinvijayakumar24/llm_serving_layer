@@ -1,0 +1,56 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-26-2026 14:39:42
+Job ID:    17684247
+User ID:   USER
+Account:   paceship-simpliearn
+Job name:  vlm_e5
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17684247 qos embers node atl1-1-03-007-31-0.pace.gatech.edu gpu NVIDIA_L40S sha 1ce118d exp E5 engines 'ours' attempt 1 ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python bench/run_vlm.py E5 --engine ours --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --images $HOME/ps-simpliearn-0/datasets/coco/val2017 --out results/vlm --tag NVIDIA_L40S --time-budget-s 2999
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/fused_moe/cute_dsl/blackwell/blockscaled_contiguous_gather_grouped_gemm_act_fusion.py:3197: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:429: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  epi_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:2393: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/blackwell/gated_delta_net_chunked.py:95: DSLDeprecationWarning: cutlass.utils.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/delta_rule_dsl/collective_store_tma.py:6: DSLDeprecationWarning: cutlass.utils.tensormap_manager.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils.tensormap_manager import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/cute_dsl/utils.py:86: DSLDeprecationWarning: Arch from arch.py is deprecated. Use Arch from enums.py instead.
+  from cutlass.base_dsl.arch import Arch
+[E5] group prefix_only: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '1', 'SERVING_IMAGE_CACHE_BYTES': '0'}
+  [E5/chat] chat ...
+  [E5/chat] complete: 40/40 completed, ttft p50 142.6 ms -> results/vlm/E5/NVIDIA_L40S/ours-mm/chat.json
+  [E5/image_first_newq] probe ...
+  [E5/image_first_newq] complete: 40/40 completed, ttft p50 145.1 ms -> results/vlm/E5/NVIDIA_L40S/ours-mm/image_first_newq.json
+  [E5/text_first_newq] probe ...
+  [E5/text_first_newq] complete: 40/40 completed, ttft p50 150.5 ms -> results/vlm/E5/NVIDIA_L40S/ours-mm/text_first_newq.json
+  [E5/after_system] probe ...
+  [E5/after_system] complete: 20/20 completed, ttft p50 153.2 ms -> results/vlm/E5/NVIDIA_L40S/ours-mm/after_system.json
+[E5] group h2h_prefix: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '1', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_PREFIX_CACHE_MAX_BLOCKS': '1365'}
+  [E5/h2h_prefix] probe ...
+  [E5/h2h_prefix] complete: 1000/1000 completed, ttft p50 148.6 ms -> results/vlm/E5/NVIDIA_L40S/ours-mm/h2h_prefix.json
+[E5] group h2h_image: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '4294967296'}
+  [E5/h2h_image] probe ...
+  [E5/h2h_image] complete: 1000/1000 completed, ttft p50 55.1 ms -> results/vlm/E5/NVIDIA_L40S/ours-mm/h2h_image.json
+run_vlm: E5 engine=ours exit=0
+=== vlm E5 done FAIL=0 INCOMPLETE=0 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-26-2026 14:53:33
+Job ID:        17684247
+User ID:       USER
+Account:       paceship-simpliearn
+Job name:      vlm_e5
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=00:55:52,vmem=0,walltime=00:13:58,mem=2810496K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-03-007-31-0
+---------------------------------------

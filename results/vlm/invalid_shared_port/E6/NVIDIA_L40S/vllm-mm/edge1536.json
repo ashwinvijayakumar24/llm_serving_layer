@@ -1,0 +1,1439 @@
+{
+ "arm": "vllm-mm",
+ "config": {
+  "group": "defaults",
+  "image_offset": 63,
+  "images_synthetic": false,
+  "loadgen": {
+   "drain_s": 10.0,
+   "drift_percentile": 99.0,
+   "duration_s": 60.0,
+   "extra_body": {
+    "stream_options": {
+     "include_usage": true
+    }
+   },
+   "ignore_eos": true,
+   "inflight_sample_interval_s": 0.05,
+   "loop_model": "OPEN \u2014 dispatch schedule is independent of responses",
+   "max_concurrency": 0,
+   "max_dispatch_drift_ms": 50.0,
+   "model": "smolvlm2",
+   "name": "vlm_edge1536",
+   "output_max_tokens": 2048,
+   "output_mean_tokens": 128,
+   "output_sigma": 1.0,
+   "process": "poisson",
+   "prompt_cap_tokens": 8000,
+   "prompt_mean_tokens": 256,
+   "prompt_prefix": "You are a helpful assistant. Answer concisely.",
+   "prompt_sigma": 0.8,
+   "prompt_unit": "word",
+   "rate_rps": 1.0,
+   "request_timeout_s": 120.0,
+   "seed": 20261225,
+   "slo_itl_ms": 100.0,
+   "slo_itl_percentile": 95.0,
+   "slo_ttft_ms": 2000.0,
+   "stationarity_tolerance": 0.25,
+   "url": "http://127.0.0.1:8021/v1/chat/completions",
+   "warmup_s": 15.0
+  },
+  "params": {
+   "images_per_request": 1,
+   "longest_edge": 1536
+  },
+  "point": {
+   "drain_s": 10.0,
+   "duration_s": 60.0,
+   "engines": [
+    "ours",
+    "vllm"
+   ],
+   "group": "defaults",
+   "ignore_eos": true,
+   "label": "edge1536",
+   "mode": "probe",
+   "params": {
+    "images_per_request": 1,
+    "longest_edge": 1536
+   },
+   "rate_rps": null,
+   "series": null,
+   "system_prompt_tokens": null,
+   "warmup_s": 15.0,
+   "workload": {
+    "image_fraction": 1.0,
+    "image_offset": 0,
+    "image_position": "image_first",
+    "images_per_request": 1,
+    "longest_edge": 1536,
+    "max_tokens": 64,
+    "n_requests": 20,
+    "name": "vlm",
+    "popular_set": 10,
+    "question_mode": "unique",
+    "repeat_mode": "none",
+    "repeat_pool": 0,
+    "repeat_rate": 0.0,
+    "seed": 0,
+    "system_prompt": null,
+    "text_prompt_words": 16,
+    "turns": 1,
+    "zipf_s": 1.1
+   }
+  },
+  "request_format": {
+   "image": "OpenAI chat image_url content part, base64 data URL of the file bytes",
+   "longest_edge": "mm_processor_kwargs.size.longest_edge, omitted at the default",
+   "stream_options": {
+    "include_usage": true
+   }
+  },
+  "server_env_requested": {},
+  "system_prompt": null
+ },
+ "dry_run": false,
+ "engine": "vllm",
+ "experiment": "E6",
+ "fingerprint": "735834a4af6b92fa6c3b60a5",
+ "kind": "vlm_point",
+ "loadgen": null,
+ "mode": "probe",
+ "point": "edge1536",
+ "prediction": {
+  "file": "docs/vlm/PREDICTIONS.md",
+  "file_last_commit": "5b1a0b66da2ccb5922923510b26516980e1698e4",
+  "file_sha256": "6b36bff4628dbca0ab16bed480485a07ffe28199af0ce4a9c5d13f8c4426921c",
+  "text": "Image time to first token within 30% of ours at low load. vLLM ahead at saturation"
+ },
+ "provenance": {
+  "command": [
+   "bench/run_vlm.py",
+   "E6",
+   "--engine",
+   "vllm",
+   "--weights",
+   "$HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct",
+   "--images",
+   "$HOME/ps-simpliearn-0/datasets/coco/val2017",
+   "--out",
+   "results/vlm",
+   "--tag",
+   "NVIDIA_L40S",
+   "--time-budget-s",
+   "2689",
+   "--server-python",
+   "$HOME/ps-simpliearn-0/envs/vlm-vllm/bin/python"
+  ],
+  "cuda_version": "13.0",
+  "engine_sha": "a3d0ab80f41d8ad834a385fa81744574e31b2eed",
+  "engine_tag": "v0.2.1",
+  "flashinfer_version": "0.6.16",
+  "git_commit": "1ce118dbfbacce6f07305697c392d084a7094718",
+  "git_dirty": true,
+  "gpu_count": 1,
+  "gpu_name": "NVIDIA L40S",
+  "hostname": "atl1-1-03-004-29-0.pace.gatech.edu",
+  "platform": "Linux-5.14.0-687.75.1.el9_8.x86_64-x86_64-with-glibc2.34",
+  "python_version": "3.12.16",
+  "repo_dirty": true,
+  "repo_sha": "1ce118dbfbacce6f07305697c392d084a7094718",
+  "seed": 20261225,
+  "slurm_job_id": "17684248",
+  "slurm_node": "atl1-1-03-004-29-0",
+  "slurm_partition": "gpu-l40s",
+  "slurm_qos": "embers",
+  "timestamp_utc": "2026-12-26T19:46:12.252043+00:00",
+  "torch_version": "2.13.0+cu130",
+  "versions": {
+   "flashinfer-python": "0.6.16",
+   "httpx": "0.29.0",
+   "numpy": "2.5.5",
+   "pillow": "13.0.0",
+   "python": "3.12.16",
+   "tokenizers": "0.23.3",
+   "torch": "2.13.0+cu130",
+   "transformers": "5.17.0",
+   "vllm": null
+  }
+ },
+ "question": "How does vLLM compare on E1 and two E2 points?",
+ "requests": [
+  {
+   "actual_send_time": 1.4225021004676819e-05,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.013594981282949448,
+   "e2e_ms": 2.8827909845858812,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 6.300397217273712e-07,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 40,
+   "prompt_tokens": null,
+   "request_id": 0,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000086755.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "a74db26f4ca3f29c0ea01b03117b348c4112b232981c739b38a9db336ce3bca3",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000000"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.002899733022786677,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.013477983884513378,
+   "e2e_ms": 2.3598589468747377,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.0028862550389021635,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 43,
+   "prompt_tokens": null,
+   "request_id": 1,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000313562.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "892ed5b6053c7e0a580b66f99b175cab517c41a88caf13dd2d5c44cba46051f9",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000001"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.005261974991299212,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.01316494308412075,
+   "e2e_ms": 5.278221913613379,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.005248810048215091,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 49,
+   "prompt_tokens": null,
+   "request_id": 2,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1416,
+      "file_name": "000000442306.jpg",
+      "image_tokens": 1377,
+      "is_repeat": false,
+      "sha256": "8cae3a123b9cd5076110ba7c2f5311a207ccd095e57f1ad080c5d7d1602d5851",
+      "tiles": 17
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000002"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.010543082025833428,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.013031065464019775,
+   "e2e_ms": 1.1397110065445304,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.010530050960369408,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 37,
+   "prompt_tokens": null,
+   "request_id": 3,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1416,
+      "file_name": "000000302882.jpg",
+      "image_tokens": 1377,
+      "is_repeat": false,
+      "sha256": "b36479fb1a1caddbdf286730e3eac7d43cec5ad175f0edb3e17b8519439afe77",
+      "tiles": 17
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000003"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.01168372598476708,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.011311029084026814,
+   "e2e_ms": 2.0914410706609488,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.011672414955683053,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 41,
+   "prompt_tokens": null,
+   "request_id": 4,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1416,
+      "file_name": "000000074733.jpg",
+      "image_tokens": 1377,
+      "is_repeat": false,
+      "sha256": "d99c93fb6d22a5d51bbb6e09ca5f10c11bdcf90a711abf6cc83188df52cc456a",
+      "tiles": 17
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000004"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.01377906498964876,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.012313015758991241,
+   "e2e_ms": 1.5204300871118903,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.013766751973889768,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 45,
+   "prompt_tokens": null,
+   "request_id": 5,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1084,
+      "file_name": "000000077460.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "7337d0644d375ee68e8ae92d5bf040d372d91e83d5db3495910410cefefaef26",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000005"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.015302940970286727,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.013073906302452087,
+   "e2e_ms": 2.4184329668059945,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.015289867063984275,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 49,
+   "prompt_tokens": null,
+   "request_id": 6,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1416,
+      "file_name": "000000194506.jpg",
+      "image_tokens": 1377,
+      "is_repeat": false,
+      "sha256": "c5976e547eb2cc16a445afc9ba6f3284524b8ef00571ce67cc5a4eee1d6d2e91",
+      "tiles": 17
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000006"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.017723751021549106,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.012606964446604252,
+   "e2e_ms": 1.9051230046898127,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.0177111440571025,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 46,
+   "prompt_tokens": null,
+   "request_id": 7,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000359937.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "56c9f4137b95e06e5d88872d4700a46bdedafe0107d6009eab46ef0feeaa4288",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000007"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.019631122006103396,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.012203003279864788,
+   "e2e_ms": 1.6984510002657771,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.01961891900282353,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 47,
+   "prompt_tokens": null,
+   "request_id": 8,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000525083.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "ee849b3ad43a06b920a8812b8a24e632f6aa9a90ddf6e4a3c6b62bd988af829f",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000008"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.021333127981051803,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.01290591899305582,
+   "e2e_ms": 1.9707869505509734,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.021320222062058747,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 50,
+   "prompt_tokens": null,
+   "request_id": 9,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1084,
+      "file_name": "000000279541.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "8ab879660b4c6c2cac0ab32cec3745f3b96ee419050a739c37d29e221adecee4",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000009"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.023305970011278987,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.012413947843015194,
+   "e2e_ms": 1.4095959486439824,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.023293556063435972,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 49,
+   "prompt_tokens": null,
+   "request_id": 10,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000411953.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "8b2a835c070f5f495c040a9a3a885b04f749fa127bd46f187a0c51c614607119",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000010"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.0247177230194211,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.011843047104775906,
+   "e2e_ms": 2.430466003715992,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.024705879972316325,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 42,
+   "prompt_tokens": null,
+   "request_id": 11,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000221213.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "5173d00c40689ab58be23757a9dcc71c6eca158b1ef5ccef08104fb0bed7f793",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000011"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.02715223398990929,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.013228971511125565,
+   "e2e_ms": 2.7675259625539184,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.027139005018398166,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 44,
+   "prompt_tokens": null,
+   "request_id": 12,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000373353.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "bc8f393230d375ddce63522d13740ccac6419e646560c97695a12ea3cee0e6fa",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000012"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.029922132031060755,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.012542004697024822,
+   "e2e_ms": 2.113827969878912,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.02990959002636373,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 42,
+   "prompt_tokens": null,
+   "request_id": 13,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1084,
+      "file_name": "000000324927.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "edf6b96f614e60ef1284615ecf3063d9749932bcec400d88ff7a192321bac1e1",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000013"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.03203880600631237,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.01266400795429945,
+   "e2e_ms": 1.5419169794768095,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.03202614199835807,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 51,
+   "prompt_tokens": null,
+   "request_id": 14,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1084,
+      "file_name": "000000293071.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "20f701233b0235e3f6e31e11c8b4364c1aedd954a5fc7d2d5610aaa8318d0528",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000014"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.033582768053747714,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.011928030289709568,
+   "e2e_ms": 1.6719199484214187,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.033570840023458004,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 46,
+   "prompt_tokens": null,
+   "request_id": 15,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1084,
+      "file_name": "000000419312.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "7b953b528b2ae9fdc1c768710a8581c397ea552651ceeab6b59d2603f3223417",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000015"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.03525688603986055,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.01146306749433279,
+   "e2e_ms": 1.5769890742376447,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.035245422972366214,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 41,
+   "prompt_tokens": null,
+   "request_id": 16,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000210273.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "3ec23de63592c1eef86740fd46fed2cb66170fca02b695d37e6ae379dcee4355",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000016"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.03683796897530556,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.012884964235126972,
+   "e2e_ms": 2.5249390164390206,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.03682508401107043,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 48,
+   "prompt_tokens": null,
+   "request_id": 17,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000241602.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "9feb526366a770718551bbe0f24c0a310ceb5fc3aed6d1ca29536633755b4ca6",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000017"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.039365667034871876,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.012894044630229473,
+   "e2e_ms": 2.0987159805372357,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.03935277299024165,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 44,
+   "prompt_tokens": null,
+   "request_id": 18,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1083,
+      "file_name": "000000307598.jpg",
+      "image_tokens": 1053,
+      "is_repeat": false,
+      "sha256": "ce566f887959fec68326da2469ae8faaf80d8d227876f2449b2bb521403dac86",
+      "tiles": 13
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000018"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  },
+  {
+   "actual_send_time": 0.0414674460189417,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "concurrency_capped": false,
+   "dispatch_drift_ms": 0.012779957614839077,
+   "e2e_ms": 1.3855939032509923,
+   "empty_chunks": 0,
+   "error": "ConnectError: All connection attempts failed",
+   "finish_reason": null,
+   "intended_send_time": 0.04145466606132686,
+   "itl_max_ms": null,
+   "kind": "image",
+   "max_tokens": 64,
+   "outcome": "error",
+   "output_tokens": 0,
+   "phase": "steady",
+   "prompt_chars": 48,
+   "prompt_tokens": null,
+   "request_id": 19,
+   "server_mm": null,
+   "status_code": null,
+   "tags": {
+    "any_repeat": false,
+    "conversation_id": null,
+    "image_position": "image_first",
+    "images": [
+     {
+      "expansion_len": 1416,
+      "file_name": "000000555597.jpg",
+      "image_tokens": 1377,
+      "is_repeat": false,
+      "sha256": "6965bf5b54dbee29ac11ac1b7ea7c2741514ea7e0bc9ad118c32b6a533f94c3e",
+      "tiles": 17
+     }
+    ],
+    "kind": "image",
+    "longest_edge": 1536,
+    "turn_index": 0,
+    "workload_request_id": "edge1536-20261225-000019"
+   },
+   "tpot_ms": null,
+   "ttft_ms": null,
+   "usage": null
+  }
+ ],
+ "samples": {
+  "itl_ms_image": [],
+  "itl_ms_text": []
+ },
+ "schema_version": 1,
+ "seed": 20261225,
+ "server": {
+  "counters": {
+   "evictions": null,
+   "preemptions": null,
+   "prefix_hit_rate": null,
+   "raw": {
+    "after": {
+     "_error": "ConnectError: [Errno 111] Connection refused"
+    },
+    "before": {
+     "_error": "ConnectError: [Errno 111] Connection refused"
+    },
+    "definitions": {
+     "evictions": "not exposed by vLLM 0.31.0 (no eviction counter)",
+     "preemptions": "delta vllm:num_preemptions_total",
+     "prefix_hit_rate": "delta vllm:prefix_cache_hits_total / delta vllm:prefix_cache_queries_total (TOKEN granularity; preempted requests' re-lookups are not exported, so under preemption this understates reuse)"
+    },
+    "prefix_hits_delta": null,
+    "prefix_queries_delta": null,
+    "units": {
+     "preemptions": "requests",
+     "prefix_hit_rate": "tokens"
+    }
+   }
+  },
+  "launch": {
+   "attention_backend": null,
+   "env": {},
+   "env_applied": {},
+   "flags": {
+    "async_scheduling": true,
+    "cuda_graphs": true,
+    "dtype": "float16",
+    "enforce_eager": false,
+    "gpu_memory_utilization": 0.6,
+    "kv_pool_tokens": null,
+    "limit_mm_per_prompt_image": 1,
+    "max_model_len": 8192,
+    "prefix_caching": true,
+    "seed": 0,
+    "served_model_name": "smolvlm2",
+    "torch_compile": true
+   },
+   "group": "default",
+   "healthy_after_s": 0.10911620897240937,
+   "kind": "process",
+   "launch_cmd": [
+    "$HOME/ps-simpliearn-0/envs/vlm-vllm/bin/python",
+    "-m",
+    "vllm.entrypoints.cli.main",
+    "serve",
+    "--model",
+    "$HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct",
+    "--dtype",
+    "half",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "8021",
+    "--served-model-name",
+    "smolvlm2",
+    "--seed",
+    "0",
+    "--max-model-len",
+    "8192",
+    "--enable-prompt-tokens-details",
+    "--limit-mm-per-prompt.image",
+    "1",
+    "--gpu-memory-utilization",
+    "0.6"
+   ],
+   "log": "results/vlm/E6/NVIDIA_L40S/vllm-mm/_logs/server_default.log",
+   "resolved_defaults": {},
+   "warmup": [
+    {
+     "error": null,
+     "outcome": "completed",
+     "ttft_ms": 125.46727107837796
+    },
+    {
+     "error": null,
+     "outcome": "completed",
+     "ttft_ms": 98.61164097674191
+    },
+    {
+     "error": null,
+     "outcome": "completed",
+     "ttft_ms": 146.84456796385348
+    }
+   ]
+  },
+  "metrics_after": {
+   "_error": "ConnectError: [Errno 111] Connection refused"
+  },
+  "metrics_before": {
+   "_error": "ConnectError: [Errno 111] Connection refused"
+  },
+  "metrics_delta": {
+   "_error": null
+  },
+  "version": "0.31.0"
+ },
+ "started_utc": "2026-12-26T19:47:01Z",
+ "status": "failed",
+ "summary": {
+  "all": {
+   "cached_tokens": {
+    "metric": "cached_tokens",
+    "n": 0,
+    "note": "no samples"
+   },
+   "e2e_ms": {
+    "max": 5.278221913613379,
+    "mean": 2.1393369359429926,
+    "metric": "e2e_ms",
+    "min": 1.1397110065445304,
+    "n": 20,
+    "p50": 2.031114010605961,
+    "p90": 2.7790524647571146,
+    "p95": 3.002562531037258,
+    "p99": 4.823090037098151,
+    "p99_note": "n=20: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.8607185050876501
+   },
+   "itl_ms": {
+    "metric": "itl_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "n": 20,
+   "outcomes": {
+    "error": 20
+   },
+   "prompt_tokens": {
+    "metric": "prompt_tokens",
+    "n": 0,
+    "note": "no samples"
+   },
+   "server_mm": {},
+   "tpot_ms": {
+    "metric": "tpot_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "ttft_ms": {
+    "metric": "ttft_ms",
+    "n": 0,
+    "note": "no samples"
+   }
+  },
+  "image": {
+   "cached_tokens": {
+    "metric": "cached_tokens",
+    "n": 0,
+    "note": "no samples"
+   },
+   "e2e_ms": {
+    "max": 5.278221913613379,
+    "mean": 2.1393369359429926,
+    "metric": "e2e_ms",
+    "min": 1.1397110065445304,
+    "n": 20,
+    "p50": 2.031114010605961,
+    "p90": 2.7790524647571146,
+    "p95": 3.002562531037258,
+    "p99": 4.823090037098151,
+    "p99_note": "n=20: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.8607185050876501
+   },
+   "itl_ms": {
+    "metric": "itl_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "n": 20,
+   "outcomes": {
+    "error": 20
+   },
+   "prompt_tokens": {
+    "metric": "prompt_tokens",
+    "n": 0,
+    "note": "no samples"
+   },
+   "server_mm": {},
+   "tpot_ms": {
+    "metric": "tpot_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "ttft_ms": {
+    "metric": "ttft_ms",
+    "n": 0,
+    "note": "no samples"
+   }
+  },
+  "image_first_send": {
+   "cached_tokens": {
+    "metric": "cached_tokens",
+    "n": 0,
+    "note": "no samples"
+   },
+   "e2e_ms": {
+    "max": 5.278221913613379,
+    "mean": 2.1393369359429926,
+    "metric": "e2e_ms",
+    "min": 1.1397110065445304,
+    "n": 20,
+    "p50": 2.031114010605961,
+    "p90": 2.7790524647571146,
+    "p95": 3.002562531037258,
+    "p99": 4.823090037098151,
+    "p99_note": "n=20: p99 is interpolated near the top of the sample and carries roughly one sample of resolution (R15).",
+    "p99_resolvable": false,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 0.8607185050876501
+   },
+   "itl_ms": {
+    "metric": "itl_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "n": 20,
+   "outcomes": {
+    "error": 20
+   },
+   "prompt_tokens": {
+    "metric": "prompt_tokens",
+    "n": 0,
+    "note": "no samples"
+   },
+   "server_mm": {},
+   "tpot_ms": {
+    "metric": "tpot_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "ttft_ms": {
+    "metric": "ttft_ms",
+    "n": 0,
+    "note": "no samples"
+   }
+  },
+  "image_repeat": {
+   "cached_tokens": {
+    "metric": "cached_tokens",
+    "n": 0,
+    "note": "no samples"
+   },
+   "e2e_ms": {
+    "metric": "e2e_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "itl_ms": {
+    "metric": "itl_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "n": 0,
+   "outcomes": {},
+   "prompt_tokens": {
+    "metric": "prompt_tokens",
+    "n": 0,
+    "note": "no samples"
+   },
+   "server_mm": {},
+   "tpot_ms": {
+    "metric": "tpot_ms",
+    "n": 0,
+    "note": "no samples"
+   },
+   "ttft_ms": {
+    "metric": "ttft_ms",
+    "n": 0,
+    "note": "no samples"
+   }
+  },
+  "requests_completed": 0,
+  "requests_total": 20,
+  "steady_completed_fraction": 0.0,
+  "steady_requests": 20
+ },
+ "validity": {
+  "reasons": [
+   "no request completed"
+  ],
+  "valid": false
+ },
+ "wall_seconds": 0.042843813891522586,
+ "workload": {
+  "fingerprint": "0366c047ab7ccdab67876af9fa138293",
+  "manifest_seed": 20261225,
+  "name": "edge1536",
+  "realized": {
+   "degeneracy_warnings": [],
+   "distinct_images": 20,
+   "expected_cache_hit_rate_note": "repeat_rate is the hit rate of an image cache that is empty at the start, never evicts, and has finished encoding an image before its repeat arrives. The server's own hit counters are the measurement.",
+   "image_fraction": 1.0,
+   "image_send_counts_top10": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "image_slots": 20,
+   "image_tokens": {
+    "cv": 0.12371791482634838,
+    "max": 1377,
+    "mean": 1134.0,
+    "min": 1053,
+    "n": 20,
+    "p50": 1053.0,
+    "p90": 1377.0,
+    "p99": 1377.0,
+    "p99_over_p50": 1.3076923076923077,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 140.29611541307906
+   },
+   "n_image_requests": 20,
+   "n_requests": 20,
+   "n_text_requests": 0,
+   "repeat_rate": 0.0,
+   "repeat_slots": 0,
+   "tiles": {
+    "cv": 0.12371791482634838,
+    "max": 17,
+    "mean": 14.0,
+    "min": 13,
+    "n": 20,
+    "p50": 13.0,
+    "p90": 17.0,
+    "p99": 17.0,
+    "p99_over_p50": 1.3076923076923077,
+    "percentile_method": "linear interpolation between order statistics",
+    "stdev": 1.7320508075688772
+   },
+   "top_image_share": 0.05
+  },
+  "requested": {
+   "image_fraction": 1.0,
+   "image_offset": 63,
+   "image_position": "image_first",
+   "images_per_request": 1,
+   "longest_edge": 1536,
+   "max_tokens": 64,
+   "n_requests": 20,
+   "name": "edge1536",
+   "popular_set": 10,
+   "question_mode": "unique",
+   "repeat_mode": "none",
+   "repeat_pool": 0,
+   "repeat_rate": 0.0,
+   "seed": 20261225,
+   "system_prompt": null,
+   "text_prompt_words": 16,
+   "turns": 1,
+   "zipf_s": 1.1
+  }
+ }
+}
