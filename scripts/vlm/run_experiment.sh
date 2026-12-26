@@ -26,6 +26,8 @@ export HF_HOME=$STORE/.hf_cache HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 module load cuda/12.9.1
 # vLLM's FlashInfer needs `ninja` on PATH (docs/vlm/FINDINGS.md V-015).
 export PATH=$PATH:${STORE:-$HOME/ps-simpliearn-0}/envs/vlm-vllm/bin
+# Benchmarks never run on the PyTorch fallback backend (plan section 10).
+export SERVING_REQUIRE_FLASHINFER=${SERVING_REQUIRE_FLASHINFER:-1}
 export FLASHINFER_WORKSPACE_BASE=${STORE:-$HOME/ps-simpliearn-0}/.flashinfer_cache
 cd "$SLURM_SUBMIT_DIR"
 PY=${PY:-$STORE/envs/vlm/bin/python}

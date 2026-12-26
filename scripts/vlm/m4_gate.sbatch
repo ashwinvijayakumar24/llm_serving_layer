@@ -26,13 +26,18 @@ set -uo pipefail
 STORE=$HOME/ps-simpliearn-0
 export HF_HOME=$STORE/.hf_cache HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 module load cuda/12.9.1
+# FlashInfer compiles its kernels on first use and needs `ninja` on PATH
+# (docs/vlm/FINDINGS.md V-015). SERVING_REQUIRE_FLASHINFER=1 makes the server
+# refuse to fall back to the PyTorch backend.
+export PATH=$PATH:$STORE/envs/vlm/bin
+export FLASHINFER_WORKSPACE_BASE=$STORE/.flashinfer_cache
 cd "$SLURM_SUBMIT_DIR"
 PY=$STORE/envs/vlm/bin/python
 W=${W:-$STORE/models/SmolVLM2-2.2B-Instruct}
 IMAGES=${IMAGES:-$STORE/datasets/coco/val2017}
 STASH=${STASH:-$STORE/vlm_scratch/ref_inputs}
 GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1 | tr ' ' '_')
-OUT=results/vlm/m4/$GPU
+OUT=${OUT:-results/vlm/m4/$GPU}
 REF=${REF:-results/vlm/m0/$GPU}
 mkdir -p "$OUT" logs
 echo "=== job $SLURM_JOB_ID qos ${SLURM_JOB_QOS:-?} node $(hostname) gpu $GPU sha $(git rev-parse --short HEAD) ==="
