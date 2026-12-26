@@ -1,0 +1,111 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-26-2026 02:32:44
+Job ID:    17666854
+User ID:   USER
+Account:   paceship-simpliearn
+Job name:  vlm_m1_gate
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17666854 qos embers node atl1-1-03-004-29-0.pace.gatech.edu gpu NVIDIA_L40S sha 668b94f ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python scripts/vlm/m1_text_gate.py --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --dtype fp16 --out results/vlm/m1/NVIDIA_L40S
+[transformers] Model config: pad_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 128002. This may result in unexpected behavior.
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+Loading weights:   0%|          | 0/657 [00:00<?, ?it/s]Loading weights:   0%|          | 1/657 [00:00<05:50,  1.87it/s]Loading weights:   4%|▍         | 25/657 [00:00<00:12, 51.23it/s]Loading weights:   6%|▌         | 39/657 [00:00<00:08, 71.27it/s]Loading weights:   8%|▊         | 53/657 [00:00<00:08, 68.65it/s]Loading weights:  10%|▉         | 64/657 [00:01<00:08, 73.91it/s]Loading weights:  11%|█▏        | 75/657 [00:01<00:07, 77.42it/s]Loading weights:  13%|█▎        | 85/657 [00:01<00:07, 76.09it/s]Loading weights:  14%|█▍        | 94/657 [00:01<00:07, 76.17it/s]Loading weights:  16%|█▌        | 103/657 [00:01<00:07, 74.42it/s]Loading weights:  17%|█▋        | 113/657 [00:01<00:07, 68.61it/s]Loading weights:  19%|█▊        | 123/657 [00:01<00:07, 74.71it/s]Loading weights:  20%|██        | 132/657 [00:01<00:06, 77.62it/s]Loading weights:  21%|██▏       | 141/657 [00:02<00:06, 79.71it/s]Loading weights:  23%|██▎       | 150/657 [00:02<00:06, 82.09it/s]Loading weights:  24%|██▍       | 159/657 [00:02<00:05, 83.58it/s]Loading weights:  26%|██▌       | 168/657 [00:02<00:05, 83.16it/s]Loading weights:  27%|██▋       | 177/657 [00:02<00:05, 83.47it/s]Loading weights:  28%|██▊       | 186/657 [00:02<00:05, 83.72it/s]Loading weights:  30%|██▉       | 195/657 [00:02<00:05, 85.17it/s]Loading weights:  31%|███       | 204/657 [00:02<00:05, 84.22it/s]Loading weights:  33%|███▎      | 214/657 [00:02<00:05, 85.03it/s]Loading weights:  42%|████▏     | 277/657 [00:03<00:01, 226.78it/s]Loading weights:  52%|█████▏    | 341/657 [00:03<00:00, 328.87it/s]Loading weights:  62%|██████▏   | 405/657 [00:03<00:00, 387.54it/s]Loading weights:  71%|███████▏  | 469/657 [00:03<00:00, 443.90it/s]Loading weights:  81%|████████  | 533/657 [00:03<00:00, 476.98it/s]Loading weights:  91%|█████████ | 597/657 [00:03<00:00, 493.84it/s]Loading weights: 100%|██████████| 657/657 [00:03<00:00, 176.18it/s]
+reference loaded fp16 in 5.0s; parameter dtypes ['torch.float16']; generation eos 49279
+ours loaded in 1.0s; profile smolvlm2; heads 32/32; rope_theta 130000; own head True
+[1/8] prompt  18 ref 64 ours 64 teacher-forced 64/64  match :: ' The sky appears blue due to a phenomenon called Rayleigh sc'
+[2/8] prompt  22 ref 64 ours 64 teacher-forced 64/64  match :: ' ```python\ndef fibonacci(n):\n    """\n    Calculate the n-th '
+[3/8] prompt  15 ref 64 ours 62 teacher-forced 63/64  DIVERGES at 36 (reference margin 0.0) :: ' The capital of Australia is Canberra. It is the capital of '
+[4/8] prompt  19 ref 48 ours 48 teacher-forced 48/48  match :: ' Here are five prime numbers greater than 100:\n\n1. 101\n2. 10'
+[5/8] prompt  20 ref 64 ours 64 teacher-forced 64/64  match :: ' The translation of "the weather is nice today" into French '
+[6/8] prompt  20 ref 64 ours 64 teacher-forced 64/64  match :: ' The French Revolution was caused by a combination of factor'
+[7/8] prompt  25 ref 22 ours 22 teacher-forced 22/22  match :: ' 17 multiplied by 23 is 23 * 17 = 391'
+[8/8] prompt  15 ref 24 ours 24 teacher-forced 24/24  match :: ' Snow-capped peaks rise,\nSilent sentinels of the past,\nNatur'
+
+7/8 identical, 8/8 first tokens match, teacher-forced agreement 0.997585 over 414 positions
+FAIL -> results/vlm/m1/NVIDIA_L40S/m1_text_gate_fp16.json
+!!! FAILED (1): $HOME/ps-simpliearn-0/envs/vlm/bin/python scripts/vlm/m1_text_gate.py --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --dtype fp16 --out results/vlm/m1/NVIDIA_L40S
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python scripts/vlm/m1_text_gate.py --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --dtype fp32 --out results/vlm/m1/NVIDIA_L40S
+[transformers] Model config: pad_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 128002. This may result in unexpected behavior.
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+Loading weights:   0%|          | 0/657 [00:00<?, ?it/s]Loading weights: 100%|██████████| 657/657 [00:00<00:00, 13389.78it/s]
+reference loaded fp32 in 1.7s; parameter dtypes ['torch.float32']; generation eos 49279
+ours loaded in 0.8s; profile smolvlm2; heads 32/32; rope_theta 130000; own head True
+[1/8] prompt  18 ref 64 ours 64 teacher-forced 64/64  match :: ' The sky appears blue due to a phenomenon called Rayleigh sc'
+[2/8] prompt  22 ref 64 ours 64 teacher-forced 64/64  match :: ' ```python\ndef fibonacci(n):\n    """\n    Calculate the n-th '
+[3/8] prompt  15 ref 62 ours 62 teacher-forced 62/62  match :: ' The capital of Australia is Canberra. It is the capital of '
+[4/8] prompt  19 ref 48 ours 48 teacher-forced 48/48  match :: ' Here are five prime numbers greater than 100:\n\n1. 101\n2. 10'
+[5/8] prompt  20 ref 64 ours 64 teacher-forced 64/64  match :: ' The translation of "the weather is nice today" into French '
+[6/8] prompt  20 ref 64 ours 64 teacher-forced 64/64  match :: ' The French Revolution was caused by a combination of factor'
+[7/8] prompt  25 ref 22 ours 22 teacher-forced 22/22  match :: ' 17 multiplied by 23 is 23 * 17 = 391'
+[8/8] prompt  15 ref 24 ours 24 teacher-forced 24/24  match :: ' Snow-capped peaks rise,\nSilent sentinels of the past,\nNatur'
+
+8/8 identical, 8/8 first tokens match, teacher-forced agreement 1.0 over 412 positions
+PASS -> results/vlm/m1/NVIDIA_L40S/m1_text_gate_fp32.json
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python scripts/vlm/m1_text_gate.py --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --dtype bf16 --out results/vlm/m1/NVIDIA_L40S
+[transformers] Model config: pad_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 128002. This may result in unexpected behavior.
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+[transformers] Kwargs passed to `processor.__call__` have to be in `processor_kwargs` dict, not in `**kwargs`
+Loading weights:   0%|          | 0/657 [00:00<?, ?it/s]Loading weights:   9%|▉         | 60/657 [00:00<00:01, 566.23it/s]Loading weights:  18%|█▊        | 121/657 [00:00<00:00, 591.30it/s]Loading weights:  28%|██▊       | 181/657 [00:00<00:00, 582.09it/s]Loading weights:  49%|████▉     | 325/657 [00:00<00:00, 895.49it/s]Loading weights: 100%|██████████| 657/657 [00:00<00:00, 1286.67it/s]
+reference loaded bf16 in 1.5s; parameter dtypes ['torch.bfloat16']; generation eos 49279
+ours loaded in 0.9s; profile smolvlm2; heads 32/32; rope_theta 130000; own head True
+[1/8] prompt  18 ref 59 ours 64 teacher-forced 58/59  DIVERGES at 2 (reference margin 0.0) :: ' The sky appears blue due to a phenomenon called Rayleigh sc'
+[2/8] prompt  22 ref 64 ours 64 teacher-forced 64/64  match :: ' ```python\ndef fibonacci(n):\n    """\n    Calculate the n-th '
+[3/8] prompt  15 ref 64 ours 62 teacher-forced 63/64  DIVERGES at 25 (reference margin 0.0625) :: ' The capital of Australia is Canberra. It is the capital of '
+[4/8] prompt  19 ref 48 ours 48 teacher-forced 48/48  match :: ' Here are five prime numbers greater than 100:\n\n1. 101\n2. 10'
+[5/8] prompt  20 ref 64 ours 64 teacher-forced 64/64  match :: ' The translation of "the weather is nice today" into French '
+[6/8] prompt  20 ref 64 ours 64 teacher-forced 63/64  DIVERGES at 50 (reference margin 0.0) :: ' The French Revolution was caused by a combination of factor'
+[7/8] prompt  25 ref 22 ours 22 teacher-forced 22/22  match :: ' 17 multiplied by 23 is 23 * 17 = 391'
+[8/8] prompt  15 ref 61 ours 24 teacher-forced 59/61  DIVERGES at 5 (reference margin 0.0) :: ' Snow-capped peaks rise,\nSilent sentinels of the past,\nNatur'
+
+4/8 identical, 8/8 first tokens match, teacher-forced agreement 0.988789 over 446 positions
+FAIL -> results/vlm/m1/NVIDIA_L40S/m1_text_gate_bf16.json
+!!! FAILED (1): $HOME/ps-simpliearn-0/envs/vlm/bin/python scripts/vlm/m1_text_gate.py --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --dtype bf16 --out results/vlm/m1/NVIDIA_L40S
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python -m pytest tests/test_model_profile.py -q -p no:cacheprovider
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+...........................                                              [100%]
+27 passed in 2.45s
+=== vlm_m1_gate done FAIL=1 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-26-2026 02:34:59
+Job ID:        17666854
+User ID:       USER
+Account:       paceship-simpliearn
+Job name:      vlm_m1_gate
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=00:09:16,vmem=0,walltime=00:02:19,mem=14989276K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-03-004-29-0
+---------------------------------------
