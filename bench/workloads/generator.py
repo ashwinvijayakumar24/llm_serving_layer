@@ -120,6 +120,13 @@ __all__ = [
     "render",
     "render_to_text",
     "sweep_sharing_rate",
+    "ImageRef",
+    "ImageRequest",
+    "ImageWorkload",
+    "ImageWorkloadConfig",
+    "QUESTION_POOL",
+    "generate_image_workload",
+    "image_cost",
 ]
 
 # 16 tokens/block matches serving/memory defaults and the Phase 1 block-boundary
@@ -1405,6 +1412,418 @@ def render(workload: Workload) -> str:
         lines += ["  realized matches requested; no degeneracy detected."]
     lines.append("")
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Image workloads (docs/vlm/, bench/run_vlm.py)
+# ---------------------------------------------------------------------------
+#
+# A second generator, beside the token-id one above, because an image request
+# is not a list of token ids: it is one image from a fixed list plus a question.
+# What the experiments vary is WHICH image each request carries and WHERE it
+# sits in the prompt, so that is what this generator decides, seeded:
+#
+#   image_fraction   share of requests that carry an image at all (E2)
+#   repeat_mode      how often a request reuses an image sent earlier (E4):
+#                      none   every image request gets a never-used image
+#                      fixed  EXACTLY round(repeat_rate * image slots) slots
+#                             reuse an earlier image; the rest are fresh
+#                      zipf   every slot draws from a popular set of
+#                             `popular_set` images with Zipf(zipf_s) weights;
+#                             the repeat rate is then an outcome, not an input
+#   image_position   image before the question, or after it (E5)
+#   longest_edge     the processor setting that sets tokens per image (E1)
+#   turns            follow-up questions in the same chat (E5)
+#
+# It works on the manifest (file names, sizes, hashes) and never touches
+# pixels, so it runs anywhere. As everywhere in this file, the REALIZED mix is
+# audited from the generated requests and published next to the requested one.
+
+IMAGE_REPEAT_MODES = ("none", "fixed", "zipf")
+IMAGE_POSITIONS = ("image_first", "text_first")     # same names as bench/loadgen.py
+QUESTION_MODES = ("unique", "pool", "fixed")
+
+QUESTION_POOL: tuple[str, ...] = (
+    "Can you describe this image?",
+    "What is the main object in this picture?",
+    "How many people are in this image?",
+    "What colors stand out in this photo?",
+    "Where was this photo most likely taken?",
+    "What is happening in this scene?",
+    "Is this photo taken indoors or outdoors?",
+    "What time of day does this look like?",
+    "What objects are in the background?",
+    "What is the weather like in this picture?",
+    "Describe the foreground of this image.",
+    "What is the mood of this photo?",
+)
+
+FOLLOW_UP_POOL: tuple[str, ...] = (
+    "What else do you notice?",
+    "Can you say more about the background?",
+    "Summarize that in one sentence.",
+    "What would you title this picture?",
+    "Is there any text visible?",
+    "What might happen next?",
+)
+
+
+@dataclass(frozen=True)
+class ImageRef:
+    """One image slot in a request: which manifest image, and what it should cost."""
+
+    manifest_index: int
+    file_name: str
+    sha256: str
+    width: int
+    height: int
+    is_repeat: bool
+    """True when an EARLIER request in this workload carried the same image."""
+    tiles: int
+    image_tokens: int
+    """Prompt positions that receive image vectors, at the request's longest_edge."""
+    expansion_len: int
+    """Prompt positions the image occupies including its marker tokens."""
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class ImageWorkloadConfig:
+    n_requests: int = 64
+    seed: int = 0
+
+    image_fraction: float = 1.0
+    images_per_request: int = 1
+
+    repeat_mode: str = "none"
+    repeat_rate: float = 0.0
+    repeat_pool: int = 0
+    """fixed mode: a repeat reuses one of the first `repeat_pool` distinct images
+    sent (the popular set). 0 means any image sent earlier."""
+    popular_set: int = 10
+    zipf_s: float = 1.1
+
+    image_position: str = "image_first"
+    longest_edge: int | None = None
+    """None is the processor default (1536). Sent per request when set."""
+
+    question_mode: str = "unique"
+    """unique: a per-request tag FIRST, then a pooled question, so no two
+    questions share a leading block. pool: a pooled question as is. fixed: the
+    same question every time."""
+    system_prompt: str | None = None
+    turns: int = 1
+    """Requests per chat. Turn 0 carries the image; later turns are text
+    follow-ups sent with the earlier turns as history."""
+
+    max_tokens: int = 64
+    text_prompt_words: int = 16
+    """Length of the synthetic prompt of a request that carries no image."""
+    image_offset: int = 0
+    """Where in the seeded image order this workload starts. Sweep points use
+    different offsets so one point's images are never warm in the next."""
+    name: str = "vlm"
+
+    def validate(self) -> None:
+        if self.n_requests < 0:
+            raise ValueError(f"n_requests must be non-negative, got {self.n_requests}")
+        if not 0.0 <= self.image_fraction <= 1.0:
+            raise ValueError(f"image_fraction must be in [0, 1], got {self.image_fraction}")
+        if self.images_per_request < 1:
+            raise ValueError(f"images_per_request must be >= 1, got {self.images_per_request}")
+        if self.repeat_mode not in IMAGE_REPEAT_MODES:
+            raise ValueError(
+                f"unknown repeat_mode {self.repeat_mode!r}; expected {IMAGE_REPEAT_MODES}"
+            )
+        if not 0.0 <= self.repeat_rate <= 1.0:
+            raise ValueError(f"repeat_rate must be in [0, 1], got {self.repeat_rate}")
+        if self.repeat_mode != "fixed" and self.repeat_rate:
+            raise ValueError("repeat_rate only applies to repeat_mode='fixed'")
+        if self.repeat_pool < 0 or self.popular_set < 1:
+            raise ValueError("repeat_pool must be >= 0 and popular_set >= 1")
+        if self.image_position not in IMAGE_POSITIONS:
+            raise ValueError(
+                f"unknown image_position {self.image_position!r}; expected {IMAGE_POSITIONS}"
+            )
+        if self.longest_edge is not None and self.longest_edge < 1:
+            raise ValueError(f"longest_edge must be positive, got {self.longest_edge}")
+        if self.question_mode not in QUESTION_MODES:
+            raise ValueError(
+                f"unknown question_mode {self.question_mode!r}; expected {QUESTION_MODES}"
+            )
+        if self.turns < 1 or self.max_tokens < 1 or self.text_prompt_words < 1:
+            raise ValueError("turns, max_tokens and text_prompt_words must be >= 1")
+        if self.image_offset < 0:
+            raise ValueError(f"image_offset must be non-negative, got {self.image_offset}")
+
+    def as_dict(self) -> dict[str, Any]:
+        return dict(self.__dict__)
+
+
+@dataclass
+class ImageRequest:
+    index: int
+    request_id: str
+    kind: str                       # "image" | "text"
+    question: str
+    images: tuple[ImageRef, ...] = ()
+    image_position: str = "image_first"
+    longest_edge: int | None = None
+    system_prompt: str | None = None
+    max_tokens: int = 64
+    conversation_id: int | None = None
+    turn_index: int = 0
+    prior_questions: tuple[str, ...] = ()
+    """Earlier user turns of this chat, oldest first. Turn 0's is the one that
+    carries `images`; this request's own images are empty when turn_index > 0."""
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "index": self.index,
+            "request_id": self.request_id,
+            "kind": self.kind,
+            "question": self.question,
+            "images": [im.as_dict() for im in self.images],
+            "image_position": self.image_position,
+            "longest_edge": self.longest_edge,
+            "system_prompt_chars": len(self.system_prompt or ""),
+            "max_tokens": self.max_tokens,
+            "conversation_id": self.conversation_id,
+            "turn_index": self.turn_index,
+            "prior_questions": list(self.prior_questions),
+        }
+
+
+@dataclass
+class ImageWorkload:
+    config: ImageWorkloadConfig
+    requests: list[ImageRequest]
+    realized: dict[str, Any] = field(default_factory=dict)
+    manifest_seed: int | None = None
+
+    def __len__(self) -> int:
+        return len(self.requests)
+
+    def __iter__(self) -> Iterator[ImageRequest]:
+        return iter(self.requests)
+
+    @property
+    def degeneracy_warnings(self) -> list[str]:
+        return list(self.realized.get("degeneracy_warnings", []))
+
+    def fingerprint(self) -> str:
+        """Content hash over every request. Same fingerprint == same workload."""
+        h = hashlib.blake2b(digest_size=16)
+        h.update((self.config.system_prompt or "").encode())
+        for r in self.requests:
+            h.update(json.dumps(r.as_dict(), sort_keys=True).encode())
+            h.update(b"\n")
+        return h.hexdigest()
+
+    def to_dict(self, include_requests: bool = False) -> dict[str, Any]:
+        d: dict[str, Any] = {
+            "name": self.config.name,
+            "requested": self.config.as_dict(),
+            "realized": self.realized,
+            "fingerprint": self.fingerprint(),
+            "manifest_seed": self.manifest_seed,
+        }
+        if include_requests:
+            d["requests"] = [r.as_dict() for r in self.requests]
+        return d
+
+
+def image_cost(width: int, height: int, longest_edge: int | None) -> tuple[int, int, int]:
+    """
+    (tiles, image tokens, prompt positions with markers) for one image.
+
+    Delegates to `serving/multimodal/tiles.py`, the one copy of the arithmetic
+    the server also uses, so the expected cost recorded here and the prompt
+    length the server reports can only differ if something is actually wrong.
+    """
+    from serving.multimodal.tiles import expansion_length, tile_grid
+
+    grid = (tile_grid(height, width) if longest_edge is None
+            else tile_grid(height, width, longest_edge=longest_edge))
+    return grid.n_tiles, grid.image_tokens, expansion_length(grid)
+
+
+def _question(cfg: ImageWorkloadConfig, rng: random.Random, pool: Sequence[str], i: int) -> str:
+    if cfg.question_mode == "fixed":
+        return pool[0]
+    q = pool[rng.randrange(len(pool))]
+    if cfg.question_mode == "pool":
+        return q
+    # The tag goes FIRST so that two questions differ from their first token on.
+    # A tag at the end would leave the question's leading tokens shared, and the
+    # "new question" cases of E5 would quietly share a text block they should not.
+    return f"{rng.randrange(16**6):06x}-{i} {q}"
+
+
+def generate_image_workload(
+    cfg: ImageWorkloadConfig, manifest: dict[str, Any]
+) -> ImageWorkload:
+    """
+    Generate the requests of an image workload from a manifest
+    (`bench/vlm/manifest_coco.json`: `{"images": [{file_name, width, height,
+    sha256, ...}]}`).
+
+    Same config and manifest -> identical requests. Runs out of never-used
+    images -> ValueError, never a silent reuse: a workload that claimed a 0%
+    repeat rate but wrapped around the image list would be measuring a warm
+    cache and reporting it as cold.
+    """
+    cfg.validate()
+    entries = manifest["images"]
+    if not entries:
+        raise ValueError("manifest has no images")
+    n_img = len(entries)
+
+    order_rng = _substream(cfg.seed, "image_order")
+    mix_rng = _substream(cfg.seed, "image_mix")
+    repeat_rng = _substream(cfg.seed, "image_repeat")
+    question_rng = _substream(cfg.seed, "image_questions")
+    text_rng = _substream(cfg.seed, "image_text_prompts")
+
+    order = list(range(n_img))
+    order_rng.shuffle(order)
+    order = order[cfg.image_offset % n_img:] + order[:cfg.image_offset % n_img]
+
+    # Chats: `turns` consecutive requests each. Whether a chat carries an image
+    # is decided per chat (its first turn), in exact proportion.
+    n_chats = math.ceil(cfg.n_requests / cfg.turns) if cfg.n_requests else 0
+    n_image_chats = round(cfg.image_fraction * n_chats)
+    image_chats = set(mix_rng.sample(range(n_chats), n_image_chats))
+
+    # Image slots, in send order, and which of them are repeats.
+    n_slots = n_image_chats * cfg.images_per_request
+    repeat_slots: set[int] = set()
+    if cfg.repeat_mode == "fixed" and n_slots > 1:
+        k = min(n_slots - 1, round(cfg.repeat_rate * n_slots))
+        repeat_slots = set(repeat_rng.sample(range(1, n_slots), k))
+    popular = order[:cfg.popular_set]
+    weights = _popularity_weights(len(popular), "zipf", cfg.zipf_s)
+
+    sent: list[int] = []            # distinct manifest indices, in first-send order
+    sent_set: set[int] = set()
+    fresh_cursor = 0
+    slot = 0
+
+    def next_image() -> ImageRef:
+        nonlocal fresh_cursor, slot
+        if cfg.repeat_mode == "zipf":
+            idx = repeat_rng.choices(popular, weights=weights)[0]
+        elif slot in repeat_slots:
+            pool = sent[:cfg.repeat_pool] if cfg.repeat_pool else sent
+            idx = pool[repeat_rng.randrange(len(pool))]
+        else:
+            if fresh_cursor >= n_img:
+                raise ValueError(
+                    f"workload needs more than the {n_img} images in the manifest "
+                    f"(slot {slot} of {n_slots}); lower n_requests or raise repeat_rate"
+                )
+            idx = order[fresh_cursor]
+            fresh_cursor += 1
+        slot += 1
+        e = entries[idx]
+        tiles, tokens, expansion = image_cost(e["width"], e["height"], cfg.longest_edge)
+        ref = ImageRef(
+            manifest_index=idx, file_name=e["file_name"], sha256=e["sha256"],
+            width=e["width"], height=e["height"], is_repeat=idx in sent_set,
+            tiles=tiles, image_tokens=tokens, expansion_len=expansion,
+        )
+        if idx not in sent_set:
+            sent_set.add(idx)
+            sent.append(idx)
+        return ref
+
+    requests: list[ImageRequest] = []
+    for chat in range(n_chats):
+        has_image = chat in image_chats
+        prior: list[str] = []
+        for turn in range(cfg.turns):
+            i = len(requests)
+            if i >= cfg.n_requests:
+                break
+            images: tuple[ImageRef, ...] = ()
+            if has_image and turn == 0:
+                images = tuple(next_image() for _ in range(cfg.images_per_request))
+            if has_image:
+                pool = QUESTION_POOL if turn == 0 else FOLLOW_UP_POOL
+                question = _question(cfg, question_rng, pool, i)
+            else:
+                words = " ".join(
+                    f"w{text_rng.randrange(50021)}" for _ in range(cfg.text_prompt_words)
+                )
+                question = f"[req {i}] {words}"
+            requests.append(ImageRequest(
+                index=i,
+                request_id=f"{cfg.name}-{cfg.seed}-{i:06d}",
+                kind="image" if has_image else "text",
+                question=question,
+                images=images,
+                image_position=cfg.image_position,
+                longest_edge=cfg.longest_edge if has_image else None,
+                system_prompt=cfg.system_prompt,
+                max_tokens=cfg.max_tokens,
+                conversation_id=chat if cfg.turns > 1 else None,
+                turn_index=turn,
+                prior_questions=tuple(prior),
+            ))
+            prior.append(question)
+
+    wl = ImageWorkload(config=cfg, requests=requests, manifest_seed=manifest.get("seed"))
+    wl.realized = _image_realized(cfg, requests)
+    return wl
+
+
+def _image_realized(cfg: ImageWorkloadConfig, requests: Sequence[ImageRequest]) -> dict[str, Any]:
+    """What was actually generated, computed from the requests alone."""
+    slots = [im for r in requests for im in r.images]
+    n_image_requests = sum(1 for r in requests if r.kind == "image")
+    counts: dict[int, int] = {}
+    for im in slots:
+        counts[im.manifest_index] = counts.get(im.manifest_index, 0) + 1
+    repeats = sum(1 for im in slots if im.is_repeat)
+    repeat_rate = repeats / len(slots) if slots else 0.0
+    image_fraction = n_image_requests / len(requests) if requests else 0.0
+    top = sorted(counts.values(), reverse=True)
+
+    warnings: list[str] = []
+    if requests and abs(image_fraction - cfg.image_fraction) > 0.5 / max(1, len(requests)) + 0.02:
+        warnings.append(
+            f"image fraction requested {cfg.image_fraction:.3f}, realized {image_fraction:.3f}"
+        )
+    if cfg.repeat_mode == "fixed" and slots and abs(repeat_rate - cfg.repeat_rate) > 0.02:
+        warnings.append(
+            f"repeat rate requested {cfg.repeat_rate:.3f}, realized {repeat_rate:.3f} "
+            f"over {len(slots)} image slots (the first slot can never be a repeat)"
+        )
+    if cfg.repeat_mode == "zipf" and slots and len(counts) == 1 and cfg.popular_set > 1:
+        warnings.append("zipf popularity collapsed onto a single image")
+
+    return {
+        "n_requests": len(requests),
+        "n_image_requests": n_image_requests,
+        "n_text_requests": len(requests) - n_image_requests,
+        "image_fraction": image_fraction,
+        "image_slots": len(slots),
+        "distinct_images": len(counts),
+        "repeat_slots": repeats,
+        "repeat_rate": repeat_rate,
+        "top_image_share": (top[0] / len(slots)) if slots else 0.0,
+        "image_send_counts_top10": top[:10],
+        "image_tokens": realized_distribution([im.image_tokens for im in slots]),
+        "tiles": realized_distribution([im.tiles for im in slots]),
+        "expected_cache_hit_rate_note": (
+            "repeat_rate is the hit rate of an image cache that is empty at the start, "
+            "never evicts, and has finished encoding an image before its repeat arrives. "
+            "The server's own hit counters are the measurement."
+        ),
+        "degeneracy_warnings": warnings,
+    }
 
 
 # ---------------------------------------------------------------------------

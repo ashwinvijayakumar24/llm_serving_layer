@@ -135,6 +135,13 @@ VLLM_FLAG_MAX_NUM_SEQS = "--max-num-seqs"  # arg_utils.py:1682
 VLLM_FLAG_NUM_GPU_BLOCKS = "--num-gpu-blocks-override"  # arg_utils.py:1336 (blocks)
 VLLM_FLAG_BLOCK_SIZE = "--block-size"  # arg_utils.py:1324
 VLLM_FLAG_PROMPT_TOKENS_DETAILS = "--enable-prompt-tokens-details"  # cli_args.py:145
+# Image serving (docs/vlm/). The values are the ones scripts/vlm/vllm_smoke.py
+# launches SmolVLM2 with; they are used only by the `vllm-mm` arm (MM_ARMS).
+VLLM_FLAG_LIMIT_MM_IMAGE = "--limit-mm-per-prompt.image"
+VLLM_FLAG_GPU_MEM_UTIL = "--gpu-memory-utilization"
+VLLM_MM_DTYPE = "half"
+VLLM_MM_GPU_MEM_UTIL = "0.6"
+VLLM_MM_IMAGES_PER_PROMPT = 1
 VLLM_HEALTH_PATH = "/health"
 VLLM_VERSION_PATH = "/version"  # -> {"version": "x.y.z"}
 VLLM_METRICS_PATH = "/metrics"  # always mounted; do not pass --disable-log-stats
@@ -219,6 +226,18 @@ OURS_HEALTH_PATH = "/health"
 OURS_METRICS_PATH = "/metrics"  # JSON; see serving/server/app.py
 OURS_MAX_BATCH_SIZE = 32  # build_default_app default
 OURS_BACKEND_NAMES = {"FlashInferBackend": "flashinfer", "PagedTorchBackend": "paged_torch"}
+
+# --- image serving, both engines (docs/vlm/) --------------------------------
+MM_SERVED_MODEL_NAME = "smolvlm2"  # scripts/vlm/vllm_smoke.py MODEL_NAME
+MM_MAX_MODEL_LEN = 8192  # SmolVLM2's context; vLLM refuses a larger --max-model-len
+# Launch-environment knobs our server reads for image serving. bench/run_vlm.py
+# sets them per sweep point; these names are the contract with serving/.
+OURS_ENV_MODEL_ID = "SERVING_MODEL_ID"
+OURS_ENV_MAX_ENCODE_TILES = "SERVING_MAX_ENCODE_TILES_PER_STEP"  # 0 = no cap
+OURS_ENV_IMAGE_CACHE_BYTES = "SERVING_IMAGE_CACHE_BYTES"  # 0 = image cache off
+OURS_ENV_IMAGE_CACHE_LAZY = "SERVING_IMAGE_CACHE_LAZY"  # "1" = look up prefix cache first
+# Sections of our JSON /metrics that carry image counters, whichever exists.
+OURS_MM_METRIC_SECTIONS = ("multimodal", "image_cache")
 # The startup line build_default_app prints (serving/server/app.py:1263-1269).
 OURS_CONFIG_LINE_RE = re.compile(
     r"config: kv_blocks=(\d+) preemption=(\S+) prefix_cache=(on|OFF) (.*?)static_batching=(\S+)"
@@ -262,6 +281,7 @@ class ArmSpec:
     env: tuple[tuple[str, str], ...] = ()
     matched: bool = False  # vllm-matched: needs a KV pool to match
     blocked_reason: str | None = None  # set => the arm cannot be run at all
+    multimodal: bool = False  # image serving (MM_ARMS): SmolVLM2 limits and flags
 
 
 ARMS: dict[str, ArmSpec] = {
@@ -370,6 +390,44 @@ def get_arm(arm_id: str) -> ArmSpec:
     if arm_id not in ARMS:
         raise KeyError(f"unknown arm {arm_id!r}; expected one of {sorted(ARMS)}")
     return ARMS[arm_id]
+
+
+# Image-serving arms (docs/vlm/, bench/run_vlm.py). A SEPARATE table on purpose:
+# ARMS is the cross-engine study's matrix (docs/xengine/SPEC.md), every entry of
+# which is run and rendered for the Llama text workloads. These serve a
+# different model and are only ever launched by bench/run_vlm.py.
+MM_ARMS: dict[str, ArmSpec] = {
+    a.id: a
+    for a in [
+        ArmSpec(
+            "ours-mm",
+            "ours",
+            False,
+            "this serving layer serving SmolVLM2 with image inputs",
+            env=((OURS_ENV_MODEL_ID, MM_SERVED_MODEL_NAME),),
+            multimodal=True,
+        ),
+        ArmSpec(
+            "vllm-mm",
+            "vllm",
+            False,
+            "vLLM serving SmolVLM2 with image inputs (flags of scripts/vlm/vllm_smoke.py)",
+            extra_args=(
+                VLLM_FLAG_LIMIT_MM_IMAGE,
+                str(VLLM_MM_IMAGES_PER_PROMPT),
+                VLLM_FLAG_GPU_MEM_UTIL,
+                VLLM_MM_GPU_MEM_UTIL,
+            ),
+            multimodal=True,
+        ),
+    ]
+}
+
+
+def get_mm_arm(arm_id: str) -> ArmSpec:
+    if arm_id not in MM_ARMS:
+        raise KeyError(f"unknown image arm {arm_id!r}; expected one of {sorted(MM_ARMS)}")
+    return MM_ARMS[arm_id]
 
 
 # ---------------------------------------------------------------------------
@@ -828,7 +886,9 @@ class OursAdapter(EngineAdapter):
         except json.JSONDecodeError as exc:
             return {"_error": f"non-JSON /metrics: {exc}"}
         # Keep the parts that carry counters; drop specs/notes text.
-        return {k: d.get(k) for k in ("server", "scheduler", "allocator") if k in d}
+        # The image sections exist only on a server with image serving built in.
+        keep = ("server", "scheduler", "allocator", *OURS_MM_METRIC_SECTIONS)
+        return {k: d.get(k) for k in keep if k in d}
 
     def load_state(self, snapshot: dict[str, Any]) -> dict[str, Any]:
         sched = (snapshot or {}).get("scheduler") or {}
@@ -940,22 +1000,28 @@ class VLLMAdapter(EngineAdapter):
         self.python = python or server_python()
 
     def launch_spec(self, arm, model_path, host="127.0.0.1", port=8000, kv_pool_tokens=None):
+        # An image arm serves SmolVLM2: its own context limit and served name,
+        # and the dtype spelling the smoke test launched it with. Text arms get
+        # exactly the command they always did.
+        dtype = VLLM_MM_DTYPE if arm.multimodal else "float16"
+        max_model_len = MM_MAX_MODEL_LEN if arm.multimodal else MAX_MODEL_LEN
+        served_name = MM_SERVED_MODEL_NAME if arm.multimodal else self.model_name
         cmd = [
             self.python, "-m", VLLM_MODULE, VLLM_SUBCOMMAND,
             VLLM_FLAG_MODEL, model_path,
-            VLLM_FLAG_DTYPE, "float16",
+            VLLM_FLAG_DTYPE, dtype,
             VLLM_FLAG_HOST, host,
             VLLM_FLAG_PORT, str(port),
-            VLLM_FLAG_SERVED_NAME, self.model_name,
+            VLLM_FLAG_SERVED_NAME, served_name,
             VLLM_FLAG_SEED, "0",
-            VLLM_FLAG_MAX_MODEL_LEN, str(MAX_MODEL_LEN),
+            VLLM_FLAG_MAX_MODEL_LEN, str(max_model_len),
             VLLM_FLAG_PROMPT_TOKENS_DETAILS,
             *arm.extra_args,
         ]  # fmt: skip
         flags: dict[str, Any] = {
             "dtype": "float16",
             "seed": 0,
-            "max_model_len": MAX_MODEL_LEN,
+            "max_model_len": max_model_len,
             "enforce_eager": VLLM_FLAG_ENFORCE_EAGER in arm.extra_args,
             "cuda_graphs": not (
                 VLLM_FLAG_ENFORCE_EAGER in arm.extra_args or VLLM_NO_CUDAGRAPH in arm.extra_args
@@ -965,6 +1031,16 @@ class VLLMAdapter(EngineAdapter):
             "prefix_caching": VLLM_FLAG_NO_PREFIX_CACHING not in arm.extra_args,
             "kv_pool_tokens": None,
         }
+        if arm.multimodal:
+            flags.update(
+                served_model_name=served_name,
+                limit_mm_per_prompt_image=int(
+                    arm.extra_args[arm.extra_args.index(VLLM_FLAG_LIMIT_MM_IMAGE) + 1]
+                ),
+                gpu_memory_utilization=float(
+                    arm.extra_args[arm.extra_args.index(VLLM_FLAG_GPU_MEM_UTIL) + 1]
+                ),
+            )
         if VLLM_FLAG_MAX_NUM_SEQS in arm.extra_args:
             flags["max_num_seqs"] = int(
                 arm.extra_args[arm.extra_args.index(VLLM_FLAG_MAX_NUM_SEQS) + 1]

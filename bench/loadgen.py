@@ -59,6 +59,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import json
 import math
 import random
@@ -99,6 +100,13 @@ __all__ = [
     "analyze",
     "render",
     "main",
+    "IMAGE_POSITIONS",
+    "sniff_image_mime",
+    "image_data_url",
+    "build_image_messages",
+    "mm_request_extras",
+    "build_request_body",
+    "usage_counts",
 ]
 
 # ---------------------------------------------------------------------------
@@ -254,15 +262,30 @@ class RequestSpec:
     prompt: str
     max_tokens: int
     phase: str = Phase.STEADY
+    # Image workloads only (bench/run_vlm.py). All three are None for every
+    # text-only driver, and then the request body and `as_dict` are exactly
+    # what they were before these fields existed.
+    #   messages    the full OpenAI `messages` list, sent INSTEAD of wrapping
+    #               `prompt` in one user message (image parts, system prompt,
+    #               chat history). `prompt` still holds the question text.
+    #   extra_body  per-request top-level body fields (`mm_processor_kwargs`).
+    #   tags        what the generator intended for this request (image id,
+    #               repeat or not, position). Copied into the result record.
+    messages: list[dict[str, Any]] | None = None
+    extra_body: dict[str, Any] | None = None
+    tags: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        d: dict[str, Any] = {
             "request_id": self.request_id,
             "intended_send_time": self.intended_send_time,
             "prompt_chars": len(self.prompt),
             "max_tokens": self.max_tokens,
             "phase": self.phase,
         }
+        if self.tags is not None:
+            d["tags"] = dict(self.tags)
+        return d
 
 
 @dataclass
@@ -291,6 +314,13 @@ class RequestResult:
     # `choices: []` chunk under `stream_options.include_usage`). None otherwise —
     # never a client-side guess.
     usage: dict[str, Any] | None = None
+    # Server-reported per-request image statistics (stage timers, tiles, image
+    # cache hit or miss), when the server sends an `mm` object next to `usage`.
+    # None when it does not (vLLM): absent is not the same as zero.
+    server_mm: dict[str, Any] | None = None
+    # The generated text, kept only under `LoadGenConfig.capture_text` (a
+    # multi-turn image chat feeds it back as the next turn's history).
+    text: str | None = None
 
     # -- latencies, all from INTENDED dispatch --------------------------------
 
@@ -342,6 +372,15 @@ class RequestResult:
         return len(self.token_times)
 
     def as_dict(self) -> dict[str, Any]:
+        d = self._base_dict()
+        if self.spec.tags is not None:
+            # Image-workload record: what the SERVER said about this request.
+            d.update(usage_counts(self.usage))
+            d["usage"] = self.usage
+            d["server_mm"] = self.server_mm
+        return d
+
+    def _base_dict(self) -> dict[str, Any]:
         return {
             **self.spec.as_dict(),
             "actual_send_time": self.actual_send_time,
@@ -429,6 +468,9 @@ class LoadGenConfig:
     # cross-engine harness's `stream_options`). Empty by default, so the body is
     # unchanged for every existing driver.
     extra_body: dict[str, Any] = field(default_factory=dict)
+    # Keep each response's text on its RequestResult. Off by default: no
+    # existing driver reads it and a long run would hold every reply in memory.
+    capture_text: bool = False
 
     @property
     def horizon_s(self) -> float:
@@ -446,6 +488,8 @@ class LoadGenConfig:
         d = {k: v for k, v in self.__dict__.items() if k != "extra_config"}
         if not d.get("extra_body"):
             d.pop("extra_body", None)      # absent by default: artifacts unchanged
+        if not d.get("capture_text"):
+            d.pop("capture_text", None)    # same rule
         d.update(self.extra_config)
         d["loop_model"] = "OPEN — dispatch schedule is independent of responses"
         return d
@@ -787,6 +831,134 @@ def validate_run(
 
 
 # ---------------------------------------------------------------------------
+# Request bodies, including image requests
+# ---------------------------------------------------------------------------
+#
+# ONE builder for every engine. Our server and vLLM both take OpenAI chat
+# `image_url` content parts carrying a base64 data URL, so the comparison arm
+# (E6) is sent byte-identical bodies by construction, not by two code paths that
+# are meant to agree.
+
+IMAGE_POSITIONS = ("image_first", "text_first")
+
+
+def sniff_image_mime(data: bytes) -> str:
+    """Media type from the file's magic bytes. COCO is JPEG; test images are PNG."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    raise ValueError("unrecognised image bytes: expected JPEG, PNG or WebP")
+
+
+def image_data_url(data: bytes, mime: str | None = None) -> str:
+    """
+    `data:<mime>;base64,<payload>` over the file's bytes EXACTLY as stored.
+
+    The bytes are never re-encoded: the server's image cache keys on the
+    uploaded bytes, so re-saving a JPEG here would change the key and turn every
+    intended repeat into a miss.
+    """
+    return f"data:{mime or sniff_image_mime(data)};base64," + base64.b64encode(data).decode()
+
+
+def build_image_messages(
+    question: str,
+    image_urls: list[str] | tuple[str, ...] = (),
+    position: str = "image_first",
+    system: str | None = None,
+    history: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
+) -> list[dict[str, Any]]:
+    """
+    OpenAI chat `messages` for one question about zero or more images.
+
+    `position` decides where the image parts sit INSIDE the user message, which
+    is what decides whether the prefix cache can reuse the image (E5): image
+    first puts ~1,000 image positions at the front, where a second question
+    about the same image shares them; text first puts them behind text that
+    differs, where nothing after the first differing block is shared.
+
+    With no images the content is a plain string, i.e. exactly the text-only
+    wire shape. `history` is earlier turns, already in message form.
+    """
+    if position not in IMAGE_POSITIONS:
+        raise ValueError(f"position must be one of {IMAGE_POSITIONS}, got {position!r}")
+    content: Any
+    if image_urls:
+        images = [{"type": "image_url", "image_url": {"url": u}} for u in image_urls]
+        text = [{"type": "text", "text": question}]
+        content = images + text if position == "image_first" else text + images
+    else:
+        content = question
+    messages: list[dict[str, Any]] = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    messages.extend(history)
+    messages.append({"role": "user", "content": content})
+    return messages
+
+
+def mm_request_extras(longest_edge: int | None) -> dict[str, Any]:
+    """
+    Per-request image-processor override, in the form vLLM's chat API takes
+    (`mm_processor_kwargs`, passed through to the Hugging Face processor).
+
+    None means "the processor's default" and sends NOTHING, so a default
+    request is the same body `scripts/vlm/vllm_smoke.py` sends.
+    """
+    if longest_edge is None:
+        return {}
+    return {"mm_processor_kwargs": {"size": {"longest_edge": int(longest_edge)}}}
+
+
+def build_request_body(cfg: LoadGenConfig, spec: RequestSpec) -> dict[str, Any]:
+    """The JSON body for one request. Text-only specs get the historical body."""
+    payload = {
+        "model": cfg.model,
+        "messages": (spec.messages if spec.messages is not None
+                     else [{"role": "user", "content": spec.prompt}]),
+        "max_tokens": spec.max_tokens,
+        "stream": True,
+        "temperature": 0.0,
+        # Output length must be CONTROLLED, not model-determined (methodology
+        # §4). Without this the model emits EOS whenever it likes and each
+        # request represents a different amount of work — job 11599377 asked for
+        # 64 tokens and averaged 12, so it was measuring prefill and calling the
+        # result decode throughput. Worse, a scheduling change that alters which
+        # token is sampled also alters the workload, and the comparison stops
+        # being about scheduling at all.
+        "ignore_eos": cfg.ignore_eos,
+    }
+    if cfg.extra_body:
+        payload.update(cfg.extra_body)
+    if spec.extra_body:
+        payload.update(spec.extra_body)
+    return payload
+
+
+def usage_counts(usage: dict[str, Any] | None) -> dict[str, int | None]:
+    """
+    Server-reported token counts from an OpenAI `usage` object. Missing -> None.
+
+    `cached_tokens` is `usage.prompt_tokens_details.cached_tokens`: how many
+    prompt positions the server reused from its prefix cache.
+    """
+    usage = usage or {}
+    details = usage.get("prompt_tokens_details") or {}
+
+    def as_int(v: Any) -> int | None:
+        return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+    return {
+        "prompt_tokens": as_int(usage.get("prompt_tokens")),
+        "completion_tokens": as_int(usage.get("completion_tokens")),
+        "cached_tokens": as_int(details.get("cached_tokens")),
+    }
+
+
+# ---------------------------------------------------------------------------
 # The HTTP/SSE client path
 # ---------------------------------------------------------------------------
 
@@ -834,23 +1006,7 @@ async def stream_one(
             capped = True   # we are about to WAIT: this request is being throttled
         await sem.acquire()
 
-    payload = {
-        "model": cfg.model,
-        "messages": [{"role": "user", "content": spec.prompt}],
-        "max_tokens": spec.max_tokens,
-        "stream": True,
-        "temperature": 0.0,
-        # Output length must be CONTROLLED, not model-determined (methodology
-        # §4). Without this the model emits EOS whenever it likes and each
-        # request represents a different amount of work — job 11599377 asked for
-        # 64 tokens and averaged 12, so it was measuring prefill and calling the
-        # result decode throughput. Worse, a scheduling change that alters which
-        # token is sampled also alters the workload, and the comparison stops
-        # being about scheduling at all.
-        "ignore_eos": cfg.ignore_eos,
-    }
-    if cfg.extra_body:
-        payload.update(cfg.extra_body)
+    payload = build_request_body(cfg, spec)
 
     if inflight is not None:
         inflight[0] += 1
@@ -885,6 +1041,10 @@ async def stream_one(
                 res.chunk_times.append(now)
                 if isinstance(obj.get("usage"), dict):
                     res.usage = obj["usage"]
+                    if isinstance(obj["usage"].get("mm"), dict):
+                        res.server_mm = obj["usage"]["mm"]
+                if isinstance(obj.get("mm"), dict):
+                    res.server_mm = obj["mm"]
                 choices = obj.get("choices") or [{}]
                 choice = choices[0] if choices else {}
                 delta = choice.get("delta") or {}
@@ -894,6 +1054,8 @@ async def stream_one(
                     # is a token. Empty ones are counted, never timed.
                     res.token_times.append(now)
                     res.text_chars += len(content)
+                    if cfg.capture_text:
+                        res.text = (res.text or "") + content
                 else:
                     res.empty_chunks += 1
                 if choice.get("finish_reason"):
