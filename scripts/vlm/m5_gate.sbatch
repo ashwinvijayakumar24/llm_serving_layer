@@ -26,7 +26,7 @@ W=${W:-$STORE/models/SmolVLM2-2.2B-Instruct}
 IMAGES=${IMAGES:-$STORE/datasets/coco/val2017}
 STASH=${STASH:-$STORE/vlm_scratch/ref_inputs}
 GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1 | tr ' ' '_')
-OUT=results/vlm/m5/$GPU
+OUT=${OUT:-results/vlm/m5/$GPU}
 REF=${REF:-results/vlm/m0/$GPU}
 mkdir -p "$OUT" logs
 echo "=== job $SLURM_JOB_ID qos ${SLURM_JOB_QOS:-?} node $(hostname) gpu $GPU sha $(git rev-parse --short HEAD) ==="
