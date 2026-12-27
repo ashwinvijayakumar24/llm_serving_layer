@@ -1,0 +1,88 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-27-2026 00:47:20
+Job ID:    17696621
+User ID:   USER
+Account:   ACCOUNT
+Job name:  vlm_e4
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17696621 qos embers node atl1-1-01-002-6-0.pace.gatech.edu gpu NVIDIA_L40S sha 19558f6 exp E4 engines 'ours' attempt 1 ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python bench/run_vlm.py E4 --engine ours --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --images $HOME/ps-simpliearn-0/datasets/coco/val2017 --out results/vlm --tag NVIDIA_L40S --time-budget-s 2999 --port 36621
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/fused_moe/cute_dsl/blackwell/blockscaled_contiguous_gather_grouped_gemm_act_fusion.py:3197: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:429: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  epi_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:2393: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/blackwell/gated_delta_net_chunked.py:95: DSLDeprecationWarning: cutlass.utils.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/delta_rule_dsl/collective_store_tma.py:6: DSLDeprecationWarning: cutlass.utils.tensormap_manager.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils.tensormap_manager import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/cute_dsl/utils.py:86: DSLDeprecationWarning: Arch from arch.py is deprecated. Use Arch from enums.py instead.
+  from cutlass.base_dsl.arch import Arch
+[E4] group budget2g: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '2147483648'}
+  [E4/budget2g_hit0_probe] probe ...
+  [E4/budget2g_hit0_probe] complete: 40/40 completed, ttft p50 146.6 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit0_probe.json
+  [E4/budget2g_hit25_probe] probe ...
+  [E4/budget2g_hit25_probe] complete: 40/40 completed, ttft p50 146.4 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit25_probe.json
+  [E4/budget2g_hit50_probe] probe ...
+  [E4/budget2g_hit50_probe] complete: 40/40 completed, ttft p50 99.2 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit50_probe.json
+  [E4/budget2g_hit75_probe] probe ...
+  [E4/budget2g_hit75_probe] complete: 40/40 completed, ttft p50 52.5 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit75_probe.json
+  [E4/budget2g_hit95_probe] probe ...
+  [E4/budget2g_hit95_probe] complete: 40/40 completed, ttft p50 51.7 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit95_probe.json
+  [E4/budget2g_hit0_r2] open_loop ...
+  [E4/budget2g_hit0_r2] complete: 317/317 completed, ttft p50 267.3 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit0_r2.json
+  [E4/budget2g_hit0_r4] open_loop ...
+  [E4/budget2g_hit0_r4] complete: 642/642 completed, ttft p50 378.2 ms -> results/vlm/E4/NVIDIA_L40S/ours-mm/budget2g_hit0_r4.json
+  [E4/budget2g_hit0_r8] open_loop ...
+Traceback (most recent call last):
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/bench/run_vlm.py", line 1655, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/bench/run_vlm.py", line 1647, in main
+    one = asyncio.run(run_experiment(name, args, manifest, provenance, deadline))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/bench/run_vlm.py", line 1527, in run_experiment
+    art = await run_point(
+          ^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/bench/run_vlm.py", line 1040, in run_point
+    workload = generate_image_workload(wl_cfg, manifest)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/bench/workloads/generator.py", line 1752, in generate_image_workload
+    images = tuple(next_image() for _ in range(cfg.images_per_request))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/bench/workloads/generator.py", line 1752, in <genexpr>
+    images = tuple(next_image() for _ in range(cfg.images_per_request))
+                   ^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/bench/workloads/generator.py", line 1723, in next_image
+    raise ValueError(
+ValueError: workload needs more than the 1000 images in the manifest (slot 1000 of 1379); lower n_requests or raise repeat_rate
+!!! FAILED (1): E4 ours
+=== vlm E4 done FAIL=1 INCOMPLETE=0 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-27-2026 00:56:55
+Job ID:        17696621
+User ID:       USER
+Account:       ACCOUNT
+Job name:      vlm_e4
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=00:38:40,vmem=0,walltime=00:09:40,mem=3804248K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-01-002-6-0
+---------------------------------------

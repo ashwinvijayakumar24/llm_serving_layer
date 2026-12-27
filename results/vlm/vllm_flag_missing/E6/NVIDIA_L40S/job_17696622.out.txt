@@ -1,0 +1,87 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-27-2026 00:57:05
+Job ID:    17696622
+User ID:   USER
+Account:   ACCOUNT
+Job name:  vlm_e6
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17696622 qos embers node atl1-1-01-002-6-0.pace.gatech.edu gpu NVIDIA_L40S sha 19558f6 exp E6 engines 'ours vllm' attempt 1 ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python bench/run_vlm.py E6 --engine ours --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --images $HOME/ps-simpliearn-0/datasets/coco/val2017 --out results/vlm --tag NVIDIA_L40S --time-budget-s 2999 --port 36622
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/fused_moe/cute_dsl/blackwell/blockscaled_contiguous_gather_grouped_gemm_act_fusion.py:3197: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:429: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  epi_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:2393: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/blackwell/gated_delta_net_chunked.py:95: DSLDeprecationWarning: cutlass.utils.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/delta_rule_dsl/collective_store_tma.py:6: DSLDeprecationWarning: cutlass.utils.tensormap_manager.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils.tensormap_manager import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/cute_dsl/utils.py:86: DSLDeprecationWarning: Arch from arch.py is deprecated. Use Arch from enums.py instead.
+  from cutlass.base_dsl.arch import Arch
+[E6] group defaults: starting server (ProcessLauncher) env={}
+  [E6/text50] probe ...
+  [E6/text50] complete: 20/20 completed, ttft p50 17.6 ms -> results/vlm/E6/NVIDIA_L40S/ours-mm/text50.json
+  [E6/edge384] probe ...
+  [E6/edge384] complete: 20/20 completed, ttft p50 34.9 ms -> results/vlm/E6/NVIDIA_L40S/ours-mm/edge384.json
+  [E6/edge768] probe ...
+  [E6/edge768] complete: 20/20 completed, ttft p50 61.6 ms -> results/vlm/E6/NVIDIA_L40S/ours-mm/edge768.json
+  [E6/edge1152] probe ...
+  [E6/edge1152] complete: 20/20 completed, ttft p50 118.2 ms -> results/vlm/E6/NVIDIA_L40S/ours-mm/edge1152.json
+  [E6/edge1536] probe ...
+  [E6/edge1536] complete: 20/20 completed, ttft p50 147.6 ms -> results/vlm/E6/NVIDIA_L40S/ours-mm/edge1536.json
+  [E6/img25_r2] open_loop ...
+  [E6/img25_r2] complete: 317/317 completed, ttft p50 79.6 ms -> results/vlm/E6/NVIDIA_L40S/ours-mm/img25_r2.json
+  [E6/img25_r8] open_loop ...
+  [E6/img25_r8] complete: 1379/1379 completed, ttft p50 101.1 ms -> results/vlm/E6/NVIDIA_L40S/ours-mm/img25_r8.json
+run_vlm: E6 engine=ours exit=0
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python bench/run_vlm.py E6 --engine vllm --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --images $HOME/ps-simpliearn-0/datasets/coco/val2017 --out results/vlm --tag NVIDIA_L40S --time-budget-s 2523 --port 36622 --server-python $HOME/ps-simpliearn-0/envs/vlm-vllm/bin/python
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/fused_moe/cute_dsl/blackwell/blockscaled_contiguous_gather_grouped_gemm_act_fusion.py:3197: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:429: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  epi_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:2393: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/blackwell/gated_delta_net_chunked.py:95: DSLDeprecationWarning: cutlass.utils.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/delta_rule_dsl/collective_store_tma.py:6: DSLDeprecationWarning: cutlass.utils.tensormap_manager.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils.tensormap_manager import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/cute_dsl/utils.py:86: DSLDeprecationWarning: Arch from arch.py is deprecated. Use Arch from enums.py instead.
+  from cutlass.base_dsl.arch import Arch
+[E6] group default: starting server (ProcessLauncher) env={}
+  [E6/text50] probe ...
+  [E6/text50] complete: 20/20 completed, ttft p50 12.6 ms -> results/vlm/E6/NVIDIA_L40S/vllm-mm/text50.json
+  [E6/edge384] probe ...
+  [E6/edge384] failed: 0/20 completed, ttft p50 n/a ms -> results/vlm/E6/NVIDIA_L40S/vllm-mm/edge384.json
+  [E6/edge768] probe ...
+  [E6/edge768] failed: 0/20 completed, ttft p50 n/a ms -> results/vlm/E6/NVIDIA_L40S/vllm-mm/edge768.json
+  [E6/edge1152] probe ...
+  [E6/edge1152] failed: 0/20 completed, ttft p50 n/a ms -> results/vlm/E6/NVIDIA_L40S/vllm-mm/edge1152.json
+  [E6/edge1536] probe ...
+  [E6/edge1536] failed: 0/20 completed, ttft p50 n/a ms -> results/vlm/E6/NVIDIA_L40S/vllm-mm/edge1536.json
+  [E6/img25_r2] open_loop ...
+  [E6/img25_r2] complete: 317/317 completed, ttft p50 18.8 ms -> results/vlm/E6/NVIDIA_L40S/vllm-mm/img25_r2.json
+  [E6/img25_r8] open_loop ...
+  [E6/img25_r8] complete: 1379/1379 completed, ttft p50 23.2 ms -> results/vlm/E6/NVIDIA_L40S/vllm-mm/img25_r8.json
+run_vlm: E6 engine=vllm exit=1
+!!! FAILED (1): E6 vllm
+=== vlm E6 done FAIL=1 INCOMPLETE=0 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-27-2026 01:13:12
+Job ID:        17696622
+User ID:       USER
+Account:       ACCOUNT
+Job name:      vlm_e6
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=01:04:48,vmem=0,walltime=00:16:12,mem=9862600K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-01-002-6-0
+---------------------------------------

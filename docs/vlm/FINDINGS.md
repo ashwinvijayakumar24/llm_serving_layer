@@ -735,3 +735,116 @@ from the vision encoder.
 - **Action:** E5 gets three lazy-mode points (`chat_lazy`,
   `image_first_newq_lazy`, `h2h_prefix_lazy`). Added after seeing results;
   the existing points and their files are unchanged.
+
+## V-032 — reruns: two experiments ran out of images, and vLLM refused the image-size points
+
+- **When / where:** 2026-12-27, PACE `embers`, NVIDIA L40S, commit `19558f6`
+  (E2, E3, E4, E6) and `6a55922` (E5). Jobs 17696619 (E2), 17696620 (E3),
+  17696621 (E4), 17696622 (E6), 17696677 (E5), and 17717902 (E2's automatic
+  continuation). No server log contains a bind error; every job had its own
+  port.
+- **Outcome by job:** E3 and E5 finished. E2 finished 17 of 22 points inside
+  its one-hour job and resubmitted itself. E4, E6 and the E2 continuation
+  exited with an error.
+- **Mishap 1, too few images.** The workload generator stopped with "workload
+  needs more than the 1000 images in the manifest". A 150-second window plus
+  warm-up at 8 requests per second sends about 1,380 requests, and a point
+  where every request carries a new image needs that many distinct images.
+  The list has 1,000. This was caused by V-030's longer windows and was not
+  caught because the dry run uses a stub that never draws images. Hit by E4
+  at `budget2g_hit0_r8` and by E2 at `img50_r12`.
+- **Mishap 2, vLLM flag.** In E6, vLLM answered HTTP 400 to all four
+  image-size points: "Per-request mm_processor_kwargs are disabled by
+  default". vLLM 0.31 only accepts a per-request image size when started with
+  `--trust-request-mm-kwargs`. This answers the open question from V-028:
+  vLLM does accept the `longest_edge` override, but only with that flag.
+- **Fixes (commit `e4845cf`):** the `vllm-mm` arm passes
+  `--trust-request-mm-kwargs`. `make_manifest.py --all` writes
+  `bench/vlm/manifest_coco_all.json` with all 5,000 COCO val2017 images, and
+  `run_experiment.sh` takes `MANIFEST`. The 1,000-image list and the gate
+  pairs are untouched, so the gates and E1, E3, E5 keep their exact inputs.
+- **Reruns submitted:** E2 remaining points (17738103) and all of E4
+  (17738104) on the 5,000-image list; all of E6, both engines in one job
+  (17738105), on the 1,000-image list. E2 therefore mixes two image lists:
+  the 17 points already done drew from 1,000 images, the last five draw from
+  5,000. Both are random COCO samples; the write-up must say so.
+- **Files:** partial E4 and the failed E2 continuation log in
+  `results/vlm/small_manifest/`; the first paired E6 in
+  `results/vlm/vllm_flag_missing/`.
+- **Housekeeping:** job logs carried the cluster account name in the Slurm
+  epilogue. It is now replaced with `ACCOUNT` in every file under
+  `results/vlm/`, including logs committed earlier. Earlier commits still
+  contain it in history.
+
+## V-033 — E5 complete: lazy mode removes the encoder from chat follow-ups, and almost never from "same image, new question"
+
+- **When / where:** job 17696677, commit `6a55922`. All nine points valid and
+  all from this one job. Files: `results/vlm/E5/NVIDIA_L40S/ours-mm/`. The
+  first run's six points are kept in `run1_17684247/` and agree with these.
+- **Chat follow-ups.** With lazy mode the follow-up turns skip preprocessing
+  and the encoder entirely (0 tiles encoded, 30 skips for 30 follow-up
+  turns). Median time to first token over all turns is 33.1 ms with lazy mode
+  against 135.8 ms without. First turns are unchanged (146 ms).
+- **Same image, new question, image first.** Lazy mode changes nothing:
+  repeats have a median time to first token of 112.9 ms against 111.2 ms
+  without it, and the median repeat still encodes 13 tiles. The prefix cache
+  does reuse 1,072 of 1,107 tokens in both.
+- **Head to head (1,000 requests, Zipf-popular images, 4 GiB).** Lazy mode
+  skipped the encoder 5 times in 1,000 requests. Median time to first token
+  on repeats: prefix cache 141.0 ms, prefix cache with lazy mode 140.9 ms,
+  image cache 53.2 ms.
+- **Reading.** Lazy mode only skips the encoder when the reusable prefix
+  extends a full 16-token block past the end of the image (design rule from
+  M4). A chat follow-up shares the whole first turn, so the rule holds. A new
+  question about the same image diverges a few tokens after the image, so
+  whether a block boundary falls in that gap is luck of alignment. I have not
+  traced individual requests to confirm this is the only cause; the skip
+  counters (30 of 30, about 0 of 20, 5 of 717) are what the claim rests on.
+- **Consequence for the plan's question "which cache saves more".** For
+  repeated images with different questions, the image cache is the one that
+  works: it cuts time to first token by about 93 ms (the encoder and
+  preprocessing). The prefix cache cuts about 35 ms of prefill and, even with
+  lazy mode, almost never avoids the encoder. For chats the prefix cache with
+  lazy mode avoids both.
+
+## V-034 — E2 and E3 reruns with 150-second windows
+
+- **When / where:** jobs 17696619 (E2, 17 of 22 points) and 17696620 (E3, 12
+  of 12), commit `19558f6`. Files: `results/vlm/E2`, `results/vlm/E3`.
+- **Validity.** Points at 4 requests per second and above pass the
+  steady-state check unless they are overloaded. Points at 1 and 2 requests
+  per second still fail it ("in-flight count trends"), with every request
+  completed and low latency. At those rates only two to five requests are in
+  flight, so the count is too small and noisy for the trend test. They are
+  reported as measured and flagged; they are not saturation evidence.
+- **E2, where each mix saturates (median time to first token).** Text only:
+  96 ms at 24 per second, 16.6 s at 32. 10% images: 102 ms at 16, 12.4 s at
+  24. 25% images: 187 ms at 12, 6.2 s at 16. 50% images: 227 ms at 4, 290 ms
+  at 8 (flagged not steady), 12 per second not yet run. 100% images not yet
+  run.
+- **E3, tile cap at 25% images, 8 requests per second.** The cap trades image
+  latency for smoother text streaming, as designed. Text requests' worst gap
+  between tokens (99th percentile): 121 ms with no cap, 119 ms at cap 13, 87
+  ms at cap 4, 60 ms at cap 1. Image requests' median time to first token:
+  314 ms, 329 ms, 410 ms, 678 ms. A cap of 13 equals one typical image and
+  changes nothing.
+- **Still unexplained (also in V-030).** A text request's median time to
+  first token is 17.6 ms alone (E6 `text50`) but about 80 ms as soon as the
+  server has a few requests in flight, well below saturation, and the gap
+  between tokens goes from 13 ms to about 27 ms.
+
+## V-035 — first E6 comparison: vLLM is clearly faster on this model (preliminary)
+
+- **When / where:** job 17696622, both engines back to back on one L40S.
+  Files: `results/vlm/vllm_flag_missing/E6`. Only the points that do not need
+  the missing flag are usable; the paired rerun (17738105) supersedes this.
+- **One request at a time, text only:** median time to first token 17.6 ms
+  ours, 12.6 ms vLLM. Median time per output token 12.9 ms ours, 5.3 ms vLLM.
+- **25% images at 8 requests per second (both valid):** median time to first
+  token 101 ms ours, 23 ms vLLM; for image requests 307 ms ours, 144 ms vLLM.
+  Median time per output token 35.5 ms ours, 7.0 ms vLLM.
+- **Reading.** vLLM generates tokens about 2.4 times faster alone and about 5
+  times faster under this load. The plan expected vLLM to win on raw speed
+  (compiled graphs for decode, which are out of scope here); the size of the
+  gap under load is larger than a per-step difference explains and matches
+  the unexplained slowdown in V-034.

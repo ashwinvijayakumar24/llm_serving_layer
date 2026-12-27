@@ -1,0 +1,69 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-27-2026 00:41:46
+Job ID:    17696620
+User ID:   USER
+Account:   ACCOUNT
+Job name:  vlm_e3
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17696620 qos embers node atl1-1-01-002-2-0.pace.gatech.edu gpu NVIDIA_L40S sha 19558f6 exp E3 engines 'ours' attempt 1 ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python bench/run_vlm.py E3 --engine ours --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --images $HOME/ps-simpliearn-0/datasets/coco/val2017 --out results/vlm --tag NVIDIA_L40S --time-budget-s 2999 --port 36620
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/fused_moe/cute_dsl/blackwell/blockscaled_contiguous_gather_grouped_gemm_act_fusion.py:3197: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:429: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  epi_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:2393: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/blackwell/gated_delta_net_chunked.py:95: DSLDeprecationWarning: cutlass.utils.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/delta_rule_dsl/collective_store_tma.py:6: DSLDeprecationWarning: cutlass.utils.tensormap_manager.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils.tensormap_manager import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/cute_dsl/utils.py:86: DSLDeprecationWarning: Arch from arch.py is deprecated. Use Arch from enums.py instead.
+  from cutlass.base_dsl.arch import Arch
+[E3] group cap_none: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_ENCODE_TILES_PER_STEP': '0'}
+  [E3/cap_none_img25_r2] open_loop ...
+  [E3/cap_none_img25_r2] complete: 317/317 completed, ttft p50 79.6 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap_none_img25_r2.json
+  [E3/cap_none_img25_r4] open_loop ...
+  [E3/cap_none_img25_r4] complete: 642/642 completed, ttft p50 83.5 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap_none_img25_r4.json
+  [E3/cap_none_img25_r8] open_loop ...
+  [E3/cap_none_img25_r8] complete: 1379/1379 completed, ttft p50 102.1 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap_none_img25_r8.json
+[E3] group cap13: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_ENCODE_TILES_PER_STEP': '13'}
+  [E3/cap13_img25_r2] open_loop ...
+  [E3/cap13_img25_r2] complete: 317/317 completed, ttft p50 79.6 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap13_img25_r2.json
+  [E3/cap13_img25_r4] open_loop ...
+  [E3/cap13_img25_r4] complete: 642/642 completed, ttft p50 84.1 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap13_img25_r4.json
+  [E3/cap13_img25_r8] open_loop ...
+  [E3/cap13_img25_r8] complete: 1379/1379 completed, ttft p50 104.3 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap13_img25_r8.json
+[E3] group cap4: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_ENCODE_TILES_PER_STEP': '4'}
+  [E3/cap4_img25_r2] open_loop ...
+  [E3/cap4_img25_r2] complete: 317/317 completed, ttft p50 80.7 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap4_img25_r2.json
+  [E3/cap4_img25_r4] open_loop ...
+  [E3/cap4_img25_r4] complete: 642/642 completed, ttft p50 85.8 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap4_img25_r4.json
+  [E3/cap4_img25_r8] open_loop ...
+  [E3/cap4_img25_r8] complete: 1379/1379 completed, ttft p50 116.9 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap4_img25_r8.json
+[E3] group cap1: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_ENCODE_TILES_PER_STEP': '1'}
+  [E3/cap1_img25_r2] open_loop ...
+  [E3/cap1_img25_r2] complete: 317/317 completed, ttft p50 81.5 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap1_img25_r2.json
+  [E3/cap1_img25_r4] open_loop ...
+  [E3/cap1_img25_r4] complete: 642/642 completed, ttft p50 104.1 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap1_img25_r4.json
+  [E3/cap1_img25_r8] open_loop ...
+  [E3/cap1_img25_r8] complete: 1379/1379 completed, ttft p50 133.0 ms -> results/vlm/E3/NVIDIA_L40S/ours-mm/cap1_img25_r8.json
+run_vlm: E3 engine=ours exit=0
+=== vlm E3 done FAIL=0 INCOMPLETE=0 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-27-2026 01:20:06
+Job ID:        17696620
+User ID:       USER
+Account:       ACCOUNT
+Job name:      vlm_e3
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=02:33:36,vmem=0,walltime=00:38:24,mem=12896292K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-01-002-2-0
+---------------------------------------
