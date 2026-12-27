@@ -8,14 +8,17 @@ An LLM serving system for Llama models, built to learn how systems like vLLM and
 SGLang work and where their speed comes from. It takes a model that can answer
 one request at a time and makes it serve many: a paged KV cache, continuous
 batching, preemption, prefix caching, CUDA-graph decoding, tensor parallelism,
-and a router and autoscaler for a fleet of replicas.
+and a router and autoscaler for a fleet of replicas. It also serves a small
+vision-language model (SmolVLM2), with the image encoder as its own stage and
+a cache of encoded images.
 
 I benchmarked it on NVIDIA H200, H100 and L40S GPUs, including head-to-head
 against vLLM 0.31 and SGLang 0.5.21. It is slower than both, and much of the work
 here is finding out why.
 
 **Short on time?** Read the [results](#results), then [the bugs](#bugs-worth-reading-about).
-**Want the full story?** Read the [write-up](docs/WRITEUP.md).
+**Want the full story?** Read the [write-up](docs/WRITEUP.md) and the
+[vision write-up](docs/vlm/WRITEUP.md).
 
 ## Results
 
@@ -171,7 +174,8 @@ pinned as a submodule.
 | [`serving/scheduler`](serving/scheduler), [`memory`](serving/memory), [`cache`](serving/cache) | Batching, preemption, retention, block allocator, radix tree |
 | [`serving/executor`](serving/executor), [`parallel`](serving/parallel), [`backends`](serving/backends) | Step execution, CUDA graphs, tensor parallelism, attention backends |
 | [`serving/server`](serving/server), [`router`](serving/router), [`fleet`](serving/fleet), [`pd`](serving/pd) | HTTP server, routing, autoscaling, prefill/decode split |
-| [`bench`](bench) | Load generators, agent workload, vLLM/SGLang harness |
+| [`serving/multimodal`](serving/multimodal), [`scheduler/encode_stage.py`](serving/scheduler/encode_stage.py) | Image tiling and preprocessing, content-derived ids, encoded-image cache, the encode stage |
+| [`bench`](bench) | Load generators, agent and image workloads, vLLM/SGLang harness |
 | [`results`](results) | Raw benchmark data and findings |
 | [`deploy`](deploy), [`scripts`](scripts) | Kubernetes manifests, Slurm jobs, figures |
 
@@ -186,7 +190,7 @@ python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e vendor/llm_inference_engine
 pip install -e ".[dev,bench]"
 
-pytest -m "not gpu"                                  # about 1,000 tests, 1 minute
+pytest -m "not gpu"                                  # about 1,500 tests, 2 minutes
 python scripts/fleet_smoke.py --out /tmp/fleet.json  # 3 minutes
 ```
 
@@ -203,11 +207,21 @@ LLM_WEIGHTS_PATH=/path/to/Llama-3.2-1B-Instruct \
   uvicorn serving.server.app:build_default_app --factory --port 8000
 ```
 
+For images, install the `vlm` extra and point the same command at SmolVLM2
+weights. Requests then accept OpenAI-style `image_url` parts
+([settings](docs/vlm/RUNBOOK.md#server-settings-for-images)).
+
+```bash
+pip install -e ".[flashinfer,vlm]"
+LLM_WEIGHTS_PATH=/path/to/SmolVLM2-2.2B-Instruct \
+  uvicorn serving.server.app:build_default_app --factory --port 8000
+```
+
 ## Testing
 
-About 1,000 tests run on CPU in CI. Another 100 need a GPU and check that batching,
-preemption, caching, CUDA graphs and tensor parallelism do not change the model's
-output. GPU jobs set `REQUIRE_GPU=1`, which makes a missing GPU a failure, because
+About 1,500 tests run on CPU in CI. Another 110 need a GPU and check that batching,
+preemption, caching, CUDA graphs, tensor parallelism and the image caches do not
+change the model's output. GPU jobs set `REQUIRE_GPU=1`, which makes a missing GPU a failure, because
 an early run skipped every test and still reported success.
 
 ## Limits

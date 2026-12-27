@@ -38,5 +38,10 @@ jobs:
           pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install -e vendor/llm_inference_engine
           pip install -e ".[dev,bench]"
+          # The engine pulls in transformers with no upper bound. The image
+          # tests compare against Hugging Face's SmolVLM code, which changes
+          # between releases, so hold it to the window the `vlm` extra declares
+          # (docs/vlm/FINDINGS.md V-041).
+          pip install "transformers>=5.10.4,<5.18"
       - name: CPU tests (includes the artifact-schema tests)
         run: pytest -m "not gpu and not slow and not engine" -q

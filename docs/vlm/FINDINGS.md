@@ -1024,3 +1024,24 @@ from the vision encoder.
   and 17-tile photos.
 - **Correction to V-038:** it cites V-025 for earlier strict-rule G3 results.
   The right entries are V-021 and V-027.
+
+## V-041 — CI had been red since M2: two encoder tests ran against a newer transformers than the project supports
+
+- **What:** the `test-cpu` job failed on every push from the M2 encoder work
+  onward. I did not look at CI status until asked on 2026-12-27, so twelve or
+  more commits went out with a red mark. The last green run was `2021d6c`.
+- **Failures:** `tests/test_siglip.py::test_matches_a_random_hugging_face_model`
+  (`get_image_features` returns a list) and
+  `::test_hf_position_ids_reproduce_the_reference` (fp16 position ids differ).
+  Everything else passed: 1,484 passed, 2 failed.
+- **Cause:** the engine submodule depends on `transformers` with no upper
+  bound, so CI installed 5.27.1. Both tests compare our encoder with Hugging
+  Face's SmolVLM code, whose behaviour changed after the 5.10.4 to 5.17 window
+  that the `vlm` extra declares. The tests pass on 5.10.1 (my laptop) and on
+  5.17.0 (checked in a fresh virtual environment, 22 passed; also the cluster
+  version).
+- **Fix:** CI now installs `transformers>=5.10.4,<5.18`, the declared window.
+- **Not done:** making the encoder comparison work on transformers 5.18 and
+  later. The position-id test in particular encodes a quirk of the older
+  releases (V-011), so newer releases may have fixed the quirk itself.
+- **Lesson:** check CI after the first push of each milestone, not at the end.

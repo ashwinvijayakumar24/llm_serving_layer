@@ -19,3 +19,9 @@ two-sample inference and should not be planned against.
 Cross-engine study (docs/xengine/SPEC.md), run on H200 in jobs 13931401-13931403 and 13933751:
   xengine/setup_envs.sh   one env each for vLLM and SGLang at pinned versions
   xengine/xengine.sbatch  every arm on one GPU in one allocation, then render
+
+Vision-language serving (docs/vlm/RUNBOOK.md), run on L40S, embers only:
+  vlm/setup_env.sh, vlm/fetch_assets.sh   environments, model and image download
+  vlm/m0_*.sbatch ... vlm/m5_gate.sbatch  reference outputs and correctness gates
+  vlm/e1.sbatch ... vlm/e6.sbatch         experiments E1 to E6 (resumable)
+  vlm/summarize.py                        rebuilds results/vlm/SUMMARY.md
