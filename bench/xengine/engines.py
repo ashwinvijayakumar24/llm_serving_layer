@@ -139,6 +139,9 @@ VLLM_FLAG_PROMPT_TOKENS_DETAILS = "--enable-prompt-tokens-details"  # cli_args.p
 # launches SmolVLM2 with; they are used only by the `vllm-mm` arm (MM_ARMS).
 VLLM_FLAG_LIMIT_MM_IMAGE = "--limit-mm-per-prompt.image"
 VLLM_FLAG_GPU_MEM_UTIL = "--gpu-memory-utilization"
+# Without it vLLM 0.31 answers HTTP 400 to a request that sets mm_processor_kwargs,
+# which is how E6 sets the image size (docs/vlm/FINDINGS.md V-032).
+VLLM_FLAG_TRUST_MM_KWARGS = "--trust-request-mm-kwargs"
 VLLM_MM_DTYPE = "half"
 VLLM_MM_GPU_MEM_UTIL = "0.6"
 VLLM_MM_IMAGES_PER_PROMPT = 1
@@ -417,6 +420,7 @@ MM_ARMS: dict[str, ArmSpec] = {
                 str(VLLM_MM_IMAGES_PER_PROMPT),
                 VLLM_FLAG_GPU_MEM_UTIL,
                 VLLM_MM_GPU_MEM_UTIL,
+                VLLM_FLAG_TRUST_MM_KWARGS,
             ),
             multimodal=True,
         ),

@@ -10,6 +10,7 @@
 #              is the only way their numbers may be compared.
 #   POINTS     comma-separated point labels, to run a subset
 #   RATES      comma-separated request rates, to replace the default rate lists
+#   MANIFEST   image list to draw from (default: bench/vlm/manifest_coco.json)
 #   BUDGET_S   seconds after which no new point is started (default 3000)
 #   FORCE=1    rerun points that already have a complete file
 #
@@ -61,6 +62,7 @@ for ENGINE in $ENGINES; do
     ARGS=("$EXP" --engine "$ENGINE" --weights "$W" --images "$IMAGES"
           --out "$OUT" --tag "$GPU" --time-budget-s "$LEFT" --port "$PORT")
     [ "$ENGINE" = vllm ] && ARGS+=(--server-python "$VLLM_PY")
+    [ -n "${MANIFEST:-}" ] && ARGS+=(--manifest "$MANIFEST")
     [ -n "${POINTS:-}" ] && ARGS+=(--points "$POINTS")
     [ -n "${RATES:-}" ] && ARGS+=(--rates "$RATES")
     [ "${FORCE:-0}" = 1 ] && ARGS+=(--force)
