@@ -272,3 +272,14 @@ def test_sbatch_files_follow_the_cluster_rules():
         assert int(hours) * 60 + int(minutes) <= 8 * 60
         assert f"EXP=E{n}" in text and "run_experiment.sh" in text
     assert "inferno" not in (REPO / "scripts" / "vlm" / "run_experiment.sh").read_text()
+
+
+def test_replica_died_reads_the_servers_own_error():
+    from bench.run_vlm import replica_died
+
+    ok = {"requests": [{"error": None}, {"error": "HTTP 429: queue_full"}]}
+    assert replica_died(ok) is None
+    dead = {"requests": [{"error": None}, {"error": (
+        "HTTP 503: b'{error:{type:replica_unavailable,message:"
+        "replica stopped: OutOfMemoryError: CUDA out of memory.")}]}
+    assert replica_died(dead).startswith("replica stopped: OutOfMemoryError")

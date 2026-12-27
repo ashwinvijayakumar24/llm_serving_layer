@@ -426,17 +426,22 @@ class VisionReservation:
     encoder_weight_bytes: int
     encoder_activation_bytes: int
     image_cache_bytes: int
+    request_vector_bytes: int = 0
+    """Encoded images held by requests outside the image cache: the encode-ahead
+    bound (`SchedulerConfig.max_encode_ahead_tokens`) plus the running batch."""
 
     @property
     def total_bytes(self) -> int:
-        return self.encoder_weight_bytes + self.encoder_activation_bytes + self.image_cache_bytes
+        return (self.encoder_weight_bytes + self.encoder_activation_bytes
+                + self.image_cache_bytes + self.request_vector_bytes)
 
     def note(self) -> str:
         return (
             f"vision reservation {self.total_bytes / GIB:.2f} GiB = encoder weights "
             f"{self.encoder_weight_bytes / GIB:.2f} + encoder activations "
             f"{self.encoder_activation_bytes / GIB:.2f} + image cache budget "
-            f"{self.image_cache_bytes / GIB:.2f}"
+            f"{self.image_cache_bytes / GIB:.2f} + vectors held by requests "
+            f"{self.request_vector_bytes / GIB:.2f}"
         )
 
     def as_dict(self) -> dict:
@@ -444,6 +449,7 @@ class VisionReservation:
             "encoder_weight_bytes": self.encoder_weight_bytes,
             "encoder_activation_bytes": self.encoder_activation_bytes,
             "image_cache_bytes": self.image_cache_bytes,
+            "request_vector_bytes": self.request_vector_bytes,
             "total_bytes": self.total_bytes,
         }
 
@@ -454,6 +460,7 @@ def plan_vision_reservation(
     tiles_per_encoder_call: int,
     *,
     encoder_dtype_bytes: int = 2,
+    request_vector_bytes: int = 0,
 ) -> VisionReservation:
     """
     What to subtract from VRAM before sizing the KV pool on an image-serving
@@ -463,12 +470,16 @@ def plan_vision_reservation(
       * the encoder's activations scale with the tiles in ONE encoder call
         (`UniprocExecutor.max_encode_batch_tiles`, or the per-step tile cap if
         that is smaller), and with the number format;
-      * the image cache holds up to its whole budget on the device.
+      * the image cache holds up to its whole budget on the device;
+      * requests hold encoded images outside the cache while they wait for
+        prefill and while they run (`request_vector_bytes`). Leaving this out
+        killed a replica under overload (docs/vlm/FINDINGS.md V-036).
 
     Without this the KV pool is sized to fill the device, and the first image
     request fails with an out-of-memory error inside the encoder.
     """
-    if min(encoder_weight_bytes, image_cache_bytes) < 0 or tiles_per_encoder_call < 1:
+    if (min(encoder_weight_bytes, image_cache_bytes, request_vector_bytes) < 0
+            or tiles_per_encoder_call < 1):
         raise SizingError(
             "vision reservation needs non-negative byte counts and at least one "
             f"tile per encoder call, got weights={encoder_weight_bytes}, "
@@ -478,6 +489,7 @@ def plan_vision_reservation(
         encoder_weight_bytes=int(encoder_weight_bytes),
         encoder_activation_bytes=int(per_tile * tiles_per_encoder_call),
         image_cache_bytes=int(image_cache_bytes),
+        request_vector_bytes=int(request_vector_bytes),
     )
 
 

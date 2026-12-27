@@ -451,6 +451,23 @@ class SchedulerConfig:
     steps with a forward pass between slices.
     """
 
+    max_encode_ahead_tokens: int = 0
+    """
+    Bound on how far the encoder may run AHEAD of the language model, counted in
+    image tokens (rows of encoded vectors). 0 = no bound.
+
+    An encoded image sits on the device from the moment the encoder finishes
+    until its request's prefill has run. Admission to prefill is limited by KV
+    blocks; the encoder is not, so under overload it keeps encoding for requests
+    that then wait in the queue holding their vectors. With `max_waiting`
+    requests queued that is several GiB nobody reserved, and the replica dies
+    with an out-of-memory error inside the encoder (docs/vlm/FINDINGS.md
+    V-036). With a bound, the encoder does not START work for another request
+    while requests that have not reached prefill already hold this many image
+    tokens. Work already started for a request always continues, so a request
+    larger than the bound still completes.
+    """
+
     lazy_image_encode: bool = False
     """
     Look the prefix cache up BEFORE encoding. If cached KV already covers every

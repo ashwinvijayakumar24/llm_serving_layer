@@ -179,7 +179,9 @@ class EncodeStage:
             "lazy_skips": 0,
             "lazy_requeues": 0,
             "pixel_requests": 0,
+            "ahead_deferrals": 0,
         }
+        self._ahead_tokens = 0
 
     # ------------------------------------------------------------------ queries
 
@@ -376,6 +378,10 @@ class EncodeStage:
 
         cap = self.sched.config.max_encode_tiles_per_step
         budget = cap if cap > 0 else 1 << 30
+        bound = self.sched.config.max_encode_ahead_tokens
+        ahead = self.ahead_tokens() if bound > 0 and self.jobs else 0
+        self._ahead_tokens = ahead
+        deferred = False
         planned = 0
         now = 0.0
         for job in self.jobs:
@@ -383,6 +389,14 @@ class EncodeStage:
                 break
             if job.pixels is None or job.next_tile >= job.n_tiles:
                 continue
+            if bound > 0 and ahead >= bound and not self._started(job):
+                # Backpressure: enough encoded images are already waiting for
+                # prefill. Starting another request's encode would only move
+                # the queue from host memory onto the device.
+                deferred = True
+                continue
+            if bound > 0 and not self._started(job):
+                ahead += job.n_tiles * job.tokens_per_tile
             n = min(job.n_tiles - job.next_tile, budget)
             a = job.next_tile
             self.sched._pending_ops.append(
@@ -394,7 +408,34 @@ class EncodeStage:
             if not mm.started_at:
                 now = now or time.perf_counter()
                 mm.started_at = now
+        if deferred:
+            self.stats["ahead_deferrals"] += 1
         return planned
+
+    @staticmethod
+    def _started(job: _Job) -> bool:
+        """Has the encoder already done work for this job's request? Such a job
+        is never held back: finishing it is what frees its vectors."""
+        return job.next_tile > 0 or any(im.vectors is not None for im in job.owner.images)
+
+    def ahead_tokens(self) -> int:
+        """
+        Image tokens (rows of encoded vectors) held on the device for requests
+        whose prefill has not run: queued requests that are fully encoded,
+        requests in ENCODING with some images ready, and tiles planned for jobs
+        in progress. An image shared by several such requests counts once.
+        """
+        seen: set[int] = set()
+        total = 0
+        for req in (*self.sched.waiting, *self.sched.encoding):
+            for im in getattr(req, "images", None) or ():
+                if im.vectors is not None and im.key not in seen:
+                    seen.add(im.key)
+                    total += im.n_tokens
+        for job in self.jobs:
+            if job.key not in seen:
+                total += job.next_tile * job.tokens_per_tile
+        return total
 
     def on_encoded(self, result: StepResult) -> None:
         """Fold the executor's encoder output into the jobs; finish complete ones."""
@@ -513,6 +554,9 @@ class EncodeStage:
             "lazy_requeues_total": s["lazy_requeues"],
             "late_pixel_requests_total": s["pixel_requests"],
             "max_encode_tiles_per_step": self.sched.config.max_encode_tiles_per_step,
+            "max_encode_ahead_tokens": self.sched.config.max_encode_ahead_tokens,
+            "encode_ahead_tokens": self._ahead_tokens,
+            "encode_ahead_deferrals_total": s["ahead_deferrals"],
             "lazy_image_encode": self.sched.config.lazy_image_encode,
         }
 

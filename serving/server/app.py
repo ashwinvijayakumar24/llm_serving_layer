@@ -1800,6 +1800,7 @@ def create_app(
             "max_image_bytes": mm_rt.config.max_image_bytes,
             "default_longest_edge": mm_rt.settings.longest_edge,
             "max_encode_tiles_per_step": getattr(sc, "max_encode_tiles_per_step", 0),
+            "max_encode_ahead_tokens": getattr(sc, "max_encode_ahead_tokens", 0),
             "image_cache_bytes": getattr(cache, "budget_bytes", 0),
             "lazy_image_encode": getattr(sc, "lazy_image_encode", False),
         }
@@ -2125,6 +2126,7 @@ def build_default_app(
     image_cache_bytes = 0
     vision_headroom = 0
     tile_cap = int(os.environ.get("SERVING_MAX_ENCODE_TILES_PER_STEP", "0"))
+    encode_ahead_tokens = 0
     if profile.is_multimodal and os.environ.get("SERVING_VISION", "1") != "0":
         if tp > 1:
             print("WARNING: image requests are not supported with SERVING_TP>1; "
@@ -2153,10 +2155,22 @@ def build_default_app(
 
                 image_cache_bytes = int(os.environ.get(
                     "SERVING_IMAGE_CACHE_BYTES", str(DEFAULT_BUDGET_BYTES)))
+                # Encoded images wait on the device between the encoder and
+                # prefill. Bound that queue and reserve room for it, and for the
+                # images of one full running batch (one 17-tile image each).
+                row_bytes = int(model_cfg["hidden_size"]) * 2          # fp16 vectors
+                ahead_bytes = int(os.environ.get(
+                    "SERVING_ENCODE_AHEAD_BYTES", str(512 * 2**20)))
+                encode_ahead_tokens = max(0, ahead_bytes // row_bytes)
+                # The bound is checked before a request's encode starts, so one
+                # step can overshoot it by the largest encoder call.
+                running_bytes = (max_batch_size + 32) * 17 * vision.tokens_per_tile * row_bytes
                 reservation = plan_vision_reservation(
                     vision.weight_bytes(), image_cache_bytes,
                     tiles_per_encoder_call=min(tile_cap, 32) if tile_cap > 0 else 32,
-                    encoder_dtype_bytes=torch.empty((), dtype=v_dtype).element_size())
+                    encoder_dtype_bytes=torch.empty((), dtype=v_dtype).element_size(),
+                    request_vector_bytes=(ahead_bytes if encode_ahead_tokens else 0)
+                    + running_bytes)
                 vision_headroom = reservation.total_bytes
                 print(f"vision: dtype={v_dtype} position_ids={pos_mode} "
                       f"{reservation.note()}", flush=True)
@@ -2168,7 +2182,7 @@ def build_default_app(
                 print(f"WARNING: image path disabled ({type(exc).__name__}: {exc}); "
                       "serving this checkpoint text-only", flush=True)
                 vision = image_processor = None
-                image_cache_bytes = vision_headroom = 0
+                image_cache_bytes = vision_headroom = encode_ahead_tokens = 0
 
     n_layers = model_cfg["num_hidden_layers"]
     n_kv_heads = model_cfg["num_key_value_heads"] // tp      # per rank
@@ -2319,6 +2333,7 @@ def build_default_app(
 
     sched_cfg.stop_ids = stop_ids_of(model_cfg)
     sched_cfg.max_encode_tiles_per_step = tile_cap
+    sched_cfg.max_encode_ahead_tokens = encode_ahead_tokens
     sched_cfg.lazy_image_encode = os.environ.get("SERVING_IMAGE_CACHE_LAZY", "0") == "1"
     image_cache = None
     if vision is not None:
@@ -2356,6 +2371,7 @@ def build_default_app(
         ))
         print(f"multimodal: image_cache_bytes={image_cache_bytes} "
               f"max_encode_tiles_per_step={tile_cap} "
+              f"max_encode_ahead_tokens={encode_ahead_tokens} "
               f"lazy={sched_cfg.lazy_image_encode} "
               f"max_images_per_request={multimodal.config.max_images_per_request}",
               flush=True)

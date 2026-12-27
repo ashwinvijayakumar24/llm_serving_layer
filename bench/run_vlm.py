@@ -1548,6 +1548,14 @@ async def run_experiment(name: str, args: argparse.Namespace, manifest: dict[str
                     slo=(args.slo_ttft_ms, args.slo_tpot_ms), timeout_s=args.timeout,
                 )
                 launcher.require_alive(f"after point {p.label}; that point was not written")
+                died = replica_died(art)
+                if died:
+                    # The HTTP process is up but its engine stopped: every later
+                    # request would get HTTP 503 and look like saturation
+                    # (docs/vlm/FINDINGS.md V-036). Say so in the artifact.
+                    art["validity"]["valid"] = False
+                    art["validity"]["reasons"].insert(
+                        0, f"SERVER ENGINE DIED during this point: {died}")
                 problems = validate_artifact(art)
                 if problems:
                     raise RuntimeError(f"{p.label}: artifact failed its own schema: {problems}")
@@ -1562,6 +1570,15 @@ async def run_experiment(name: str, args: argparse.Namespace, manifest: dict[str
                 failed |= art["status"] != "complete"
                 if p.series and not args.dry_run and frac is not None and frac < 0.5:
                     saturated.add(p.series)
+                if died:
+                    failed = True
+                    if p.series:
+                        saturated.add(p.series)
+                    print(f"  [{name}/{p.label}] SERVER ENGINE DIED ({died}); restarting the "
+                          "server for the remaining points", file=sys.stderr, flush=True)
+                    await launcher.stop()
+                    target = launcher.start(group, env, out / name / tag / arm_id / "_logs")
+                    target.launch["warmup"] = await warm_up(target, args.timeout)
         except xe.ServerStartError as exc:
             failed = True
             index.append({"group": group, "status": f"server did not start: {exc}"[:2000]})
@@ -1576,6 +1593,17 @@ async def run_experiment(name: str, args: argparse.Namespace, manifest: dict[str
         "points": index,
     })
     return EXIT_FAILED if failed else EXIT_INCOMPLETE if incomplete else EXIT_OK
+
+
+def replica_died(art: dict[str, Any]) -> str | None:
+    """The server's own words if any request was refused because the engine had
+    stopped (our server answers HTTP 503 "replica stopped: <error>"), else None."""
+    for r in art.get("requests", ()):
+        err = r.get("error") or ""
+        if "replica stopped" in err or "replica_unavailable" in err:
+            at = err.find("replica stopped")
+            return err[at if at >= 0 else 0:][:200]
+    return None
 
 
 def list_points(names: list[str], args: argparse.Namespace) -> str:
