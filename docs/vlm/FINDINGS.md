@@ -991,3 +991,36 @@ from the vision encoder.
   of a lightly loaded server. Even at 95% repeats the server does not sustain
   12 image requests per second, because the language model still prefills
   about 1,100 tokens per request (the prefix cache is off in E4).
+
+## V-040 — M7 analysis: predictions scored, summary tables generated, two loose ends
+
+- **What:** `scripts/vlm/summarize.py` builds `results/vlm/SUMMARY.md` from
+  the committed artifacts. `docs/vlm/WRITEUP.md` quotes that file, or a
+  finding where it says so. `docs/vlm/PREDICTIONS.md` is unedited (same
+  SHA-256 as recorded in every artifact's `prediction.file_sha256`).
+- **Predictions that were wrong:** fp16 against fp32 agreement (9 of 20, not
+  17; V-014); CPU preprocessing as the largest or second-largest stage (it is
+  the smallest: 21 of 148 ms); the prefix cache saving more per hit than the
+  image cache (35 ms against about 90 ms unless lazy mode applies; V-033);
+  192 positions reused after the system prompt (208; V-031).
+- **Predictions not settled by the rate grid:** the 50% image sustainable rate
+  being under a third of text-only (ratio between a quarter and a half); the
+  1.5 to 2.5 times throughput gain at 95% image-cache hits (between 1.3 and 3
+  times). Not tested: vLLM at saturation.
+- **Predictions that held:** token counts; encoder time linear in tiles (about
+  5.7 ms per tile); time to first token 8.4 times a text request's; text
+  token-gap doubling at 25% images (it quadruples); tile caps trading text
+  smoothness for image latency; a hit removing 65% of image time to first
+  token; 64 MB enough for 10 images; zero reuse with the question first;
+  image time to first token within 30% of vLLM at low load (worst case 22%).
+- **Loose end 1, measured here:** in `E5/.../h2h_prefix.json`, the 409 repeat
+  requests with more than 1,000 cached tokens have a median time to first
+  token of 136.4 ms (mean prefill 14.4 ms, mean encode 72.2 ms). In
+  `image_first_newq.json` repeats with the same reuse and the same stage
+  times have a median of 111.2 ms. The 25 ms difference is not in any
+  recorded stage. Not explained.
+- **Loose end 2:** E1 encode time at the default size is 1.46 times prefill,
+  just under the predicted 1.5 to 2.5. E1's default-size point mixes 13-tile
+  and 17-tile photos.
+- **Correction to V-038:** it cites V-025 for earlier strict-rule G3 results.
+  The right entries are V-021 and V-027.

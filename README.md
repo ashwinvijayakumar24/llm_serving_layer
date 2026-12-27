@@ -83,6 +83,25 @@ shrinks to 1.5× at 64 concurrent requests, where they also serve far more
   <img alt="Output tokens per second with one request at a time. Ours before graphs 115, ours with CUDA graphs 329, vLLM 714, SGLang 748." src="docs/figures/engine_throughput_light.svg">
 </picture>
 
+### Images: what a picture costs, and what caching it saves
+
+The third stage serves SmolVLM2-2.2B, a small vision-language model, with the
+image encoder as a separate stage in front of the language model. All numbers
+are from one L40S ([write-up](docs/vlm/WRITEUP.md),
+[tables](results/vlm/SUMMARY.md)).
+
+| Question | Result |
+|---|---|
+| What does one photo cost? | Time to first token goes from 18 ms to 148 ms: 21 ms preprocessing, 74 ms encoding, 51 ms prefill of 1,100 prompt positions |
+| What do images do to text requests? | At 25% image requests, the worst gaps between tokens of text requests quadruple (31 to 123 ms) |
+| What does an image cache save? | A repeated image starts 65% sooner (162 to 56 ms), in 4.3 MB per image |
+| Image cache or prefix cache? | For repeated images with new questions, the image cache (53 against 141 ms). For chat follow-ups, the prefix cache with lazy encoding (33 ms) |
+| Against vLLM 0.31? | The image path costs the same within 22%. vLLM generates tokens about 2.4 times faster |
+
+The load experiments also found a defect: the encoder had no limit tied to the
+language model, so under overload it filled the GPU with encoded images until
+the engine died. The fix and its test are in the write-up.
+
 ### What did not work
 
 - **It is still slower than vLLM and SGLang**, at every load tested. Switching off
@@ -200,13 +219,16 @@ an early run skipped every test and still reported success.
 - Older runs labeled prompt lengths about 3× too short. The
   [correction](results/PROMPT_LENGTH_CORRECTION.md) lists which.
 - Kubernetes was tested with simulated replicas only, not with GPUs.
-- It supports Llama models only and is not meant for production use.
+- Vision results are single runs on one L40S; sustainable rates are ranges on a
+  coarse grid.
+- It supports Llama models and SmolVLM2 only and is not meant for production use.
 
 ## Documentation
 
 | Document | What it covers |
 |---|---|
 | [Write-up](docs/WRITEUP.md) | 8B, multi-GPU, fleet and agent work: results, causes, limits |
+| [Vision write-up](docs/vlm/WRITEUP.md), [findings log](docs/vlm/FINDINGS.md), [runbook](docs/vlm/RUNBOOK.md) | Serving a vision-language model: image cost, caching, the comparison with vLLM, and every mishap |
 | [Single-GPU results](docs/SINGLE_GPU_RESULTS.md) | Batching, caching, preemption, and the vLLM/SGLang study |
 | [vLLM/SGLang benchmarks](docs/xengine/BENCHMARKS.md) | Every table, with source citations |
 | [Architecture](docs/ARCHITECTURE.md), [decision log](docs/ADR.md) | Original design and 25 decisions with the alternatives |
