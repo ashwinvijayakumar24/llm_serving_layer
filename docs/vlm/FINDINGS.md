@@ -926,3 +926,68 @@ from the vision encoder.
   load. Compiled decode graphs, which the plan put out of scope, are the
   expected reason for the single-request gap. The extra slowdown under load
   is the unexplained effect noted in V-030 and V-034.
+
+## V-038 — The encode-ahead bound holds on the GPU: gate and tests pass, and the server survives the loads that killed it
+
+- **When / where:** jobs 17740013 (G3 gate), 17740014 (GPU tests), 17740015
+  (E2) and 17740016 with its continuation 17742014 (E4), commit `8071fe7`,
+  one L40S, FlashInfer backend. Files:
+  `results/vlm/m4/NVIDIA_L40S/encode_ahead/`,
+  `results/vlm/m5/NVIDIA_L40S/encode_ahead/`.
+- **G3 gate:** pass under the near-tie rule (`invariance_pass: true`,
+  `preemption_forced: true`, `lazy_exercised: true` with 38 lazy skips).
+  `strict_invariance_pass` is false, as in every earlier G3 run (V-025).
+- **GPU tests:** 12 passed in 71 s.
+- **The two loads that ran the GPU out of memory in V-036 now complete.**
+  E2 `img50_r12` and E4 `budget2g_hit0_r12` both ran to the end with the
+  engine alive. No server log contains "out of memory", a traceback, or
+  "Address already in use". The bound was active: 2,145 and 2,300 deferrals
+  during those two points. The server reports 126,765 encoded tokens held
+  ahead after the E4 point, against a bound of 131,072 tokens (512 MiB).
+- **Cost of the fix:** the key-value pool is 11,759 blocks with the new
+  reservation.
+- **Under overload the server now sheds instead of dying.** At
+  `budget2g_hit0_r12` (12 new images per second, about three times what the
+  server can sustain) 1,024 of 1,821 requests completed, 707 hit the client's
+  120 s timeout and 180 were refused with HTTP 429 `queue_full`.
+
+## V-039 — E2 and E4 complete
+
+- **Files:** `results/vlm/E2/NVIDIA_L40S/ours-mm/` (23 points; the first 17
+  from job 17696619 on the server before the encode-ahead bound, the last 6
+  from job 17740015 after it and on the 5,000-image list),
+  `results/vlm/E4/NVIDIA_L40S/ours-mm/` (22 points, all after the fix, all on
+  the 5,000-image list).
+- **Validity.** Points at 1 and 2 requests per second fail the steady-state
+  check although every request completes (the low-rate flag of V-034).
+  Points above the sustainable rate fail it because the queue grows, which is
+  what the check is for. Both kinds are kept and labelled.
+- **E2, every request carries a new image:** median time to first token
+  268 ms at 1 request per second, 290 ms at 2, 419 ms at 4 (valid), 1.5 s at
+  6 (queue growing), 34 s at 8. The sustainable rate is between 4 and 6.
+- **E2, half the requests carry an image, 12 per second:** saturated, median
+  time to first token 24 s for both kinds of request.
+- **E2 sustainable rate by image share (last good rate / first bad rate):**
+  text only 24 / 32; 10% images 16 / 24; 25% 12 / 16; 50% 8 / 12; 100% 4 / 6.
+- **E4, one request at a time (probes), median time to first token by share
+  of requests that repeat an image:** 0%: 161.5 ms; 25%: 157.0; 50%: 105.3;
+  75%: 55.0; 95%: 54.2. A median flips from the miss value to the hit value
+  once more than half the requests hit, so the means are the fairer measure
+  for the write-up.
+- **E4 under load, median time to first token (2 GiB cache):**
+
+  | Repeat share | 4 req/s | 8 req/s | 12 req/s |
+  |---|---|---|---|
+  | 0% | 425 ms | 32.8 s (saturated) | 72.4 s (shedding) |
+  | 50% | 281 ms | 882 ms | 46.0 s (saturated) |
+  | 95% | 150 ms | 183 ms | 1.2 s (queue growing) |
+
+- **E4, 64 MiB cache at 95% repeats:** 137 ms at 4, 178 ms at 8, 1.0 s at 12.
+  This matches the 2 GiB cache. The repeated images come from a set of 10,
+  about 43 MB of vectors, so they fit in 64 MiB. The experiment therefore
+  does not show the effect of a cache that is too small for its popular set.
+- **Reading.** At 8 requests per second a 50% repeat share turns a saturated
+  server into a working one, and 95% makes time to first token close to that
+  of a lightly loaded server. Even at 95% repeats the server does not sustain
+  12 image requests per second, because the language model still prefills
+  about 1,100 tokens per request (the prefix cache is off in E4).
