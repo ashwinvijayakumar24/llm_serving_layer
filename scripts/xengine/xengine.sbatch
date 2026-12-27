@@ -1,10 +1,10 @@
 #!/bin/bash
 # CROSS-ENGINE STUDY — this serving layer vs vLLM vs SGLang (docs/xengine/SPEC.md).
 #
-# Ran on PACE H200 nodes in jobs 13931401-13931403 and 13933751. Paths and env
+# Ran on cluster H200 nodes in jobs 13931401-13931403 and 13933751. Paths and env
 # activation are specific to that cluster.
 #
-# ONE ALLOCATION, ONE GPU, EVERY ARM (SPEC hard rule 5, ADR-021). PACE nodes
+# ONE ALLOCATION, ONE GPU, EVERY ARM (SPEC hard rule 5, ADR-021). Cluster nodes
 # drift ~25% for identical code, so a delta between two engines measured in two
 # allocations measures node assignment, not the engines. All arms therefore run
 # sequentially here, on the same GPU, and the renderer flags any artifact whose
@@ -21,7 +21,7 @@
 #SBATCH --qos=inferno
 #SBATCH --partition=gpu-h200
 #SBATCH --gres=gpu:h200:1
-# PACE enforces a max 8:1 CPU:GPU ratio; 16 CPUs with one GPU is rejected.
+# The cluster enforces a max 8:1 CPU:GPU ratio; 16 CPUs with one GPU is rejected.
 #SBATCH --cpus-per-task=8
 # Default only; submit.sh passes a per-workload --time.
 #SBATCH --time=06:00:00

@@ -1,13 +1,13 @@
-# Runbook — running the cross-engine study on PACE
+# Runbook — running the cross-engine study on the cluster
 
 Everything up to this point was built and tested locally on CPU against mock
 servers. This file is the sequence of steps that needs a GPU. Each step says
 what it produces and what to check before moving on.
 
-## 0. Sync the repo on PACE
+## 0. Sync the repo on the cluster
 
 ```bash
-cd ~/ps-simpliearn-0/llm_serving_layer     # or wherever the PACE checkout lives
+cd $STORE/llm_serving_layer     # wherever the cluster checkout lives
 git pull
 git submodule update --init                # vendor/llm_inference_engine
 ```
@@ -31,7 +31,7 @@ engine, and the full pip install logs.
   `bench/oss-pr-candidates.md` now, while the output is still on screen.
 
 **Known risk:** vLLM 0.31.0 defaults to CUDA 13.0 in its build config
-(`docs/xengine/SOURCE_NOTES.md` §1). If the PACE GPU driver is too old for
+(`docs/xengine/SOURCE_NOTES.md` §1). If the cluster's GPU driver is too old for
 CUDA 13 wheels, vLLM fails at import or first kernel launch. The fix is a
 CUDA 12.9 wheel variant; whichever way it goes, log it as an OSS candidate (the
 vLLM docs say 12.9).
@@ -42,7 +42,7 @@ vLLM docs say 12.9).
 scripts/xengine/submit.sh pilot
 ```
 
-Runs on the free, preemptible `embers` QOS (it is a setup check, not a
+Runs on the preemptible QOS (it is a setup check, not a
 measurement). Runs only the three default engines (`ours`, `vllm`, `sglang`) on W1 at
 concurrency 1 and 16, with 1 repetition, into `results/xengine_pilot/`. That
 directory is never rendered into `BENCHMARKS.md`.
@@ -93,6 +93,6 @@ scripts/xengine/submit.sh all
 
 | step | why it can't be done locally |
 |---|---|
-| 1 | needs PACE network + conda |
+| 1 | needs the cluster network + conda |
 | 2–3 | needs a GPU allocation |
 | 4.3 | the analysis sign-off is yours (UNVERIFIED → verified) |

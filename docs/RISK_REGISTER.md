@@ -223,18 +223,18 @@ p99 improves as the queue empties at the end of a run. Including the drain tail 
 ### R12 — Cross-allocation A/B comparison
 **HIGH · Phase 1 onward**
 
-Node contention and clocks vary enough to move absolute throughput ~25% for identical code — the engine measured ~79 tok/s on one node and ~60 on another (`BENCHMARKS.md:17`, `docs/PACE_RUNBOOK.md:161`). A delta computed across two allocations is measuring node assignment.
+Node contention and clocks vary enough to move absolute throughput ~25% for identical code — the engine measured ~79 tok/s on one node and ~60 on another (`BENCHMARKS.md:17`, `docs/CLUSTER_RUNBOOK.md:161`). A delta computed across two allocations is measuring node assignment.
 
 *Detection:* Slurm allocation id, node name, and QOS recorded in every artifact. The analysis tooling **refuses to render a comparison** across differing allocation ids rather than warning about it.
 *Mitigation:* every A/B runs back-to-back in one allocation. Comparisons that cannot be are published as two separate absolute measurements.
 
-### R13 — Benchmark run preempted by `embers` QOS
+### R13 — Benchmark run preempted on the preemptible QOS
 **HIGH · Phase 1 onward**
 
-`embers` is free and preemptible with an 8h cap. A preempted run truncates the measurement window mid-flight. The partial artifact looks like a completed short run.
+The development QOS is preemptible, with an 8h cap. A preempted run truncates the measurement window mid-flight. The partial artifact looks like a completed short run.
 
-*Detection:* QOS recorded in every artifact; the analysis tooling rejects any published number sourced from an `embers` run.
-*Mitigation:* two-QOS discipline — `embers` for development and correctness, `inferno` for every published number.
+*Detection:* QOS recorded in every artifact; the analysis tooling rejects any published number sourced from a preemptible-QOS run.
+*Mitigation:* two-QOS discipline — the preemptible QOS for development and correctness, the standard (billed) QOS for every published number.
 
 ### R14 — Degenerate workload
 **MEDIUM-HIGH · Phase 2 onward**
@@ -272,10 +272,10 @@ If one side of a comparison stops early on EOS and the other does not, throughpu
 
 | # | Risk | Sev | Detection | Mitigation |
 |---|---|---|---|---|
-| R18 | **FlashInfer won't build on PACE** (CUDA version, arch, no compute-node internet — `docs/PACE_RUNBOOK.md:64-66`) | MEDIUM | Build fails | `PagedTorchBackend` is the fallback and is written first. Memory claim (S1) does not depend on FlashInfer at all. Build on a login node with internet. |
+| R18 | **FlashInfer won't build on the cluster** (CUDA version, arch, no compute-node internet — `docs/CLUSTER_RUNBOOK.md:64-66`) | MEDIUM | Build fails | `PagedTorchBackend` is the fallback and is written first. Memory claim (S1) does not depend on FlashInfer at all. Build on a login node with internet. |
 | R19 | **CUDA arch hardcoded to sm_80** (`scripts/build_kernels.sh:10`) blocks L40S (sm_89) and H100/H200 (sm_90) | MEDIUM | Runtime failure on non-A100 | Parameterize in Phase 0. Promoted from "nice to have" by PRD §8/O1. |
 | R20 | **Engine packaging breaks under non-editable install** — `sys.path` manipulation at `engine/model_gpu.py:45-53`; `.so` lands in gitignored `build/` | MEDIUM | Import error | Git submodule for Phase 1 keeps `build/` at a known relative path (`SERVING_INTERFACE.md:234`). |
-| R21 | **Multi-process GPU orchestration under Slurm is fiddly** | MEDIUM | Phase 5 blocked | Routing policy is pure logic — develop against **mock CPU replicas**, so PACE queue time never blocks router work. |
+| R21 | **Multi-process GPU orchestration under Slurm is fiddly** | MEDIUM | Phase 5 blocked | Routing policy is pure logic — develop against **mock CPU replicas**, so cluster queue time never blocks router work. |
 | R22 | **Python-side batch assembly becomes a material fraction of step time** | MEDIUM | Profile | Escape hatch stated in advance (`ARCHITECTURE.md:§7`): move the scheduler to a thread with `run_coroutine_threadsafe` handoff. Contained change, not a redesign. |
 | R23 | **Router SPOF** | LOW (accepted) | Obvious | Documented limitation with the exact fix. Hint-only design makes multi-router cheap if ever needed. |
 | R40 | **Starvation guard deadlocks the scheduler.** If the guard excludes sequences preempted K times *absolutely*, and every running sequence reaches K, victim selection returns nothing while the batch is non-empty — the scheduler can neither step nor make room | MEDIUM | Loud under load (throughput → 0, requests hang). But the **fallback firing is silent** if absorbed without instrumentation | Guard is a preference ordering, not an exclusion (`ARCHITECTURE.md:§5.2`). Test drives every running sequence past K. Fallback firings counted and surfaced as an **admission-control alarm** — if the fallback ever fires, the watermark is wrong |
@@ -289,7 +289,7 @@ If one side of a comparison stops early on EOS and the other does not, throughpu
 |---|---|---|---|
 | R25 | **Freeze date arrives mid-phase**, leaving a half-built feature that makes an earlier claim untrue | HIGH | This is phase-plan property 4. Cut order is pre-decided (the phase plan §6 freeze-line box): swap policy first, then FlashInfer. **Phase 2 has no safe cuts.** |
 | R26 | **Effort assumption wrong.** ~100h to the freeze line assumes ~30/week | HIGH | Recompute from the real number in week 1, not week 3. Every phase carries a cheaper alternative so cuts stay informed. |
-| R27 | **PACE queue wait** — `gpu-h200`/`gpu-l40s` showed allocated and drained nodes | MEDIUM | Two-QOS workflow; `embers` for iteration. Everything that can be developed CPU-side (router policy, allocator logic, radix trie, harness) is developed CPU-side. |
+| R27 | **Cluster queue wait** — `gpu-h200`/`gpu-l40s` showed allocated and drained nodes | MEDIUM | Two-QOS workflow; the preemptible QOS for iteration. Everything that can be developed CPU-side (router policy, allocator logic, radix trie, harness) is developed CPU-side. |
 | R28 | ~~SU exhaustion~~ — **CLOSED 2026-07-31.** Burn rate MEASURED, not inferred: job `11596894` used 0.08 SU for 17:02 on one A100 = **0.282 SU/A100-GPU-hour**, confirming the earlier two-sample estimate. 999.85 SU remaining ≈ 3,500 A100-GPU-hours; an 8×L40S 8-hour run costs ~14 SU | CLOSED | Not a constraint on this project. Prefer `gpu-l40s` (0.78× rate) for scheduling/routing work regardless |
 | R29 | **Explainability gate fails** — a phase ships but can't be explained cold | MEDIUM | Then it is not published as a claim, per PRD §G7. The gate is the point; failing it is the system working. |
 | R30 | **Scope creep into Tier 3/4** | MEDIUM | Tier 4 is explicitly where scope dies (PRD §5). K8s recommended against permanently. |

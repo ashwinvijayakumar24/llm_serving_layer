@@ -1,7 +1,7 @@
 #!/bin/bash
-# Download the model and the images on a PACE LOGIN node, before any job.
+# Download the model and the images on a cluster LOGIN node, before any job.
 # Both downloads resume, because long transfers on the login node are sometimes
-# killed partway (PACE_INSTRUCTIONS step 4).
+# killed partway (cluster instructions, step 4).
 #
 #   mkdir -p logs
 #   setsid nohup bash scripts/vlm/fetch_assets.sh > logs/vlm_fetch.log 2>&1 < /dev/null &

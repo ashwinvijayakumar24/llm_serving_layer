@@ -21,7 +21,7 @@ composition still wrong — a position off by one, a page boundary mishandled, a
 GQA head mapped to the wrong KV head. All of those produce fluent text and no
 error, which is why the gate is token equality rather than a tolerance.
 
-Requires CUDA and real weights. Run on PACE:
+Requires CUDA and real weights. Run on the cluster:
 
     pytest tests/test_paged_e2e.py -v -s
 """

@@ -41,7 +41,7 @@ It is out of scope here and stated rather than hidden.
 
 CPU ONLY. Nothing in this module imports torch, the engine, or a tokenizer. That
 is what lets the whole router be developed and tested against mock replicas with
-no GPU and no network, so PACE queue time never blocks router work (R21).
+no GPU and no network, so cluster queue time never blocks router work (R21).
 """
 
 from __future__ import annotations

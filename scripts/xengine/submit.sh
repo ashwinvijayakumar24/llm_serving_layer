@@ -1,7 +1,7 @@
 #!/bin/bash
-# Submit the cross-engine study to PACE (docs/xengine/RUNBOOK.md).
+# Submit the cross-engine study to the cluster (docs/xengine/RUNBOOK.md).
 #
-#   scripts/xengine/submit.sh pilot     one short job on embers (free): 3 baseline arms, W1 points
+#   scripts/xengine/submit.sh pilot     one short job on embers (preemptible): 3 baseline arms, W1 points
 #                                       1,16, 1 rep, into results/xengine_pilot (never rendered)
 #   scripts/xengine/submit.sh all       one job per workload W1..W4 (+ W5 appendix with W1/W2's job)
 #   scripts/xengine/submit.sh W3        one workload
@@ -32,7 +32,7 @@ submit() {  # name time env...
 
 case "${1:-}" in
     pilot)
-        # Setup check, not a measurement: free preemptible QOS, same H200 as the
+        # Setup check, not a measurement: preemptible QOS, same H200 as the
         # real matrix (which stays on inferno, non-preemptible). Only the QOS is
         # overridden: an untyped --gres=gpu:1 let embers place job 13910146 on a
         # V100 (sm_70), which the sbatch preflight correctly rejected.
@@ -48,7 +48,7 @@ case "${1:-}" in
         ;;
     graphs)
         # W1 again now that CUDA-graph decode exists: eager and graph arms of ours
-        # next to the two baselines, in one allocation, on the free queue.
+        # next to the two baselines, in one allocation, on the preemptible queue.
         SBATCH_EXTRA=(--qos=embers)
         submit xengine-graphs 05:00:00 \
             WORKLOADS=W1 ARMS="ours ours-graphs vllm sglang" OUT=results/xengine_graphs

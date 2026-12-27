@@ -993,7 +993,7 @@ def render(
         try:
             _plt()
         except ImportError:
-            # e.g. the PACE `llm` env has no matplotlib. Tables still render;
+            # e.g. the cluster `llm` env has no matplotlib. Tables still render;
             # figure regions and files are left untouched rather than replaced
             # with "no data", which would be false.
             print("WARNING: matplotlib not installed; figures not redrawn", file=sys.stderr)

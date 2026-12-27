@@ -1,7 +1,7 @@
 #!/bin/bash
 # EVERY GPU CORRECTNESS GATE, ONE ALLOCATION.
 #
-# Queue time dominates compute time on PACE, so batching the gates into one job
+# Queue time dominates compute time on the cluster, so batching the gates into one job
 # is strictly better than four jobs. It also means every gate sees the SAME
 # node, the same driver and the same engine build, so a failure cannot be blamed
 # on environment drift between runs.

@@ -314,7 +314,7 @@ def _init_groups(rank: int, world: int, port: int, device: str):
     os.environ["MASTER_PORT"] = str(port)
     # Every rank is on this node, so the gloo plan channel belongs on loopback.
     # Left alone, gloo binds the interface behind the hostname (172.27.x on
-    # PACE H200 nodes), and rank 0 wedged inside the per-step plan broadcast
+    # cluster H200 nodes), and rank 0 wedged inside the per-step plan broadcast
     # there while rank 1 waited in an all-reduce (jobs 17106105, 17081615,
     # stack from 17119079).
     if os.environ["MASTER_ADDR"] in ("127.0.0.1", "localhost"):

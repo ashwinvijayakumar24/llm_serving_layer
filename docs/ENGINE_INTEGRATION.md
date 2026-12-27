@@ -530,7 +530,7 @@ It is not empty and should be stated fairly. The engine owns the KV cache, so wh
 Writing the `PagedTorchBackend` yourself is non-negotiable, for reasons that are technical rather than presentational:
 
 - It is the only correctness oracle available for the paged path. FlashInfer cannot validate itself.
-- FlashInfer's layout contract is **unverified** (`serving:ARCHITECTURE.md:464`). If it will not build on PACE, the PyTorch path is the entire project rather than a fallback.
+- FlashInfer's layout contract is **unverified** (`serving:ARCHITECTURE.md:464`). If it will not build on the cluster, the PyTorch path is the entire project rather than a fallback.
 - Given §2(b) — no model-level GPU oracle exists — a divergence on the paged path would otherwise be unattributable across the allocator, the batching, the backend, and a possible pre-existing GPU-path bug, with nothing to bisect against.
 
 **Attribution wording, fixed:** *"integrated FlashInfer's paged-attention kernels behind a pluggable attention backend; wrote a PyTorch reference implementation as the correctness oracle."* Never "wrote a paged kernel."

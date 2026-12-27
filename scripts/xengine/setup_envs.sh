@@ -13,7 +13,7 @@
 #
 # The Makefile picks the server interpreter per arm through VLLM_PY / SGLANG_PY.
 #
-# Usage (on a PACE login or compute node, after `module load anaconda3`):
+# Usage (on a cluster login or compute node, after `module load anaconda3`):
 #   bash scripts/xengine/setup_envs.sh            # create both
 #   bash scripts/xengine/setup_envs.sh vllm       # just one
 #

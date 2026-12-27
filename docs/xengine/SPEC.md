@@ -22,7 +22,7 @@ then the code.
    live in `bench/xengine/`. Bugs found in our own server are logged in
    `docs/xengine/FINDINGS_OURS.md`, not fixed in this study.
 5. **All engines run on the same node in the same Slurm allocation** (ADR-021;
-   PACE nodes drift ~25% for identical code).
+   cluster nodes drift ~25% for identical code).
 6. **Diagnostic arms are not baselines.** vLLM/SGLang runs with features turned
    off (`--enforce-eager`, prefix caching off, …) exist only to attribute those
    engines' own performance. They are never presented as "the competitor".

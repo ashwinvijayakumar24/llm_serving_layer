@@ -20,7 +20,7 @@
 #
 # GPU TYPE IS PINNED, AND THE REASON IS A BUG THIS SCRIPT ALREADY HIT.
 #
-# A generic `--gres=gpu:1` was routed by PACE to a Tesla V100 (sm_70) even
+# A generic `--gres=gpu:1` was routed by the cluster to a Tesla V100 (sm_70) even
 # though the partition list excluded gpu-v100 — the site remaps generic gres.
 # This conda env runs torch 2.12+cu130, and CUDA 13 dropped Volta, so
 # torch.cuda.is_available() came back False, every gate test SKIPPED, and the
@@ -51,7 +51,7 @@ conda activate llm
 cd "${SLURM_SUBMIT_DIR}"
 export HF_HUB_OFFLINE=1
 
-# Weights live with the engine checkout on PACE. Pointing at them with an env
+# Weights live with the engine checkout on the cluster. Pointing at them with an env
 # var keeps the submodule pristine — an earlier run symlinked them INTO
 # vendor/, which dirtied the working tree, and the provenance gate then refused
 # to mark the S1 measurement publishable. That refusal was correct.

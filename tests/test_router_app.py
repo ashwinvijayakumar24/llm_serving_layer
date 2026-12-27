@@ -5,7 +5,7 @@ A "replica" here is a `MockReplica` — a script of SSE frames and a switch that
 turns it into a corpse. That is the whole point of R21's mitigation: the router
 is pure logic over an injected client seam, so every one of
 docs/ARCHITECTURE.md §9.3's six steps is testable in milliseconds on a laptop
-and PACE queue time never blocks router work.
+and cluster queue time never blocks router work.
 
 The load-bearing test in this file is
 `test_partially_streamed_request_fails_explicitly_and_is_never_retried`.

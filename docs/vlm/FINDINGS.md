@@ -80,12 +80,12 @@ from the vision encoder.
   fine. A fresh environment without torchvision would fail the same way on the
   cluster and waste a job.
 - **Action:** `scripts/vlm/setup_env.sh` and the `vlm` extra in `pyproject.toml`
-  install torchvision. The processor check moved from the Mac to PACE.
+  install torchvision. The processor check moved from the Mac to the cluster.
 
-## V-005 — PACE unreachable at the start of M0
+## V-005 — Cluster unreachable at the start of M0
 
 - **When / where:** 2026-12-25, development Mac.
-- **What:** `ssh pace` timed out. The Georgia Tech VPN was not connected.
+- **What:** `ssh <cluster>` timed out. The VPN was not connected.
 - **Why it matters:** every M0 step that needs the cluster (environment,
   downloads, reference job, vLLM smoke test) waits on it.
 - **Action:** all M0 scripts were written and committed first, so the cluster
@@ -93,7 +93,7 @@ from the vision encoder.
 
 ## V-006 — environments built; installed versions
 
-- **When / where:** 2026-12-25, PACE login node. Records in `results/vlm/_env/`.
+- **When / where:** 2026-12-25, cluster login node. Records in `results/vlm/_env/`.
 - **What:** two environments were built from an empty project folder.
 
   | Environment | torch | torchvision | transformers | Other |
@@ -129,7 +129,7 @@ from the vision encoder.
 
 ## V-008 — the processor check would not finish on the login node
 
-- **When / where:** 2026-12-25, PACE login node.
+- **When / where:** 2026-12-25, cluster login node.
 - **What:** `hf_reference.py --processor-only` (60 calls to the image processor,
   no model) ran for over ten minutes on the login node without finishing, and
   the process was gone when checked. No result file was written. The cause was
@@ -142,7 +142,7 @@ from the vision encoder.
 
 ## V-009 — two mistakes of mine while waiting on the login node
 
-- **When / where:** 2026-12-25, development Mac driving PACE over SSH.
+- **When / where:** 2026-12-25, development Mac driving the cluster over SSH.
 - **What:** (1) A wait loop used `pgrep -f hf_reference.py` inside an SSH
   command whose own command line contained that text, so it matched itself and
   always reported "running". (2) `pkill -f` with the same pattern killed the
@@ -156,7 +156,7 @@ from the vision encoder.
 
 ## V-010 — correction to V-008: the processor check did finish, and it passed
 
-- **When / where:** 2026-12-25, PACE login node.
+- **When / where:** 2026-12-25, cluster login node.
 - **What:** V-008 says the check never finished. That was wrong. The result
   file appeared at 16:46, about 25 minutes after the start, after I had stopped
   looking. All 60 probe cases match `serving/multimodal/tiles.py` (0
@@ -218,7 +218,7 @@ from the vision encoder.
 
 ## V-014 — M0 reference outputs: half precision agrees with full precision on only 9 of 20 pairs
 
-- **When / where:** 2026-12-26, PACE job 17658299, NVIDIA L40S, `embers` queue,
+- **When / where:** 2026-12-26, job 17658299, NVIDIA L40S, preemptible queue,
   commit `7613783`, transformers 5.17.0. The job waited 9.5 hours and ran for
   2 minutes 53 seconds.
 - **Files:** `results/vlm/m0/NVIDIA_L40S/` (`processor_check.json`,
@@ -251,7 +251,7 @@ from the vision encoder.
 
 ## V-015 — vLLM smoke test failed: FlashInfer could not find `ninja`
 
-- **When / where:** 2026-12-26, PACE job 17658300, NVIDIA L40S, vLLM 0.31.0,
+- **When / where:** 2026-12-26, job 17658300, NVIDIA L40S, vLLM 0.31.0,
   FlashInfer 0.7.0.post1. Ran 2 minutes 40 seconds, exit code 1.
 - **Files:** `results/vlm/m0/NVIDIA_L40S/vllm_smoke_attempt1/`.
 - **What:** vLLM recognised SmolVLM2, loaded the weights, finished its
@@ -268,7 +268,7 @@ from the vision encoder.
 
 ## V-016 — M1 text gate: 7 of 8 identical to Hugging Face fp16, 8 of 8 to fp32
 
-- **When / where:** 2026-12-26, PACE job 17666854, NVIDIA L40S, `embers`,
+- **When / where:** 2026-12-26, job 17666854, NVIDIA L40S, preemptible queue,
   commit `668b94f`. Ran 2 minutes 19 seconds. The job's exit status is FAILED
   because the script's rule is strict token identity.
 - **Files:** `results/vlm/m1/NVIDIA_L40S/` (`m1_text_gate_fp16.json`,
@@ -300,7 +300,7 @@ from the vision encoder.
 
 ## V-017 — gate G1 passed; the Hugging Face fp16 encoder is confirmed to compute a different function
 
-- **When / where:** 2026-12-26, PACE job 17666855, NVIDIA L40S, `embers`,
+- **When / where:** 2026-12-26, job 17666855, NVIDIA L40S, preemptible queue,
   commit `668b94f`, transformers 5.17.0. Ran 44 seconds.
 - **Files:** `results/vlm/m2/NVIDIA_L40S/` (`g1_encoder.json`,
   `job_17666855.out.txt`).
@@ -334,7 +334,7 @@ from the vision encoder.
 
 ## V-018 — gate G2, first run: the pipeline is right, two rules in the gate were wrong
 
-- **When / where:** 2026-12-26, PACE job 17674613, NVIDIA L40S, `embers`,
+- **When / where:** 2026-12-26, job 17674613, NVIDIA L40S, preemptible queue,
   commit `668b94f`. Ran 1 minute 41 seconds. Exit status FAILED.
 - **Files:** `results/vlm/m3/NVIDIA_L40S/attempt1/`.
 - **What the run measured** (20 pairs, greedy, up to 64 new tokens, our fp16
@@ -381,7 +381,7 @@ from the vision encoder.
 
 ## V-019 — vLLM 0.31.0 serves SmolVLM2 with an image (M0 complete)
 
-- **When / where:** 2026-12-26, PACE job 17674733, NVIDIA L40S, `embers`,
+- **When / where:** 2026-12-26, job 17674733, NVIDIA L40S, preemptible queue,
   commit `9071105`. Ran 3 minutes 33 seconds; second attempt, after the `PATH`
   fix in V-015.
 - **Files:** `results/vlm/m0/NVIDIA_L40S/vllm_smoke/` (`vllm_smoke.json`,
@@ -412,7 +412,7 @@ from the vision encoder.
 
 ## V-020 — gate G2 passed on the corrected rules
 
-- **When / where:** 2026-12-26, PACE job 17675891, NVIDIA L40S, `embers`,
+- **When / where:** 2026-12-26, job 17675891, NVIDIA L40S, preemptible queue,
   commit `99ad155`. Ran 1 minute 58 seconds.
 - **Files:** `results/vlm/m3/NVIDIA_L40S/` (`g2_gate.json`,
   `job_17675891.out.txt`); the first run is in `attempt1/`.
@@ -437,7 +437,7 @@ from the vision encoder.
 
 ## V-021 — gate G3, first run: the server is right end to end, but fp16 output is not invariant at near-ties
 
-- **When / where:** 2026-12-26, PACE job 17676090, NVIDIA L40S, `embers`,
+- **When / where:** 2026-12-26, job 17676090, NVIDIA L40S, preemptible queue,
   commit `3acdfc6`. Ran 4 minutes 47 seconds. Exit status FAILED.
 - **Files:** `results/vlm/m4/NVIDIA_L40S/` (`g3_gate.json`, one server log per
   configuration, `job_17676090.out.txt`).
@@ -486,7 +486,7 @@ from the vision encoder.
 
 ## V-022 — GPU tests, first run: 10 of 11 failed, 9 from the test harness running out of memory
 
-- **When / where:** 2026-12-26, PACE job 17676091, NVIDIA L40S, `embers`,
+- **When / where:** 2026-12-26, job 17676091, NVIDIA L40S, preemptible queue,
   commit `3acdfc6`. Ran 1 minute 28 seconds.
 - **Files:** `results/vlm/m5/NVIDIA_L40S/` (`test_mm_gpu.log`,
   `test_mm_gpu.xml`, `test_mm_cpu.xml`, `job_17676091.out.txt`).
@@ -532,7 +532,7 @@ from the vision encoder.
 
 ## V-024 — gate G3 passes on its second run; GPU tests 10 of 12, two stopped by a test precondition
 
-- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `2566864`.
+- **When / where:** 2026-12-26, preemptible queue, NVIDIA L40S, commit `2566864`.
   Jobs 17676645 (gate G3) and 17676646 (GPU tests).
 - **Gate G3: PASS** (`results/vlm/m4/NVIDIA_L40S/g3_gate.json`).
   - Nine configurations, 30 requests per pass (20 image, 10 text). Every
@@ -582,7 +582,7 @@ from the vision encoder.
 
 ## V-026 — GPU tests pass 12 of 12; text-only throughput unchanged; M4 and M5 criteria met
 
-- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `4a0b388`.
+- **When / where:** 2026-12-26, preemptible queue, NVIDIA L40S, commit `4a0b388`.
   Jobs 17680304 (GPU tests) and 17680305 (text throughput).
 - **GPU tests:** 12 passed, including both lazy-mode variants that stopped on
   a precondition in V-024. 200 random requests again all identical to the
@@ -600,13 +600,13 @@ from the vision encoder.
   trees use the same backend) but it is a regression check on this backend
   only, not a statement about the FlashInfer path, and absolute throughput
   in experiments E1 to E6 will be low for the same reason.
-- **Mishap:** on the PACE gates clone I moved `results/vlm/m4` and `m5` aside
+- **Mishap:** on the cluster's gates clone I moved `results/vlm/m4` and `m5` aside
   before pulling although they held tracked files; restored with
   `git checkout`. No data lost (the raw copies are in scratch).
 
 ## V-027 — FlashInfer added to the `vlm` environment; gate G3 on it fails only on the strict tie to G2
 
-- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `d9192d0`,
+- **When / where:** 2026-12-26, preemptible queue, NVIDIA L40S, commit `d9192d0`,
   job 17683124. Files: `results/vlm/m4/NVIDIA_L40S/flashinfer_attempt1/`.
 - **Why:** V-026 showed the server was on the PyTorch fallback backend. The
   plan says benchmarks wait for FlashInfer. Installed the pinned
@@ -632,7 +632,7 @@ from the vision encoder.
 
 ## V-028 — gate G3 passes on FlashInfer; experiment E1 ran (our engine)
 
-- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `1ce118d`.
+- **When / where:** 2026-12-26, preemptible queue, NVIDIA L40S, commit `1ce118d`.
   Jobs 17683762 (gate G3, `G2_RULE=near_tie`) and 17683766 (E1).
 - **Gate G3 on FlashInfer: PASS.** Baseline versus G2: 19 of 20 identical, the
   one difference (`p05` step 54) accepted as a measured near-tie, none
@@ -652,7 +652,7 @@ from the vision encoder.
 
 ## V-029 — E4 and E6 invalid: two jobs on one node shared a server port
 
-- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `1ce118d`.
+- **When / where:** 2026-12-26, preemptible queue, NVIDIA L40S, commit `1ce118d`.
   Jobs 17684244 (E2), 17684245 (E3), 17684246 (E4), 17684247 (E5),
   17684248 (E6), submitted together.
 - **What happened:** E4 (14:25:53 to 14:53:50 UTC) and E6 (14:40:51 to
@@ -679,7 +679,7 @@ from the vision encoder.
 
 ## V-030 — first E2 and E3 runs: steady-state check fails at low rates, and no image mix saturates
 
-- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `1ce118d`,
+- **When / where:** 2026-12-26, preemptible queue, NVIDIA L40S, commit `1ce118d`,
   jobs 17684244 (E2) and 17684245 (E3). Files moved to
   `results/vlm/short_window/`.
 - **What was seen:** every request completed in every point, but 16 of 22 E2
@@ -708,7 +708,7 @@ from the vision encoder.
 
 ## V-031 — first E5 run: a prefix-cache hit still runs the encoder unless lazy mode is on
 
-- **When / where:** 2026-12-26, PACE `embers`, NVIDIA L40S, commit `1ce118d`,
+- **When / where:** 2026-12-26, preemptible queue, NVIDIA L40S, commit `1ce118d`,
   job 17684247. Files: `results/vlm/E5/NVIDIA_L40S/ours-mm/`. All six points
   valid.
 - **Same image, new question, image first:** the repeat reuses 1,072 of 1,107
@@ -738,7 +738,7 @@ from the vision encoder.
 
 ## V-032 — reruns: two experiments ran out of images, and vLLM refused the image-size points
 
-- **When / where:** 2026-12-27, PACE `embers`, NVIDIA L40S, commit `19558f6`
+- **When / where:** 2026-12-27, preemptible queue, NVIDIA L40S, commit `19558f6`
   (E2, E3, E4, E6) and `6a55922` (E5). Jobs 17696619 (E2), 17696620 (E3),
   17696621 (E4), 17696622 (E6), 17696677 (E5), and 17717902 (E2's automatic
   continuation). No server log contains a bind error; every job had its own
@@ -851,7 +851,7 @@ from the vision encoder.
 
 ## V-036 — server defect: under overload the encoder ran ahead of prefill and the GPU ran out of memory
 
-- **When / where:** 2026-12-27, PACE `embers`, NVIDIA L40S (44.5 GiB), commit
+- **When / where:** 2026-12-27, preemptible queue, NVIDIA L40S (44.5 GiB), commit
   `e4845cf`, jobs 17738103 (E2) and 17738104 (E4). Files:
   `results/vlm/encoder_oom/`.
 - **Symptom.** E2 `img50_r12` (half the requests carry a new image, 12

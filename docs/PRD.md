@@ -66,7 +66,7 @@ Every component is labeled *author-written* or *assistant-written*. A phase is n
 | **Forking or vendoring the engine** | It is consumed as a pinned dependency. Changes to it are small, upstreamed, and enumerated in §6. |
 | **Replacing the engine's HTTP server** | It stays a single-request reference path, as its README already scopes it (`README.md:144`). The production surface lives here. |
 | **SQL / relational persistence** | Deliberately out of scope. Not in the hot path, and nothing in this project's claim set depends on it. One legitimate non-hot-path use exists — persisting benchmark runs for cross-session comparison — and even that is a CSV/JSON directory first, matching `bench/harness.py:187-202`. Revisit only if run comparison becomes genuinely painful. |
-| **Kubernetes as a required phase** | Target hardware is GT PACE Phoenix under Slurm. K8s + a cache-aware inference gateway (llm-d, Gateway API Inference Extension) is a *late optional* phase, evaluated on systems depth alone. See §5, Tier 4. |
+| **Kubernetes as a required phase** | Target hardware is a shared GPU cluster under Slurm. K8s + a cache-aware inference gateway (llm-d, Gateway API Inference Extension) is a *late optional* phase, evaluated on systems depth alone. See §5, Tier 4. |
 | **Multi-GPU tensor parallelism** | Different problem (intra-model sharding). This project is inter-request systems work. Would dilute the claim set. |
 | **Beating vLLM on absolute throughput** | Not achievable and not the claim. Fairness of any vLLM comparison is a benchmark-methodology question, handled there. |
 
@@ -159,9 +159,9 @@ Stated here as PRD-level constraints; each gets a full ADR with alternatives.
 
 **C3 — The custom CUDA kernel is not in the paged path.** Say it before being asked. `kernels/bindings.cpp:29-31` has no stride, block-table, or block-size arguments — a paged cache is inexpressible across that ABI. The custom kernel becomes the *single-replica, contiguous-cache reference path*. This is the honest cost of C2.
 
-**C4 — Two paged-attention implementations, both shipped.** A pure-PyTorch block-gather path written by the author (correctness oracle, hand-written reference implementation, ~150 lines) and FlashInfer as the fast path behind the same interface. Benchmarked against each other. This yields an honest A/B, a fallback if FlashInfer will not build on PACE, and a real answer to *"why did you use a library here."*
+**C4 — Two paged-attention implementations, both shipped.** A pure-PyTorch block-gather path written by the author (correctness oracle, hand-written reference implementation, ~150 lines) and FlashInfer as the fast path behind the same interface. Benchmarked against each other. This yields an honest A/B, a fallback if FlashInfer will not build on the cluster, and a real answer to *"why did you use a library here."*
 **Attribution, fixed wording:** *integrated FlashInfer's paged-attention kernels behind a pluggable attention backend; wrote a PyTorch reference implementation as the correctness oracle.* Never "wrote a paged kernel."
-✅ **Verified 2026-07-31** against `flashinfer-python==0.6.16` source on PACE (`ARCHITECTURE.md:§2.3.1`). The block layout and `page_size=16` choice were correct; the page-addressing metadata was not — FlashInfer uses a CSR triple (`kv_indptr`/`kv_indices`/`kv_last_page_len`), not a padded `block_tables` matrix. Corrected in `BatchMeta`. The mismatch cost an adapter, not a redesign, which is the outcome C2's seam was chosen to produce.
+✅ **Verified 2026-07-31** against `flashinfer-python==0.6.16` source on the cluster (`ARCHITECTURE.md:§2.3.1`). The block layout and `page_size=16` choice were correct; the page-addressing metadata was not — FlashInfer uses a CSR triple (`kv_indptr`/`kv_indices`/`kv_last_page_len`), not a padded `block_tables` matrix. Corrected in `BatchMeta`. The mismatch cost an adapter, not a redesign, which is the outcome C2's seam was chosen to produce.
 
 **C5 — Block layout: `[num_blocks, block_size, n_kv_heads, head_dim]`, block size 16 to start.** Block-contiguous, cheap append. The engine's per-token whole-cache transpose (`engine/components_gpu.py:153-154`, ~67 MB/token at kv_seq 2048 per `BENCHMARKS.md:149`) exists because a layout mismatch forces a *whole-cache* copy; a paged kernel reading block tables directly performs no gather and no transpose. Paging dissolves the problem rather than optimizing it. Block size is a tunable and should be swept, not asserted.
 
@@ -177,28 +177,28 @@ Stated here as PRD-level constraints; each gets a full ADR with alternatives.
 
 **Consequence of the late-August freeze — recorded here because it changes the goal set, not just the schedule.** Roughly four weeks. Tier 1 does not fit in four weeks, and Tier 1 does not contain prefix-aware routing (Tier 2). G5 and the routing half of C7's claim-set split are therefore **not** freeze-date deliverables under any honest reading. The phase plan will carry two cut lines — a freeze-date bullet set and a fall-rolling bullet set — rather than one plan aimed at full completion. G1–G3 plus G6 are the realistic freeze-date target; G4 and G5 are fall work.
 
-**O1 — PACE GPU concurrency. ~~Blocks all routing work.~~ RESOLVED 2026-07-31, measured on the cluster.**
+**O1 — Cluster GPU concurrency. ~~Blocks all routing work.~~ RESOLVED 2026-07-31, measured on the cluster.**
 
-The runbook's "one A100, 4 hours" (`docs/PACE_RUNBOOK.md:24-32`) is **not a policy ceiling**. It is an artifact of using the `interactive-cpu2` partition, whose `interactive-gpu` QOS caps at `gres/gpu=2, MaxJobsPU=1`. Using the `gpu-*` partitions under the `inferno` QOS instead:
+The runbook's "one A100, 4 hours" (`docs/CLUSTER_RUNBOOK.md:24-32`) is **not a policy ceiling**. It is an artifact of using the `interactive-cpu2` partition, whose `interactive-gpu` QOS caps at `gres/gpu=2, MaxJobsPU=1`. Using the `gpu-*` partitions under the standard (billed) QOS instead:
 
 | Fact | Value | Source |
 |---|---|---|
-| Max concurrent GPUs per user | **32** (`inferno` QOS `MaxTRESPU=cpu=6000,gres/gpu=32`) | `sacctmgr show qos` |
-| Max jobs per user | 500 submitted / 250000 queued (`inferno`) | `sacctmgr show qos` |
+| Max concurrent GPUs per user | **32** (standard billed QOS, `MaxTRESPU=cpu=6000,gres/gpu=32`) | `sacctmgr show qos` |
+| Max jobs per user | 500 submitted / 250000 queued (standard billed QOS) | `sacctmgr show qos` |
 | Wall time, all `gpu-*` partitions | **3-00:00:00** (3 days) | `scontrol show partition` |
 | Single-node GPU counts | `gpu-a100`: 2/node, **one node with 8**; `gpu-h100`: **8/node** (4 nodes); `gpu-h200`: **8/node** (12 nodes); `gpu-l40s`: **8/node** (10 nodes); `gpu-v100`: 2/node; `gpu-rtx6000`: 4/node | `sinfo -o "%P %l %G"` |
-| QOS available to the account | `inferno` (charged), `embers` (free, preemptible, `MaxWall=08:00:00`, `MaxJobsPU=50`) | `sacctmgr show assoc` |
-| SU balance | **999.93** available, 0.00 reserved | `pace-quota` |
+| QOS available to the account | a standard (billed) QOS and a preemptible QOS (`MaxWall=08:00:00`, `MaxJobsPU=50`) | `sacctmgr show assoc` |
+| SU balance | **999.93** available, 0.00 reserved | the cluster's quota tool |
 | Relative GPU-hour cost | A100 = 10261, **H100/H200 = 24940 (2.43× A100)**, L40S = 8030 (0.78× A100) | `TRESBillingWeights` per partition |
 
 **Consequences — several planning assumptions change:**
 
 1. **Multi-replica routing is fully viable and needs no inter-node networking.** An 8-GPU H200 or L40S node gives 8 genuine, physically separate replicas inside one allocation. MIG partitioning and multi-replica-on-one-GPU are no longer necessary compromises, which removes the benchmark-phrasing problem entirely — "N replicas" means N GPUs, with no asterisk. **G5 is unblocked.**
 2. **The binding constraint on this project is the late-August freeze date, not hardware.** That reverses the assumption this PRD was drafted under.
-3. **A two-QOS workflow is now the plan:** `embers` (free, preemptible, 8h) for development, iteration, and correctness runs; `inferno` (charged) reserved for final published benchmarks. This protects the SU balance without slowing iteration. Preemption under `embers` must be assumed — long runs need checkpointing or must be split.
+3. **A two-QOS workflow is now the plan:** the preemptible QOS (8h cap) for development, iteration, and correctness runs; the standard (billed) QOS reserved for final published benchmarks. This protects the SU balance without slowing iteration. Preemption under the preemptible QOS must be assumed — long runs need checkpointing or must be split.
 4. **L40S is the best value for routing work** — 8 per node, 0.78× the A100 SU rate, and routing/scheduling results are about *scheduling behavior*, not peak FLOPs. Reserve H100/H200 (2.43× cost) for results where absolute throughput is the claim.
 5. **H100/H200/L40S require the CUDA-arch fix.** `scripts/build_kernels.sh:10` hardcodes `-DCMAKE_CUDA_ARCHITECTURES=80`. H100/H200 are sm_90, L40S is sm_89. This promotes the "nice to have" CUDA-arch parameterization in §6 to **prerequisite** for any non-A100 run.
-6. ⚠️ **Absolute SU burn rate is unverified.** Only two prior jobs exist in the 30-day window (both `gpu-a100`, `inferno`, ~7.6 min, 1 GPU), and the balance reads 999.93 — consistent with roughly 0.28 SU per A100-GPU-hour, but that derivation assumes the balance started at exactly 1000.00 and is a two-sample inference. The **ratios** above are read directly from `TRESBillingWeights` and are reliable. Calibrate the absolute rate with one short instrumented job (record balance before/after) before committing to a multi-GPU benchmark budget.
+6. ⚠️ **Absolute SU burn rate is unverified.** Only two prior jobs exist in the 30-day window (both `gpu-a100`, standard billed QOS, ~7.6 min, 1 GPU), and the balance reads 999.93 — consistent with roughly 0.28 SU per A100-GPU-hour, but that derivation assumes the balance started at exactly 1000.00 and is a two-sample inference. The **ratios** above are read directly from `TRESBillingWeights` and are reliable. Calibrate the absolute rate with one short instrumented job (record balance before/after) before committing to a multi-GPU benchmark budget.
 
 **Still open:** whether MIG is enabled (irrelevant now that whole GPUs are available, but worth a `nvidia-smi -L` when first on a node), and real queue-wait distributions per partition — `gpu-h200` and `gpu-l40s` showed several `allocated`/`drained` nodes, so contention is real even though capacity exists.
 
@@ -208,7 +208,7 @@ The runbook's "one A100, 4 hours" (`docs/PACE_RUNBOOK.md:24-32`) is **not a poli
 
 **O4 — Confirmation on C4.** The two-implementation paged-attention plan is my recommendation, not a settled decision. It is the single largest scope call in the project.
 
-**O5 — Does the engine's `weights/` directory contain the Llama 3.2 1B checkpoint locally, and is HF gating going to be a per-machine friction point?** `docs/PACE_RUNBOOK.md:164`: *"Weights are HF-gated. If `weights/` is missing, `huggingface-cli login` then re-download."* Affects CI design and whether correctness tests can run without weights.
+**O5 — Does the engine's `weights/` directory contain the Llama 3.2 1B checkpoint locally, and is HF gating going to be a per-machine friction point?** `docs/CLUSTER_RUNBOOK.md:164`: *"Weights are HF-gated. If `weights/` is missing, `huggingface-cli login` then re-download."* Affects CI design and whether correctness tests can run without weights.
 
 ---
 

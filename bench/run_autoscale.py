@@ -11,7 +11,7 @@ that follows. So both numbers are reported for every arm:
 - SLO attainment over the whole profile, and inside the spike alone;
 - GPU-seconds: the integral of replicas over time, counting STARTING replicas
   (they are already paid for) and stopping ones until they exit;
-- cost per 1M output tokens at a stated $/GPU-hour (nothing is billed; the
+- cost per 1M output tokens at a stated $/GPU-hour (the rate is nominal; the
   number is for comparing arms in the unit inference companies use).
 
     python -m bench.run_autoscale --url http://127.0.0.1:8600 --label queue \\

@@ -18,7 +18,7 @@ SILENT — they produce a plausible number, not an error:
        allocations measures node assignment, not the code change. Fixed by
        recording allocation identity and REFUSING to render such comparisons.
 
-  R13  Benchmark preempted under the `embers` QOS. `embers` is free but
+  R13  Benchmark preempted under the `embers` QOS. `embers` is
        preemptible with an 8h cap; a preempted run truncates its measurement
        window into something indistinguishable from a completed short run.
        Fixed by recording QOS and rejecting `embers` for published numbers.
@@ -63,7 +63,7 @@ __all__ = [
 
 # QOS values whose runs may back a published number.
 #
-# `embers` is deliberately absent. It is free and preemptible; a preemption
+# `embers` is deliberately absent. It is preemptible; a preemption
 # mid-run silently truncates the measurement window (R13). Develop on embers,
 # publish from inferno.
 PUBLISHABLE_QOS = frozenset({"inferno"})

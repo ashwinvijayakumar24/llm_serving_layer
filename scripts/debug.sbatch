@@ -1,6 +1,6 @@
 #!/bin/bash
 # Short diagnostic: one request through the real stack, every layer printed.
-# Lives in the repo rather than /tmp because PACE has several login nodes and a
+# Lives in the repo rather than /tmp because the cluster has several login nodes and a
 # file written on one is not visible from another.
 #SBATCH --job-name=dbg
 #SBATCH --account=paceship-simpliearn

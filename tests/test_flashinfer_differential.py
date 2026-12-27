@@ -68,7 +68,7 @@ nothing individually exceeded tolerance.
 
 RUNNING IT
 
-    # on PACE, on a real GPU, with flashinfer installed:
+    # on the cluster, on a real GPU, with flashinfer installed:
     REQUIRE_GPU=1 pytest tests/test_flashinfer_differential.py -v -s
 """
 

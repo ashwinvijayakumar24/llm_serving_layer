@@ -134,7 +134,7 @@ class ProcessOrchestrator:
 
     A slot is usually a GPU index, passed to the child as CUDA_VISIBLE_DEVICES.
     Several slots may name the same GPU (`slots=["0","0","0","0"]`) to run small
-    replicas side by side on one large GPU. That is how the $0 variant gets a
+    replicas side by side on one large GPU. That is how the Slurm variant gets a
     multi-replica fleet out of a 1-GPU Slurm job; the replicas then share the
     GPU's compute, which the write-up must say.
 

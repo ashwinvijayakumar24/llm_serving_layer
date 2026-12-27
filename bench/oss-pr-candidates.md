@@ -63,7 +63,7 @@ Category definitions:
 Entries OSS-001..003 were first hit while wiring the harness's vLLM launch command
 and startup-log parsing (2026-10-08), before any GPU run. Their evidence is the
 source at the pinned commit; the runtime log line will be captured on the first
-PACE launch and the status moved to "repro confirmed" only then.
+cluster launch and the status moved to "repro confirmed" only then.
 
 ### OSS-001 — Deprecation message tells users to run `vllm server`; the subcommand is `vllm serve`
 
@@ -74,7 +74,7 @@ PACE launch and the status moved to "repro confirmed" only then.
   1. `python -m vllm.entrypoints.openai.api_server --model <path>`
 - **Expected:** a DeprecationWarning pointing at the replacement, `vllm serve`.
 - **Actual:** the warning says "Please use `vllm server` instead." (`vllm/entrypoints/openai/api_server.py:51-55`). The CLI subcommand is named `serve` (`vllm/entrypoints/cli/serve.py:49`); `vllm server` would fail with an invalid-choice error. Elsewhere vLLM's own messages use the correct name (`vllm/entrypoints/grpc_server.py:22`).
-- **Evidence:** source at the pinned commit (lines above). Runtime, 2026-10-10 on the PACE vLLM 0.31.0 env: `python -W always -m vllm.entrypoints.openai.api_server --help` prints "…may be removed in a future release. Please use `vllm server` instead." — `results/xengine/_env/oss/vllm_dep_main.txt` line 32.
+- **Evidence:** source at the pinned commit (lines above). Runtime, 2026-10-10 on the cluster's vLLM 0.31.0 env: `python -W always -m vllm.entrypoints.openai.api_server --help` prints "…may be removed in a future release. Please use `vllm server` instead." — `results/xengine/_env/oss/vllm_dep_main.txt` line 32.
 - **Upstream search done?** not needed, already fixed.
 - **Proposed fix:** one-word change, `vllm server` → `vllm serve`.
 - **Status:** fixed upstream; `main` at 741eb6c says `vllm serve`.
@@ -127,12 +127,12 @@ PACE launch and the status moved to "repro confirmed" only then.
 
 - **Engine + version:** vLLM 0.31.0 (pip) — source read at commit `db9527a4`
 - **Category:** confusing error
-- **Found while:** reproducing OSS-001 on the PACE login node (no GPU), where reading `--help` is the natural first step before writing a Slurm script.
+- **Found while:** reproducing OSS-001 on the cluster login node (no GPU), where reading `--help` is the natural first step before writing a Slurm script.
 - **Repro steps:**
   1. On a CPU-only host with vLLM 0.31.0 installed: `vllm serve --help`
 - **Expected:** the help text. Printing CLI help needs no device.
 - **Actual:** exit code 1 with `RuntimeError: Failed to infer device type, please set the environment variable VLLM_LOGGING_LEVEL=DEBUG …`. Building the parser computes each config field's default by calling its `default_factory` (`vllm/engine/arg_utils.py:335-345`, reached from `add_cli_args` at `:1585` / `:3139`), which constructs `DeviceConfig`, whose `__post_init__` auto-detects the platform and raises when none is found (`vllm/config/device.py:47-59`). The message suggests a logging setting rather than saying a GPU or `--device` is required, and it fires for `--help`.
-- **Evidence:** `results/xengine/_env/oss/vllm_serve_help.txt` (full traceback, PACE login node, 2026-10-10); same failure for `python -m vllm.entrypoints.openai.api_server --help` in `vllm_dep_main.txt`.
+- **Evidence:** `results/xengine/_env/oss/vllm_serve_help.txt` (full traceback, cluster login node, 2026-10-10); same failure for `python -m vllm.entrypoints.openai.api_server --help` in `vllm_dep_main.txt`.
 - **Upstream search done?** yes (2026-12-15). Same root cause as the open RFC https://github.com/vllm-project/vllm/issues/56727, which covers it as startup cost and does not mention the GPU-less crash.
 - **Proposed fix:** compute help-text defaults without running device detection (e.g., skip `__post_init__` side effects when only rendering defaults, or make `device_type` resolution lazy), and reword the error to name the cause ("no supported accelerator found; pass `--device`").
 - **Status:** reproduced on vLLM 0.35.0 (`results/xengine/_env/oss/latest/vllm_0.35.0_serve_help.txt`). Reported on that RFC instead of as a separate issue: https://github.com/vllm-project/vllm/issues/56727#issuecomment-7758526155

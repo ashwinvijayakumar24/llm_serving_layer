@@ -11,7 +11,7 @@ is that a result recorded here never has to be re-run just to remember it.
 |---|---|
 | 0 — decisions (ADR-025, SPEC) | done 2026-10-08 |
 | 1 — harness, renderer, docs, source notes (local, CPU-tested) | done 2026-10-08 (870 CPU tests pass) |
-| 2 — vLLM/SGLang env setup on PACE | done 2026-10-09: envs + pilot job 13918362 passed (H200) |
+| 2 — vLLM/SGLang env setup on the cluster | done 2026-10-09: envs + pilot job 13918362 passed (H200) |
 | 3 — runs (W1–W4, ≥3 reps, + W5 appendix) | done 2026-10-10: W1 13931401, W2 13931402, W3 13931403, W4 v2 13933751 (W4 v1 13931404 superseded) |
 | 4 — analysis + BENCHMARKS.md | done 2026-10-10: data verified against artifacts (143 claims, 8 fixed; `VERIFICATION.md`); per-finding mechanism status stated; F-004/F-006/F-007 located in code and reproduced on CPU |
 
@@ -19,7 +19,7 @@ is that a result recorded here never has to be re-run just to remember it.
 
 ### 2026-10-08
 - Scoped the study: Llama-3.2-1B fp16 (our engine only supports 1B), greedy,
-  one frozen SLO from our P2 calibration, all engines on one PACE node per job.
+  one frozen SLO from our P2 calibration, all engines on one cluster node per job.
 - Decided to supersede ADR-013 with ADR-025: raw numbers are published only
   alongside an attribution of the gap; vLLM/SGLang runs with features disabled
   are diagnostics of those engines, never the comparison baseline.
@@ -63,25 +63,25 @@ is that a result recorded here never has to be re-run just to remember it.
 - OSS candidates OSS-001..003 logged (vLLM deprecation message names a
   nonexistent `vllm server` command; missing space in a warning; auto-derived
   scheduler limits never logged). Status: candidate until seen at runtime.
-- PACE: checkout fast-forwarded to main (an untracked `results/p5_blend/` that
+- Cluster: checkout fast-forwarded to main (an untracked `results/p5_blend/` that
   was byte-identical to the committed copy was moved to
-  `~/ps-simpliearn-0/p5_blend_untracked_backup_20261008`, not deleted).
+  `$STORE/p5_blend_untracked_backup_20261008`, not deleted).
   `llm` env has every harness dependency except matplotlib, so charts are drawn
   locally after syncing results.
 
 ### 2026-10-09
-- PACE envs installed cleanly (no pip errors or conflicts):
+- Cluster envs installed cleanly (no pip errors or conflicts):
   vLLM 0.31.0 + torch 2.13.0+cu130 + flashinfer 0.7.0.post1;
   SGLang 0.5.21 + torch 2.13.0+cu130 + flashinfer 0.6.18. Record:
-  `results/xengine/_env/engine_versions.txt` on PACE.
-- Pilot submitted: job 13910146, embers QOS, H200/H100, W1 points 1 and 16,
+  `results/xengine/_env/engine_versions.txt` on the cluster.
+- Pilot submitted: job 13910146, preemptible QOS, H200/H100, W1 points 1 and 16,
   arms ours/vllm/sglang, 1 rep, into `results/xengine_pilot/` (setup check only,
   not reported as results).
 
 - Pilot attempt 1 (job 13910146) landed on a V100 because the pilot asked for an
   untyped GPU; the sbatch sm_80 guard stopped it after 1m41s. Fixed by keeping
   the H200 request and only switching QOS.
-- Pilot attempt 2 (job 13918362, embers, H200 node atl1-1-02-012-23-0, driver
+- Pilot attempt 2 (job 13918362, preemptible QOS, H200 node atl1-1-02-012-23-0, driver
   615.71.09) waited ~5.5 h in queue, then ran 20 min. All 6 artifacts valid.
   **Setup checks passed:** ours on FlashInfer (pre-flight + log); vLLM on
   FLASH_ATTN, SGLang on FA3; versions recorded; per-request usage read.
@@ -105,7 +105,7 @@ is that a result recorded here never has to be re-run just to remember it.
 - Pilot numbers are single-rep setup checks on a preemptible QOS and are **not**
   results; they are kept in `results/xengine_pilot/` only as setup evidence.
 
-- Full matrix submitted on inferno (user approved): W1 13931401, W2 13931402,
+- Full matrix submitted on the standard (billed) QOS (user approved): W1 13931401, W2 13931402,
   W3 13931403, W4 13931404 (1×H200 each; W1 and W2 also run the W5 int8 cells).
 - Two pre-start fixes pushed while the jobs were queued:
   (1) in-job `make render` now writes an untracked copy under
@@ -114,17 +114,17 @@ is that a result recorded here never has to be re-run just to remember it.
   pool, because ours derives a larger pool (4.44M tokens) than vLLM can allocate
   (4.08M) and copying it would fail vLLM's startup.
 - **Provenance note for W1 (13931401):** the job started 22:51:15 EDT at
-  `614cd1a`; the PACE checkout was fast-forwarded to `3a91fd7` at 22:52:32. Only
+  `614cd1a`; the cluster checkout was fast-forwarded to `3a91fd7` at 22:52:32. Only
   the first arm (`ours`) had started, and its process loaded `614cd1a`; all later
   W1 arms run `3a91fd7`. The diff between the two commits touches only
   matched-arm pool resolution (`run.py:resolve_kv_pool_tokens`,
   `engines.py` vLLM matched flags) and tests, which the `ours` arm does not
   execute. The `ours` artifacts nevertheless record `3a91fd7` because the SHA is
-  read at write time. Rule adopted: no PACE checkout changes while jobs run.
+  read at write time. Rule adopted: no cluster checkout changes while jobs run.
 
 ## Measured results
 
-All rows: NVIDIA H200, inferno QOS, Llama-3.2-1B-Instruct fp16, greedy,
+All rows: NVIDIA H200, standard (billed) QOS, Llama-3.2-1B-Instruct fp16, greedy,
 512-token prompts / 128-token outputs (W1, closed loop), 3 reps per cell,
 repo `3a91fd7` clean. Values are cell means from `docs/xengine/BENCHMARKS.md`.
 
@@ -163,6 +163,6 @@ were cut by the time limit.
 
 ## Open questions / decisions pending
 
-- vLLM 0.31.0 targets CUDA 13.0 in source (docs say 12.9); PACE module is
+- vLLM 0.31.0 targets CUDA 13.0 in source (docs say 12.9); the cluster module is
   cuda/12.9.1 — may need a cu129 wheel. Resolve at env setup.
 - Our KV pool knob for W4 is `SERVING_KV_BLOCKS` (no `serving/` change needed).

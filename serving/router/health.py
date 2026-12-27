@@ -332,7 +332,7 @@ class ReplicaPool:
     Clock and RNG are INJECTED. Not for tidiness — a ramp-in test that had to
     sleep 30 real seconds would not be run, and a jitter test against an unseeded
     global RNG asserts nothing. Both are the difference between §9.3 being
-    implemented and §9.3 being tested (R21: this is all pure logic, so PACE queue
+    implemented and §9.3 being tested (R21: this is all pure logic, so cluster queue
     time never blocks it).
 
     `on_quarantine` is how policy state gets purged. The pool does not import a

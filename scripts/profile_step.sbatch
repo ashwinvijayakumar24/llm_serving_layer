@@ -1,6 +1,6 @@
 #!/bin/bash
 # Phase 0.4 step-time profile on 1 GPU, 1B and 8B. The artifact names the GPU.
-# Always request a TYPED gpu: a generic gpu:1 lets PACE's submit plugin add the
+# Always request a TYPED gpu: a generic gpu:1 lets the cluster's submit plugin add the
 # V100 partition (job 17081746 landed on a V100). L40S allows <= 4 CPUs/GPU.
 #   sbatch --partition=gpu-h200 --gres=gpu:h200:1 scripts/profile_step.sbatch
 #   sbatch --partition=gpu-l40s --gres=gpu:l40s:1 --cpus-per-task=4 scripts/profile_step.sbatch

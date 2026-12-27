@@ -3,7 +3,7 @@ Routing policy tests. CPU ONLY, MOCK REPLICAS, no GPU, no network, no HTTP.
 
 That is a design property, not a convenience. The routing policy is pure logic
 (docs/RISK_REGISTER.md R21): multi-process GPU orchestration under Slurm is
-fiddly and PACE queue time is real, so the policy is built and validated against
+fiddly and cluster queue time is real, so the policy is built and validated against
 mock replicas — counters in a dict — and queue time never blocks router work.
 
 A "replica" in this file is a `ReplicaView` plus an integer. Nothing here loads

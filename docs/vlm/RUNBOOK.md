@@ -1,10 +1,10 @@
-# Runbook: vision-language serving on PACE
+# Runbook: vision-language serving on the cluster
 
 How to rebuild everything the vision work needs on the cluster and rerun each
-step. Cluster rules (free `embers` queue only, named GPU types, no heavy work on
+step. Cluster rules (preemptible queue only, named GPU types, no heavy work on
 the login node) are the same as for the rest of the repository.
 
-Paths below use `STORE=$HOME/ps-simpliearn-0`.
+Paths below use `$STORE`, the project storage directory on the cluster.
 
 ## M0: environment, assets, reference
 

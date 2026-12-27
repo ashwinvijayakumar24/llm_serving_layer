@@ -23,7 +23,7 @@ here is finding out why.
 ## Results
 
 Each row links to its evidence. Most second-stage numbers are single runs on a
-free, preemptible cluster queue; see [limits](#limits).
+preemptible cluster queue; see [limits](#limits).
 
 | What I built | What it did | Evidence |
 |---|---|---|
@@ -226,7 +226,7 @@ an early run skipped every test and still reported success.
 
 ## Limits
 
-- Second-stage results ran on a free queue that can preempt jobs, mostly once per
+- Second-stage results ran on a queue that can preempt jobs, mostly once per
   setting. One setting moved by 7 points between identical runs, so small
   differences are not findings.
 - The 8B weights are an ungated mirror of Meta's, not a direct download.

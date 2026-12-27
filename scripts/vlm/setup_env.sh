@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the two Python environments the vision work needs on PACE.
+# Build the two Python environments the vision work needs on the cluster.
 #
 #   vlm        our server, the Hugging Face reference, the test suite
 #   vlm-vllm   the vLLM server only (it pins its own torch)
@@ -13,11 +13,11 @@
 # image-processor code. torchvision is required: transformers 5.x refuses to
 # construct the SmolVLM image processor without it (docs/vlm/FINDINGS.md V-004).
 #
-# Run on a PACE LOGIN node (it only downloads and installs):
+# Run on a cluster LOGIN node (it only downloads and installs):
 #   bash scripts/vlm/setup_env.sh            # both
 #   bash scripts/vlm/setup_env.sh vlm        # one
 #
-# Never rerun this while a job is using the environment (PACE_INSTRUCTIONS rule 6).
+# Never rerun this while a job is using the environment (cluster instructions, rule 6).
 
 set -euo pipefail
 

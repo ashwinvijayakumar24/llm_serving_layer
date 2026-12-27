@@ -66,7 +66,7 @@ Benchmarked head-to-head at matched sequence lengths. Attribution wording is fix
 **Alternatives considered**
 
 - **Write a paged-attention CUDA kernel (ARCHITECTURE §10/A3).** Rejected. It is the longest pole in the project for the smallest signal: the marginal claim is "can write a *second*, harder CUDA kernel," in a lane this project explicitly deprioritizes, at the cost of the phase that carries the actual claim set. It is also not an extension of existing work — the ABI (`kernels/bindings.cpp:29-31`) and the batch-less `Q` shape (`attention_decode.cu:30-32`) mean starting over. And the failure mode is bad: a subtly wrong paged kernel produces plausible text, so debugging it competes for the same attention as the scheduler. **[inference]** The honest cost accounting is that this trade buys ~20 hours of scheduler work with ~20 hours of kernel work that duplicates an answered question.
-- **FlashInfer only, no PyTorch reference.** Rejected. Three separate losses. (a) No oracle: with FlashInfer as the only paged path, a divergence cannot be attributed between the allocator, the block tables, and the kernel. (b) No fallback: FlashInfer's build on PACE is unverified, and a build failure would block the entire project's critical path. (c) No answer to *"why did you use a library here?"* other than "it was there" — whereas having written the reference makes the layout contract something the author can defend cold.
+- **FlashInfer only, no PyTorch reference.** Rejected. Three separate losses. (a) No oracle: with FlashInfer as the only paged path, a divergence cannot be attributed between the allocator, the block tables, and the kernel. (b) No fallback: FlashInfer's build on the cluster is unverified, and a build failure would block the entire project's critical path. (c) No answer to *"why did you use a library here?"* other than "it was there" — whereas having written the reference makes the layout contract something the author can defend cold.
 - **PyTorch reference only, no FlashInfer.** Rejected as the plan, retained as the explicit Phase 1 cut (the phase plan §4). The memory claim (S1) does not depend on FlashInfer at all; the throughput headroom and the library-vs-hand-written A/B do.
 - **`torch.nn.functional.scaled_dot_product_attention` over a materialized contiguous cache, with paging only in the allocator.** Rejected. It reintroduces exactly the whole-cache copy that ADR-005 eliminates, and it makes the "paged attention" claim false — the paging would be bookkeeping with no kernel behind it.
 
@@ -363,7 +363,7 @@ Submodule specifically, rather than a published package, because the compiled `.
 **Consequences**
 
 - Every seam change is a two-repo change plus a pin bump. This is the direct reason ADR-004 refuses to design the protocol twice.
-- Contributors (and CI) must remember `--recurse-submodules`, and CI must build the kernel or skip GPU tests. Phase 0's DoD requires `pip install -e` + submodule to resolve on a clean PACE allocation (the phase plan §3).
+- Contributors (and CI) must remember `--recurse-submodules`, and CI must build the kernel or skip GPU tests. Phase 0's DoD requires `pip install -e` + submodule to resolve on a clean cluster allocation (the phase plan §3).
 - The engine's existing test suite becomes this project's free regression gate — but only because of ADR-009's additive rule.
 - Every published artifact must record **both** the serving-repo git SHA and the pinned engine SHA/tag (METHODOLOGY §11), because a number is meaningless without knowing which engine produced it.
 - Makes harder: rapid iteration on the seam during Phase 0–1, exactly when the seam is least settled.
@@ -635,7 +635,7 @@ One schema change from the engine's version, and it is not optional: **raw per-r
 
 llm-d and the Gateway API Inference Extension are the current prior art for cache-aware LLM routing at cluster scope, and "did you deploy it on Kubernetes" is a question a reader may ask.
 
-Target hardware is GT PACE Phoenix under **Slurm**, not Kubernetes (PRD §3). PRD §8/O1 (resolved 2026-07-31, measured on the cluster) establishes that up to 32 concurrent GPUs are available under the `inferno` QOS, with 8-GPU single nodes on `gpu-h100`, `gpu-h200`, and `gpu-l40s` — so multi-replica work needs no orchestration layer beyond a launcher on one node.
+Target hardware is a shared GPU cluster under **Slurm**, not Kubernetes (PRD §3). PRD §8/O1 (resolved 2026-07-31, measured on the cluster) establishes that up to 32 concurrent GPUs are available under the standard (billed) QOS, with 8-GPU single nodes on `gpu-h100`, `gpu-h200`, and `gpu-l40s` — so multi-replica work needs no orchestration layer beyond a launcher on one node.
 
 **Decision**
 
@@ -887,15 +887,15 @@ The `test_generate.py` key fix ships in the same phase, restoring the cache-corr
 
 PRD §O3 originally asked whether "N replicas" could honestly mean multiple model instances on one 40 GB A100 (Llama 3.2 1B is ~2.36 GB fp16, `BENCHMARKS.md:161`), or MIG partitions, or genuine multi-GPU. That framing problem is now moot.
 
-PRD §8/O1, **resolved 2026-07-31 with measurements from the cluster**: the runbook's "one A100, 4 hours" (`docs/PACE_RUNBOOK.md:24-32`) is not a policy ceiling — it is an artifact of the `interactive-cpu2` partition, whose `interactive-gpu` QOS caps at `gres/gpu=2, MaxJobsPU=1`. Under the `gpu-*` partitions with the `inferno` QOS: max 32 concurrent GPUs per user, 3-day wall time, and single nodes with 8 GPUs on `gpu-h100` (4 nodes), `gpu-h200` (12 nodes), and `gpu-l40s` (10 nodes). Relative GPU-hour cost from `TRESBillingWeights`: A100 = 10261, H100/H200 = 24940 (2.43× A100), L40S = 8030 (0.78× A100). Also available: `embers` QOS — free, preemptible, `MaxWall=08:00:00`.
+PRD §8/O1, **resolved 2026-07-31 with measurements from the cluster**: the runbook's "one A100, 4 hours" (`docs/CLUSTER_RUNBOOK.md:24-32`) is not a policy ceiling — it is an artifact of the `interactive-cpu2` partition, whose `interactive-gpu` QOS caps at `gres/gpu=2, MaxJobsPU=1`. Under the `gpu-*` partitions with the standard (billed) QOS: max 32 concurrent GPUs per user, 3-day wall time, and single nodes with 8 GPUs on `gpu-h100` (4 nodes), `gpu-h200` (12 nodes), and `gpu-l40s` (10 nodes). Relative GPU-hour cost from `TRESBillingWeights`: A100 = 10261, H100/H200 = 24940 (2.43× A100), L40S = 8030 (0.78× A100). Also available: a preemptible QOS, `MaxWall=08:00:00`.
 
-Separately, the engine documents that absolute numbers are not portable across sessions: its own throughput moved from ~79 to ~60 tok/s across nodes for **identical code**, due to contention and clocks (`BENCHMARKS.md:17`, `docs/PACE_RUNBOOK.md:161`).
+Separately, the engine documents that absolute numbers are not portable across sessions: its own throughput moved from ~79 to ~60 tok/s across nodes for **identical code**, due to contention and clocks (`BENCHMARKS.md:17`, `docs/CLUSTER_RUNBOOK.md:161`).
 
 **Decision**
 
 1. **Replicas are whole, physically separate GPUs inside one allocation.** No MIG, no co-tenancy, no asterisk on the phrase "N replicas" (ARCHITECTURE §1, METHODOLOGY §13).
 2. **Hardware by purpose** (the phase plan §2): `gpu-l40s` (8/node, 0.78× A100 SU) for scheduling and routing results, because those results are about *scheduling behavior*, not peak FLOPs. `gpu-h100`/`gpu-h200` (2.43×) only where absolute throughput is the claim. A100 for continuity with the engine's existing numbers.
-3. **Two-QOS discipline:** `embers` (free, preemptible, 8h) for development, iteration, and correctness runs; `inferno` (charged) for published benchmarks. **No published number comes from an `embers` run** — preemption mid-benchmark would silently truncate a measurement window (METHODOLOGY §13, the phase plan §2).
+3. **Two-QOS discipline:** the preemptible QOS (8h cap) for development, iteration, and correctness runs; the standard (billed) QOS for published benchmarks. **No published number comes from a preemptible-QOS run** — preemption mid-benchmark would silently truncate a measurement window (METHODOLOGY §13, the phase plan §2).
 4. **Cross-session comparisons are forbidden by default.** Every A/B runs back-to-back in a single Slurm allocation, and the allocation/node/QOS identity is recorded in the artifact. A comparison that cannot be run back-to-back is reported as two separate absolute measurements, **not as a delta** (METHODOLOGY §5).
 
 **Alternatives considered**
@@ -904,7 +904,7 @@ Separately, the engine documents that absolute numbers are not portable across s
 - **MIG partitioning.** Rejected for the same reason, plus its availability is unverified (PRD §8 leaves `nvidia-smi -L` as a first-on-node check). Whole GPUs make the question irrelevant.
 - **Multi-node replicas.** Rejected. It would add inter-node networking to the request path for no gain — an 8-GPU node supplies enough replicas — and it would import a class of failure this project has not budgeted for.
 - **H100/H200 for everything.** Rejected on cost: 2.43× the A100 SU rate for results whose claim is scheduling behavior, not FLOPs. **[inference]** L40S is the better instrument for routing work precisely because the interesting variable is the scheduler, not the arithmetic.
-- **Develop on `inferno` for convenience.** Rejected — it burns the SU balance on iteration. The balance reads 999.93 with 0.00 reserved, but the absolute burn rate is a **two-sample inference** from two ~7.6-minute A100 jobs and explicitly should not be budgeted against; the *ratios* from `TRESBillingWeights` are read directly and are reliable. Calibration with one short instrumented job (record `pace-quota` before/after) precedes any multi-GPU budget (PRD §8/O1 item 6, the phase plan §2).
+- **Develop on the standard (billed) QOS for convenience.** Rejected — it burns the SU balance on iteration. The balance reads 999.93 with 0.00 reserved, but the absolute burn rate is a **two-sample inference** from two ~7.6-minute A100 jobs and explicitly should not be budgeted against; the *ratios* from `TRESBillingWeights` are read directly and are reliable. Calibration with one short instrumented job (record the cluster's quota tool output before/after) precedes any multi-GPU budget (PRD §8/O1 item 6, the phase plan §2).
 - **Allow cross-session A/B with a caveat.** Rejected. The engine's own ~25% swing for identical code (`BENCHMARKS.md:17`) shows the effect is larger than most deltas this project will claim. METHODOLOGY §12 lists cross-session A/B as a *silent* threat, and the detection mechanism is mechanical: allocation id in every artifact, and comparisons refuse to render across allocations.
 
 **Consequences**
@@ -913,7 +913,7 @@ Separately, the engine documents that absolute numbers are not portable across s
 - The binding constraint on the project is the **freeze date, not hardware** — which reverses the assumption the PRD was drafted under (PRD §8/O1 item 2).
 - Every A/B must be planned as a single allocation, which constrains run scheduling and means a failed run costs the whole allocation's worth of comparisons.
 - Queue wait is real and excluded from author-hour estimates (the phase plan §0); `gpu-h200` and `gpu-l40s` both showed allocated/drained nodes, so contention exists even though capacity does.
-- `embers` preemption must be assumed during development — long dev runs need checkpointing or splitting (PRD §8/O1 item 3).
+- Preemption on the preemptible QOS must be assumed during development — long dev runs need checkpointing or splitting (PRD §8/O1 item 3).
 - CUDA arch parameterization is **promoted from nice-to-have to prerequisite**: `scripts/build_kernels.sh:10` hardcodes `-DCMAKE_CUDA_ARCHITECTURES=80`; H100/H200 are sm_90 and L40S is sm_89 (PRD §8/O1 item 5, ARCHITECTURE §2.7 item 7).
 - Makes harder: any longitudinal claim across the project's lifetime. Numbers from July and September are not comparable unless re-run.
 

@@ -127,7 +127,7 @@ Two fields carry the whole paged design:
 
 #### 2.3.1 FlashInfer verification — resolved 2026-07-31
 
-`§11` listed FlashInfer's API and layout contract as unverified, and R9 named a layout misunderstanding as a HIGH silent risk. Verified against `flashinfer-python==0.6.16` source on PACE. **The earlier draft of `BatchMeta` was wrong in one respect and right in another.**
+`§11` listed FlashInfer's API and layout contract as unverified, and R9 named a layout misunderstanding as a HIGH silent risk. Verified against `flashinfer-python==0.6.16` source on the cluster. **The earlier draft of `BatchMeta` was wrong in one respect and right in another.**
 
 | Design element | Verdict |
 |---|---|

@@ -25,7 +25,7 @@ from serving.metrics.artifact import (
 def make_provenance(**overrides):
     base = dict(
         timestamp_utc="2026-07-31T20:00:00+00:00",
-        hostname="atl1-1-02-018-33-0.pace.gatech.edu",
+        hostname="atl1-1-02-018-33-0.cluster.example.edu",
         platform="Linux-5.14",
         slurm_job_id="11577991",
         slurm_node="atl1-1-02-018-33-0",
@@ -99,7 +99,7 @@ def test_unregistered_metric_rejected():
 
 def test_embers_qos_is_not_publishable():
     """
-    `embers` is free and preemptible. A preempted run truncates its measurement
+    `embers` is preemptible. A preempted run truncates its measurement
     window into something that looks exactly like a completed short run.
     """
     ok, reasons = make_provenance(slurm_qos="embers").is_publishable()

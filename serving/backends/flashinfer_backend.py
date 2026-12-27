@@ -18,7 +18,7 @@ rather than an approximation, and it is what retires R9.
 EVERY API DETAIL BELOW WAS READ OUT OF THE INSTALLED SOURCE
 -----------------------------------------------------------
 Verified against ``flashinfer-python==0.6.16``
-(``_build_meta.py``: ``__git_version__ = 8da13a29``), extracted on PACE at
+(``_build_meta.py``: ``__git_version__ = 8da13a29``), extracted on the cluster at
 ``~/scratch/fi_probe/pkg/flashinfer/``. File:line references below point into
 that tree. Nothing here is inferred from documentation or memory.
 

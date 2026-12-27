@@ -27,9 +27,9 @@ that names the Slurm job, the GPU, the commit and the raw data.
 
 ## Read this first: what the numbers are and are not
 
-* **Hardware.** Georgia Tech's PACE Phoenix cluster: NVIDIA H200 (141 GB,
-  NVLink between GPUs) and L40S (48 GB, PCIe only). The cost was $0.
-* **Queue.** Every run used the free `embers` queue, which can preempt a job.
+* **Hardware.** A shared Slurm GPU cluster: NVIDIA H200 (141 GB,
+  NVLink between GPUs) and L40S (48 GB, PCIe only).
+* **Queue.** Every run used a queue that can preempt a job.
   The benchmark harness therefore marks every result "not publishable". The
   numbers are careful engineering measurements, not publication-grade
   benchmarks.
@@ -242,8 +242,8 @@ machines, but has only been tested between two GPUs in one machine.
 ## Phase 2: fleet
 
 Phase 2 put several replicas behind one router that also scales them. Running
-Kubernetes with real GPUs would have meant renting them. This version cost
-nothing: it runs the same routing and autoscaling code on PACE GPUs under Slurm, and shows the
+Kubernetes with real GPUs would have meant renting them. This version rented
+nothing: it runs the same routing and autoscaling code on cluster GPUs under Slurm, and shows the
 Kubernetes mechanics on a laptop with mock replicas
 ([`results/p2_fleet`](../results/p2_fleet/RESULTS.md)).
 

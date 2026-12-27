@@ -28,8 +28,8 @@ and each names the result files it rests on.
 
 ## Read this first: what the numbers are and are not
 
-* **Hardware.** One NVIDIA L40S (48 GB) on Georgia Tech's PACE cluster, free
-  `embers` queue, which can interrupt a job. The cost was $0. The plan named
+* **Hardware.** One NVIDIA L40S (48 GB) on a shared Slurm GPU cluster, in a
+  preemptible queue, which can interrupt a job. The plan named
   an A100 or H100; the L40S was the type that the queue actually granted, and
   every benchmark number here is from it.
 * **Repeats.** Each point ran once. Small differences are not findings.
