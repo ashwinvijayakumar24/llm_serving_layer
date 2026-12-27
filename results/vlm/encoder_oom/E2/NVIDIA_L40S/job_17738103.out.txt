@@ -1,0 +1,68 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-27-2026 11:14:27
+Job ID:    17738103
+User ID:   USER
+Account:   ACCOUNT
+Job name:  vlm_e2
+Partition: gpu-l40s
+QOS:       embers
+---------------------------------------
+=== job 17738103 qos embers node atl1-1-03-007-31-0.pace.gatech.edu gpu NVIDIA_L40S sha e4845cf exp E2 engines 'ours' attempt 1 ===
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+
+>>> $HOME/ps-simpliearn-0/envs/vlm/bin/python bench/run_vlm.py E2 --engine ours --weights $HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct --images $HOME/ps-simpliearn-0/datasets/coco/val2017 --out results/vlm --tag NVIDIA_L40S --time-budget-s 2999 --port 38103 --manifest $HOME/ps-simpliearn-0/llm_serving_layer_gates/bench/vlm/manifest_coco_all.json
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/fused_moe/cute_dsl/blackwell/blockscaled_contiguous_gather_grouped_gemm_act_fusion.py:3197: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:429: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  epi_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:2393: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/blackwell/gated_delta_net_chunked.py:95: DSLDeprecationWarning: cutlass.utils.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/delta_rule_dsl/collective_store_tma.py:6: DSLDeprecationWarning: cutlass.utils.tensormap_manager.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils.tensormap_manager import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/cute_dsl/utils.py:86: DSLDeprecationWarning: Arch from arch.py is deprecated. Use Arch from enums.py instead.
+  from cutlass.base_dsl.arch import Arch
+  [E2/img0_r8] already complete, skipping
+  [E2/img0_r16] already complete, skipping
+  [E2/img0_r24] already complete, skipping
+  [E2/img0_r32] already complete, skipping
+  [E2/img10_r4] already complete, skipping
+  [E2/img10_r8] already complete, skipping
+  [E2/img10_r16] already complete, skipping
+  [E2/img10_r24] already complete, skipping
+  [E2/img25_r2] already complete, skipping
+  [E2/img25_r4] already complete, skipping
+  [E2/img25_r8] already complete, skipping
+  [E2/img25_r12] already complete, skipping
+  [E2/img25_r16] already complete, skipping
+  [E2/img50_r1] already complete, skipping
+  [E2/img50_r2] already complete, skipping
+  [E2/img50_r4] already complete, skipping
+  [E2/img50_r8] already complete, skipping
+[E2] group nocap_cold: starting server (ProcessLauncher) env={'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '0', 'SERVING_MAX_ENCODE_TILES_PER_STEP': '0'}
+  [E2/img50_r12] open_loop ...
+  [E2/img50_r12] complete: 1093/2129 completed, ttft p50 20387.6 ms -> results/vlm/E2/NVIDIA_L40S/ours-mm/img50_r12.json
+  [E2/img100_r1] open_loop ...
+  [E2/img100_r1] failed: 0/140 completed, ttft p50 n/a ms -> results/vlm/E2/NVIDIA_L40S/ours-mm/img100_r1.json
+  [E2/img100_r2] skipped: series img100 already saturated
+  [E2/img100_r4] skipped: series img100 already saturated
+  [E2/img100_r6] skipped: series img100 already saturated
+  [E2/img100_r8] skipped: series img100 already saturated
+run_vlm: E2 engine=ours exit=1
+!!! FAILED (1): E2 ours
+=== vlm E2 done FAIL=1 INCOMPLETE=0 ===
+JOB_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-27-2026 11:21:06
+Job ID:        17738103
+User ID:       USER
+Account:       ACCOUNT
+Job name:      vlm_e2
+Resources:     cpu=4,gres/gpu:l40s=1,mem=64G,node=1
+Rsrc Used:     cput=00:26:52,vmem=0,walltime=00:06:43,mem=3776388K,energy_used=0
+Partition:     gpu-l40s
+QOS:           embers
+Nodes:         atl1-1-03-007-31-0
+---------------------------------------

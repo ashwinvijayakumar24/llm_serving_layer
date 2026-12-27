@@ -1,0 +1,19 @@
+# xengine launch: $HOME/ps-simpliearn-0/envs/vlm/bin/python -m uvicorn bench.xengine.ours_factory:build_app --factory --host 127.0.0.1 --port 38105 --log-level warning
+# xengine env additions: {'LLM_WEIGHTS_PATH': '$HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct', 'HF_HUB_OFFLINE': '1', 'PYTHONPATH': '$HOME/ps-simpliearn-0/llm_serving_layer_gates:$HOME/ps-simpliearn-0/llm_serving_layer_gates/vendor/llm_inference_engine:$HOME/ps-simpliearn-0/llm_serving_layer_gates:$HOME/ps-simpliearn-0/llm_serving_layer_gates/vendor/llm_inference_engine', 'SERVING_MODEL_ID': 'smolvlm2'}
+[transformers] Model config: pad_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 128002. This may result in unexpected behavior.
+vision: dtype=torch.float16 position_ids=arange vision reservation 3.81 GiB = encoder weights 0.81 + encoder activations 1.00 + image cache budget 2.00
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/fused_moe/cute_dsl/blackwell/blockscaled_contiguous_gather_grouped_gemm_act_fusion.py:3197: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:429: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  epi_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:2393: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/blackwell/gated_delta_net_chunked.py:95: DSLDeprecationWarning: cutlass.utils.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/delta_rule_dsl/collective_store_tma.py:6: DSLDeprecationWarning: cutlass.utils.tensormap_manager.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils.tensormap_manager import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/cute_dsl/utils.py:86: DSLDeprecationWarning: Arch from arch.py is deprecated. Use Arch from enums.py instead.
+  from cutlass.base_dsl.arch import Arch
+multimodal: image_cache_bytes=2147483648 max_encode_tiles_per_step=0 lazy=False max_images_per_request=4
+config: kv_blocks=12044 preemption=recompute prefix_cache=on prefix_cache_max_blocks=none attention_backend=FlashInferBackend tp=1 cuda_graphs=off static_batching=False
+xengine: attention_backend=FlashInferBackend

@@ -1,0 +1,46 @@
+# xengine launch: $HOME/ps-simpliearn-0/envs/vlm/bin/python -m uvicorn bench.xengine.ours_factory:build_app --factory --host 127.0.0.1 --port 38104 --log-level warning
+# xengine env additions: {'LLM_WEIGHTS_PATH': '$HOME/ps-simpliearn-0/models/SmolVLM2-2.2B-Instruct', 'HF_HUB_OFFLINE': '1', 'PYTHONPATH': '$HOME/ps-simpliearn-0/llm_serving_layer_gates:$HOME/ps-simpliearn-0/llm_serving_layer_gates/vendor/llm_inference_engine:$HOME/ps-simpliearn-0/llm_serving_layer_gates:$HOME/ps-simpliearn-0/llm_serving_layer_gates/vendor/llm_inference_engine', 'SERVING_MODEL_ID': 'smolvlm2', 'SERVING_PREFIX_CACHE': '0', 'SERVING_IMAGE_CACHE_BYTES': '2147483648'}
+[transformers] Model config: pad_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 128002. This may result in unexpected behavior.
+vision: dtype=torch.float16 position_ids=arange vision reservation 3.81 GiB = encoder weights 0.81 + encoder activations 1.00 + image cache budget 2.00
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/fused_moe/cute_dsl/blackwell/blockscaled_contiguous_gather_grouped_gemm_act_fusion.py:3197: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:429: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  epi_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gemm/kernels/grouped_gemm_masked_blackwell.py:2393: DSLDeprecationWarning: cutlass.utils.LayoutEnum is deprecated; use cutlass.tensor_utils.LayoutEnum instead. It will be removed in a future release.
+  c_layout: utils.LayoutEnum,
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/blackwell/gated_delta_net_chunked.py:95: DSLDeprecationWarning: cutlass.utils.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/gdn_kernels/delta_rule_dsl/collective_store_tma.py:6: DSLDeprecationWarning: cutlass.utils.tensormap_manager.TensorMapUpdateMode is deprecated; use cutlass.tensor_utils.TensorMapUpdateMode instead. It will be removed in a future release.
+  from cutlass.utils.tensormap_manager import TensorMapManager, TensorMapUpdateMode
+$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/flashinfer/cute_dsl/utils.py:86: DSLDeprecationWarning: Arch from arch.py is deprecated. Use Arch from enums.py instead.
+  from cutlass.base_dsl.arch import Arch
+multimodal: image_cache_bytes=2147483648 max_encode_tiles_per_step=0 lazy=False max_images_per_request=4
+config: kv_blocks=12044 preemption=recompute prefix_cache=OFF prefix_cache_max_blocks=none attention_backend=FlashInferBackend tp=1 cuda_graphs=off static_batching=False
+xengine: attention_backend=FlashInferBackend
+[W1227 11:39:44.785190572 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 201326592 bytes (free: 87621632, total: 47751888896).
+[W1227 11:39:44.790142374 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 201326592 bytes (free: 96010240, total: 47751888896).
+[engine] fatal step error at step 34623: OutOfMemoryError: CUDA out of memory. Tried to allocate 192.00 MiB. GPU 0 has a total capacity of 44.47 GiB of which 91.56 MiB is free. Including non-PyTorch memory, this process has 44.38 GiB memory in use. Of the allocated memory 43.05 GiB is allocated by PyTorch, and 840.83 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+Traceback (most recent call last):
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/serving/server/app.py", line 627, in run
+    self.scheduler.step()
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/serving/scheduler/scheduler.py", line 1068, in step
+    result = self.executor.execute(out)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/serving/executor/uniproc.py", line 163, in execute
+    self._encode(encodes, result)
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/serving/executor/uniproc.py", line 82, in _encode
+    vectors = torch.cat([self.vision.encode(pixels[i:i + step])
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/serving/model/vision.py", line 54, in encode
+    out = siglip.encode_images(
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/envs/vlm/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/serving/model/siglip.py", line 277, in encode_images
+    hidden = encode_tiles(weights, pixel_values, config=config, position_ids=position_ids)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/ps-simpliearn-0/llm_serving_layer_gates/serving/model/siglip.py", line 246, in encode_tiles
+    h = F.gelu(_linear(h, weights, f"{p}.mlp.fc1"), approximate="tanh")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 192.00 MiB. GPU 0 has a total capacity of 44.47 GiB of which 91.56 MiB is free. Including non-PyTorch memory, this process has 44.38 GiB memory in use. Of the allocated memory 43.05 GiB is allocated by PyTorch, and 840.83 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)

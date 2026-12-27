@@ -848,3 +848,81 @@ from the vision encoder.
   (compiled graphs for decode, which are out of scope here); the size of the
   gap under load is larger than a per-step difference explains and matches
   the unexplained slowdown in V-034.
+
+## V-036 — server defect: under overload the encoder ran ahead of prefill and the GPU ran out of memory
+
+- **When / where:** 2026-12-27, PACE `embers`, NVIDIA L40S (44.5 GiB), commit
+  `e4845cf`, jobs 17738103 (E2) and 17738104 (E4). Files:
+  `results/vlm/encoder_oom/`.
+- **Symptom.** E2 `img50_r12` (half the requests carry a new image, 12
+  requests per second) completed 1,093 of 2,129 requests; E4
+  `budget2g_hit0_r12` completed 528 of 2,129. The rest failed with "replica
+  stopped: OutOfMemoryError: CUDA out of memory. Tried to allocate 192.00
+  MiB", raised in `siglip.encode_tiles`. The process had 43.05 GiB allocated.
+- **Cause.** Two stages share one GPU and only one of them had a limit.
+  Admission to prefill is limited by free KV blocks. The encode stage was
+  limited by nothing: with no tile cap it encoded for every queued request as
+  soon as its pixels arrived. Each encoded image (1,053 rows of 2,048 fp16
+  values, 4.3 MB) then stayed on the device until its request reached
+  prefill. The queue may hold 1,024 requests, so up to about 4.4 GiB of
+  vectors could pile up. Start-up sized the KV pool to fill the device after
+  reserving only the encoder weights, one encoder call's activations and the
+  image cache budget. The pile-up was reserved nowhere. With the image cache
+  on, pinned entries plus refused inserts go past its budget in the same way.
+- **Why no gate caught it.** The gates check that outputs do not change. None
+  of them overloads the server with new images for minutes; the E2 and E4
+  rates that do were added in V-030.
+- **Fix (commit `96aed84`).** `SchedulerConfig.max_encode_ahead_tokens`: the
+  encoder does not start work for another request while requests that have
+  not reached prefill already hold that many image tokens. Work already
+  started for a request always continues, so nothing can stall, and text
+  requests are unaffected. The server sets it from
+  `SERVING_ENCODE_AHEAD_BYTES` (default 512 MiB, about 119 thirteen-tile
+  images) and reserves that plus one running batch of seventeen-tile images
+  when sizing the KV pool. Held-back requests wait in host memory with their
+  pixels, as queued requests already did. New metrics:
+  `encode_ahead_tokens`, `encode_ahead_deferrals_total`.
+- **Tests:** `tests/test_mm_encode_ahead.py`, 9 tests: without a bound the
+  queue holds nearly every request's vectors; with it the bound holds and
+  every output is unchanged, with and without image cache and tile cap; a
+  request larger than the bound and a two-image request still finish. Local
+  suite 1,485 passed, 90 skipped.
+- **Runner defect found with it.** After the engine died the HTTP process
+  stayed up, so the runner's liveness check passed, later points got HTTP 503
+  on every request, and the runner labelled the series "saturated". The
+  runner now recognises "replica stopped", marks the point invalid with that
+  reason, and restarts the server for the remaining points.
+- **Consequences for results.** `serving/**` changed, so the HTTP invariance
+  gate (job 17740013) and the GPU tests (17740014) are rerun. E4 is rerun in
+  full (17740016). E2's last five points are rerun (17740015); its 17 earlier
+  points were measured on the server before the fix, none of them with a
+  queue deep enough to reach the bound. E1, E3, E5 and E6 ran well below
+  overload. The reservation shrinks the KV pool by about 0.9 GiB, which the
+  write-up must mention next to E2's saturation rates.
+- **Not verified:** that 512 MiB is a good default. It is a guess that keeps
+  about four batches of images ready.
+
+## V-037 — E6 complete: vLLM matches us on time to first token for one image and is 2.4 times faster at generating
+
+- **When / where:** job 17738105, commit `e4845cf`, both engines back to back
+  on one L40S (`atl1-1-01-002-6-0`), 1,000-image list. Files:
+  `results/vlm/E6/NVIDIA_L40S/{ours-mm,vllm-mm}/`. 12 of 14 points valid; the
+  two 2-requests-per-second points carry the low-rate steady-state flag
+  (V-034). No bind errors.
+- **One request at a time, median time to first token by image size (ours /
+  vLLM):** text only 18.4 / 14.3 ms; longest edge 384: 37.5 / 37.4 ms; 768:
+  67.7 / 65.3 ms; 1152: 135.2 / 111.0 ms; 1536: 165.2 / 143.8 ms. Both
+  engines report the same prompt lengths (108, 442, 857 and 1,108 tokens at
+  the median), so both apply the size override the same way.
+- **Median time per output token, one request at a time:** 13.1 to 14.7 ms
+  ours, 5.3 to 6.0 ms vLLM.
+- **25% images at 8 requests per second:** median time to first token 108 ms
+  ours, 24 ms vLLM (text requests 95 / 22 ms, image requests 323 / 151 ms).
+  Median time per output token 37.4 / 7.1 ms. Median end-to-end 2,533 / 492
+  ms.
+- **Reading.** The image path itself (preprocess, encode, prefill) costs about
+  the same in both engines for small images and is 15 to 20% slower in ours
+  for large ones. The large gap is in token generation, and it widens under
+  load. Compiled decode graphs, which the plan put out of scope, are the
+  expected reason for the single-request gap. The extra slowdown under load
+  is the unexplained effect noted in V-030 and V-034.
