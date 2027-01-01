@@ -20,7 +20,7 @@ The pins are the latest stable release on PyPI on 2026-10-08.
 |---|---|---|---|---|
 | vLLM | 0.31.0 | 2026-10-05 | `v0.31.0` | `db9527a46873454610df6dbedf79a36d6bf1a7f6` |
 | SGLang | 0.5.21 | 2026-10-01 | `v0.5.21` | `e00930c5489053f26d86b179cee0d087f846acbb` |
-| ours | this repo | — | branch `xengine-source` | engine submodule `vendor/llm_inference_engine` @ `a3d0ab80f41d8ad834a385fa81744574e31b2eed` |
+| ours | this repo | — | branch `xengine-source` | engine submodule `vendor/llm_inference_engine` @ `de93b25d4ffa32264026d12df93d3ba0ac1f8591` |
 
 Runtime requirements, taken from each package's PyPI `requires_dist`:
 
